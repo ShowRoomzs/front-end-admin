@@ -23,6 +23,7 @@ import type {
 } from "@/features/consumer/types/consumerDetail";
 import { getConsumerStatusBadge } from "@/features/consumer/utils/statusBadge";
 import {
+  consumerAppealDeadline,
   formatElapsed,
   formatKstDate,
   formatWon,
@@ -94,13 +95,15 @@ export function StatusCard(props: StatusCardProps) {
                   </span>
                 </MetaRow>
               )}
-              {term?.appealDeadlineAt && (
-                <MetaRow label="이의 신청 기한">
-                  <span className="tabular-nums">
-                    {formatKstDate(term.appealDeadlineAt)}까지
-                  </span>
-                </MetaRow>
-              )}
+              {/*
+                소비자 약관 제32조① 「통지받은 날부터 7일」 — 서버 기한(3영업일)이 아니라 정지 시각에서 센다
+                (`CONSUMER_APPEAL_DAYS` 설명 참고 · 12-02)
+              */}
+              <MetaRow label="이의 신청 기한">
+                <span className="tabular-nums">
+                  {consumerAppealDeadline(sanction.suspendedAt)}까지
+                </span>
+              </MetaRow>
             </div>
             {sanction.reasonDetail && (
               <p className={`${ST_HINT_CLASS} mb-3`}>

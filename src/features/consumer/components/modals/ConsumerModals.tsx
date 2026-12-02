@@ -4,6 +4,7 @@ import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants";
 import { NOTE_CLASS } from "@/common/constants/dsStyle";
 import { formatDateTimeShort } from "@/common/utils/formatDate";
 import {
+  CONSUMER_APPEAL_DAYS,
   PENDING_TARGET_PATHS,
   PROVISIONAL,
   SUSPEND_DETAIL_MAX_LENGTH,
@@ -30,7 +31,10 @@ import type {
   UserReleaseReason,
   UserSuspensionReason,
 } from "@/features/consumer/types/consumerDetail";
-import { formatKstDate } from "@/features/consumer/utils/detailView";
+import {
+  consumerAppealDeadline,
+  formatKstDate,
+} from "@/features/consumer/utils/detailView";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -96,10 +100,11 @@ export function SuspendModal(props: SuspendModalProps) {
   );
   const detailRequired = selected?.detailRequired ?? false;
   const term = options?.suspensionTerm;
-  // 영업일 수는 사유 목록의 미리보기(term)가 우선 — 없으면 공용 정책값(58 6-1), 그것도 없으면 「N」
+  /*
+    소명 검토 일수는 사유 목록의 미리보기(term)가 우선 — 없으면 공용 정책값(58 6-1), 그것도 없으면 「N」.
+    이의 신청 기한은 서버 값(3영업일)을 쓰지 않는다 — 소비자 약관 제32조① 「통지받은 날부터 7일」(`CONSUMER_APPEAL_DAYS`).
+  */
   const { data: policy } = usePolicyValues();
-  const appealDays =
-    term?.appealBusinessDays ?? policy?.sanctionAppealBusinessDays ?? null;
   const reviewDays =
     term?.appealReviewBusinessDays ??
     policy?.sanctionAppealReviewBusinessDays ??
@@ -221,14 +226,14 @@ export function SuspendModal(props: SuspendModalProps) {
             이의 신청 기한
           </span>
           <span>
-            통지 후{" "}
-            <b className="font-semibold">{appealDays ?? "N"}영업일 이상</b>
-            {term && (
+            통지받은 날부터{" "}
+            <b className="font-semibold">{CONSUMER_APPEAL_DAYS}일</b>
+            {today && (
               <>
                 {" "}
                 ·{" "}
                 <span className="tabular-nums">
-                  {formatKstDate(term.appealDeadlineAt)}
+                  {consumerAppealDeadline(today)}
                 </span>
                 까지
               </>

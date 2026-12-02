@@ -2,6 +2,7 @@ import type { HistoryDotTone } from "@/common/components/HistoryList/HistoryList
 import type { StatusBadgeVariant } from "@/common/components/StatusBadge/StatusBadge";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import {
+  CONSUMER_APPEAL_DAYS,
   MEMO_EDIT_WINDOW_HOURS,
   PENDING_TARGET_PATHS,
 } from "@/features/consumer/constants/detail";
@@ -21,6 +22,20 @@ export function formatKstDate(value: string | null): string {
   return value
     ? parseServerDateTime(value).utcOffset(9).format("YYYY.MM.DD")
     : "—";
+}
+
+/**
+ * 소비자 이의 신청 기한(KST `YYYY.MM.DD`) — 통지일 + 7일(`CONSUMER_APPEAL_DAYS` · 약관 제32조①).
+ * `noticedAt`은 서버 UTC 순간(정지 시각 `suspendedAt`) 또는 KST 날짜(`YYYY-MM-DD` · 정지 전 미리보기의 오늘).
+ */
+export function consumerAppealDeadline(noticedAt: string | null): string {
+  if (!noticedAt) {
+    return "—";
+  }
+  const noticeDate = /^\d{4}-\d{2}-\d{2}$/.test(noticedAt)
+    ? parseServerDateTime(`${noticedAt}T00:00:00+09:00`).utcOffset(9)
+    : parseServerDateTime(noticedAt).utcOffset(9);
+  return noticeDate.add(CONSUMER_APPEAL_DAYS, "day").format("YYYY.MM.DD");
 }
 
 /** UTC 이벤트 시각의 시:분만(해제 칩 「해제됨 · 김운영 · 14:22」) */
