@@ -4,6 +4,7 @@ import DetailCard, {
 import RecordNav from "@/common/components/RecordNav/RecordNav";
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge";
 import { formatDateOnly, formatDateTimeShort } from "@/common/utils/formatDate";
+import TermsContent from "@/features/terms/components/TermsContent/TermsContent";
 import { useGetTermsVersion } from "@/features/terms/hooks/useTermsQueries";
 import { TERMS_LIST_PATH } from "@/features/terms/pages/TermsManagement";
 import { getTermsVersionVariant } from "@/features/terms/utils/statusBadge";
@@ -113,9 +114,10 @@ export default function TermsVersionDetail() {
             note="조회 전용 · 등록된 원문은 수정할 수 없음"
           >
             <div className="pt-2">
-              <div className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4 text-[13px] leading-[1.9] text-sz-n-900">
-                {detail.content}
-              </div>
+              <TermsContent
+                content={detail.content}
+                className="max-h-[420px] overflow-auto rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4"
+              />
             </div>
           </DetailCard>
         </div>

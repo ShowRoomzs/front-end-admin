@@ -5,6 +5,10 @@ import StatusBadge from "@/common/components/StatusBadge/StatusBadge";
 import { formatDateOnly, formatDateTimeShort } from "@/common/utils/formatDate";
 import EffectiveDateField from "@/features/terms/components/EffectiveDateField/EffectiveDateField";
 import RegisterConfirmModal from "@/features/terms/components/RegisterConfirmModal/RegisterConfirmModal";
+import {
+  TermsContentPreview,
+  TermsHtmlHint,
+} from "@/features/terms/components/TermsContent/TermsContent";
 import Check from "@/features/contract/components/shared/CheckRow";
 import { getApiErrorMessage } from "@/features/contract/utils/apiError";
 import {
@@ -238,10 +242,12 @@ export default function TermsVersionRegister() {
                 placeholder="문서 원문을 붙여 넣습니다."
                 className="min-h-[250px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-[7px] text-[13px] leading-relaxed text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
               />
+              <TermsHtmlHint />
               <p className="mt-1.5 text-[11px] text-sz-n-500">
                 등록 후 원문은 수정할 수 없습니다 — 내용을 고치려면 또 새 버전을
                 등록해야 합니다.
               </p>
+              <TermsContentPreview content={content} />
             </FieldRow>
           </DetailCard>
         </div>
