@@ -8,6 +8,10 @@ import { getApiErrorMessage } from "@/features/contract/utils/apiError";
 import EffectiveDateField from "@/features/terms/components/EffectiveDateField/EffectiveDateField";
 import RegisterConfirmModal from "@/features/terms/components/RegisterConfirmModal/RegisterConfirmModal";
 import {
+  TermsContentPreview,
+  TermsHtmlHint,
+} from "@/features/terms/components/TermsContent/TermsContent";
+import {
   TERMS_FIRST_VERSION,
   TERMS_TARGET_OPTIONS,
   TERMS_TYPE_OPTIONS,
@@ -191,10 +195,12 @@ export default function TermsDocumentRegister() {
                 placeholder="문서 원문을 붙여 넣습니다."
                 className="min-h-[250px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-[7px] text-[13px] leading-relaxed text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
               />
+              <TermsHtmlHint />
               <p className="mt-1.5 text-[11px] text-sz-n-500">
                 등록 후 원문은 수정할 수 없습니다 — 내용을 고치려면 새 버전을
                 등록합니다.
               </p>
+              <TermsContentPreview content={form.content} />
             </FieldRow>
           </DetailCard>
         </div>

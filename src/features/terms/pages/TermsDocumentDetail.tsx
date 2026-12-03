@@ -5,6 +5,7 @@ import StatusBadge from "@/common/components/StatusBadge/StatusBadge";
 import { NOTICE_INFO_CLASS } from "@/common/constants/dsStyle";
 import { cn } from "@/lib/utils";
 import { formatDateOnly, formatDateTimeShort } from "@/common/utils/formatDate";
+import TermsContent from "@/features/terms/components/TermsContent/TermsContent";
 import { TERMS_LIST_PATH } from "@/features/terms/pages/TermsManagement";
 import { useGetTermsDocument } from "@/features/terms/hooks/useTermsQueries";
 import {
@@ -100,12 +101,13 @@ export default function TermsDocumentDetail() {
             <div className="pt-2">
               {detail.content ? (
                 /*
-                  약관 원문은 조항 단위 줄바꿈이 곧 의미 구분이라 그대로 보존한다.
+                  HTML 본문은 정화해 그리고, 예전 일반 텍스트는 줄바꿈을 그대로 보존한다(TermsContent).
                   높이를 320px로 묶고 안쪽만 스크롤시켜 우측 카드가 밀려나지 않게 한다.
                 */
-                <div className="max-h-[320px] overflow-auto whitespace-pre-wrap rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4 text-[13px] leading-[1.9] text-sz-n-900">
-                  {detail.content}
-                </div>
+                <TermsContent
+                  content={detail.content}
+                  className="max-h-[320px] overflow-auto rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4"
+                />
               ) : (
                 <p className="py-3 text-[12px] text-sz-n-500">
                   아직 시행 중인 버전이 없습니다.
