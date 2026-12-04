@@ -1,10 +1,24 @@
 import { NOTICE_WARN_CLASS } from "@/common/constants/dsStyle";
 import { cn } from "@/lib/utils";
+import { TERMS_CONTENT_PREVIEW_QUERY_KEY } from "@/features/terms/constants/queryKey";
+import { termsService } from "@/features/terms/services/termsService";
+import type { TermsContentFormat } from "@/features/terms/types/terms";
 import {
+  countRemovedOnSave,
   parseTermsContent,
   type ParsedTermsContent,
 } from "@/features/terms/utils/termsHtml";
-import { useDeferredValue, useMemo } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import axios from "axios";
+import { useEffect, useMemo, useState } from "react";
+
+/** 서버 에러 본문의 message — 미리보기 400(정리 뒤 보이는 글자 없음) 안내용 */
+function getApiErrorMessage(error: unknown): string | undefined {
+  if (!axios.isAxiosError<{ message?: string }>(error)) {
+    return undefined;
+  }
+  return error.response?.data?.message;
+}
 
 /*
   HTML 본문 모양 — 저장 HTML에는 style이 없으니 이 틀에서만 꾸민다.
@@ -63,47 +77,90 @@ export function TermsContentBody(props: TermsContentBodyProps) {
 
 interface TermsContentProps {
   content: string;
+  /** 서버 본문 형식 — 있으면 추측하지 않고 따른다(HTML · TEXT). 옛 응답이면 비어 있다 */
+  contentFormat?: TermsContentFormat | null;
   className?: string;
 }
 
-/** 약관 본문 — HTML이면 정화해 그리고, 아니면 글자 그대로 보인다 */
+/** 약관 본문 — HTML이면 정화해 그리고, 일반 텍스트(TEXT)면 글자 그대로 보인다 */
 export default function TermsContent(props: TermsContentProps) {
-  const { content, className } = props;
-  const parsed = useMemo(() => parseTermsContent(content), [content]);
+  const { content, contentFormat, className } = props;
+  const parsed = useMemo(
+    () => parseTermsContent(content, contentFormat),
+    [content, contentFormat]
+  );
 
   return (
     <TermsContentBody content={content} parsed={parsed} className={className} />
   );
 }
 
-/** 본문 입력 안내 — 붙여 넣을 수 있는 HTML 범위 */
+/** 본문 입력 안내 — 서버 저장 규칙(`TermsContentSanitizer`) */
 export function TermsHtmlHint() {
   return (
     <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
-      HTML을 그대로 붙여 넣을 수 있습니다. 허용 태그는 h1~h4 · p · ul · li ·
-      table(thead · tbody · tr · th · td, 속성은 colspan · rowspan만) · br ·
-      strong이고, 링크 · 이미지 · 스타일 · 스크립트는 빠집니다. 「&lt;」로
-      시작하지 않으면 일반 텍스트로 저장 · 표시됩니다.
+      HTML을 그대로 붙여 넣을 수 있습니다. 저장할 때 허용 태그(h1~h4 · p · ul ·
+      li · table · tr · th · td · br · strong)만 남고 속성(칸 합치기 포함) ·
+      링크 · 이미지 · 스타일 · 스크립트는 지워집니다(thead · tbody는 벗기고 행은
+      남김). 태그 없는 일반 텍스트는 줄마다 문단으로 저장됩니다.
     </p>
   );
 }
+
+/** 입력을 멈춘 뒤 서버 미리보기를 부를 때까지 기다리는 시간 */
+const PREVIEW_DEBOUNCE_MS = 500;
 
 interface TermsContentPreviewProps {
   content: string;
 }
 
 /**
- * 등록 화면 미리보기. 원문은 등록 후 고칠 수 없으니(updatable=false) 저장 뒤 보일 모습을
- * 등록 전에 보여 주고, 정화로 빠지는 태그 · 속성이 있으면 알린다.
+ * 등록 화면 미리보기(12-03 수정요청 D-3). 원문은 등록 후 고칠 수 없으니(updatable=false)
+ * 서버 미리보기(`POST /admin/terms/content-preview`)로 **저장될 본문 그대로**를 받아 그린다.
+ * 입력이 멈추면(PREVIEW_DEBOUNCE_MS) 부르고, 새 결과가 올 때까지 이전 결과를 흐리게 둔다.
+ * 그리는 것은 화면 쪽(TermsContentBody)이 한 번 더 정화한다.
  */
 export function TermsContentPreview(props: TermsContentPreviewProps) {
-  // 긴 방침을 붙여 넣어도 입력이 끊기지 않게 미리보기는 한 박자 늦게 그린다
-  const content = useDeferredValue(props.content);
-  const parsed = useMemo(() => parseTermsContent(content), [content]);
+  const { content } = props;
+  const [debounced, setDebounced] = useState(content);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(content), PREVIEW_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [content]);
+
+  const hasContent = debounced.trim().length > 0;
+  const preview = useQuery({
+    queryKey: [TERMS_CONTENT_PREVIEW_QUERY_KEY, debounced],
+    queryFn: () => termsService.previewContent(debounced),
+    enabled: hasContent,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    gcTime: 60_000,
+    retry: false,
+  });
+
+  const removedCount = useMemo(
+    () => countRemovedOnSave(debounced),
+    [debounced]
+  );
+  const parsed = useMemo(
+    () =>
+      preview.data
+        ? parseTermsContent(preview.data.content, preview.data.contentFormat)
+        : null,
+    [preview.data]
+  );
 
   if (content.trim().length === 0) {
     return null;
   }
+
+  const isWaiting = content !== debounced || preview.isFetching;
+  const errorMessage = preview.isError
+    ? (getApiErrorMessage(preview.error) ??
+      "미리보기를 불러오지 못했습니다. 잠시 뒤 본문을 다시 확인해 주세요.")
+    : null;
 
   return (
     <div className="mt-3">
@@ -112,20 +169,35 @@ export function TermsContentPreview(props: TermsContentPreviewProps) {
           미리보기
         </span>
         <span className="text-[11px] text-sz-n-500">
-          {parsed.isHtml ? "HTML로 표시" : "일반 텍스트로 표시"}
+          {isWaiting ? "서버에서 정리하는 중…" : "저장될 본문 그대로"}
         </span>
       </div>
-      {parsed.removedCount > 0 && (
-        <p className={cn(NOTICE_WARN_CLASS, "mb-2")}>
-          허용되지 않은 태그 · 속성 {parsed.removedCount}개는 저장 후 보이지
-          않습니다. 등록 후에는 고칠 수 없으니 아래 모습을 확인하세요.
-        </p>
+      {errorMessage ? (
+        <p className={NOTICE_WARN_CLASS}>{errorMessage}</p>
+      ) : (
+        <>
+          {removedCount > 0 && (
+            <p className={cn(NOTICE_WARN_CLASS, "mb-2")}>
+              허용되지 않은 태그 · 속성 {removedCount}개는 저장할 때 지워집니다.
+              등록 후에는 고칠 수 없으니 아래 모습을 확인하세요.
+            </p>
+          )}
+          {preview.data && parsed ? (
+            <TermsContentBody
+              content={preview.data.content}
+              parsed={parsed}
+              className={cn(
+                "max-h-[420px] overflow-auto rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4 transition-opacity",
+                isWaiting && "opacity-60"
+              )}
+            />
+          ) : (
+            <p className="rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4 text-[12px] text-sz-n-500">
+              미리보기를 불러오는 중입니다.
+            </p>
+          )}
+        </>
       )}
-      <TermsContentBody
-        content={content}
-        parsed={parsed}
-        className="max-h-[420px] overflow-auto rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4"
-      />
     </div>
   );
 }

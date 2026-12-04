@@ -92,14 +92,22 @@ export interface AdminReasonOption<C extends string = string> {
   holdsPayout: boolean | null;
 }
 
+/** 이의 신청 기한 단위 — 소비자는 달력일(CALENDAR_DAY) · 브랜드 · 인플루언서는 영업일(BUSINESS_DAY) */
+export type AppealDayUnit = "CALENDAR_DAY" | "BUSINESS_DAY";
+
 /** `AdminSuspensionTermPreview` — 정지 모달(M1) 미리보기(정지 전) */
 export interface AdminSuspensionTermPreview {
-  /** 이의 신청 기한 영업일 수 — 「통지 후 N영업일 이상」 */
-  appealBusinessDays: number;
-  /** 지금 정지하면 잡힐 이의 신청 기한(23:59:59 KST → UTC · 응답 시각 기준 미리보기) */
+  /** 영업일 수 — 소비자는 달력일이라 null(`appealDays`를 쓴다) */
+  appealBusinessDays: number | null;
+  /** 지금 정지하면 잡힐 이의 신청 기한 — 통지일 + 7일 23:59:59 KST → UTC(응답 시각 기준 미리보기) */
   appealDeadlineAt: string;
   /** 소명 검토 N영업일 — [정책값 미정]이면 null */
   appealReviewBusinessDays: number | null;
+  /** 이의 신청 기한 일수 — `appealDayUnit` 단위(소비자 7) */
+  appealDays?: number;
+  appealDayUnit?: AppealDayUnit;
+  /** 「통지 후 7일」 */
+  appealPeriodLabel?: string;
 }
 
 /** `MemberAccountStatusResponse.Term`(MemberSanctionTerm) — 정지 기간 · 자동 해제 · 이의 기한 */
@@ -110,11 +118,16 @@ export interface MemberSanctionTerm {
   autoReleaseAt: string | null;
   /** 정지 기간(일) — 시작일 · 종료일 포함 */
   periodDays: number | null;
-  /** 이의 신청 기한 — 통지 + N영업일 23:59:59(KST) */
+  /** 이의 신청 기한 — 소비자는 통지일 + 7일 23:59:59(KST) */
   appealDeadlineAt: string | null;
   appealReviewBusinessDays: number | null;
-  /** 이의 신청 기한 영업일 수 — 「통지 후 N영업일 이내」(백엔드 58 6-1) */
-  appealBusinessDays: number;
+  /** 영업일 수 — 소비자는 달력일이라 null(`appealDays`를 쓴다) */
+  appealBusinessDays: number | null;
+  /** 이의 신청 기한 일수 — `appealDayUnit` 단위(소비자 7) */
+  appealDays?: number;
+  appealDayUnit?: AppealDayUnit;
+  /** 「통지 후 7일」 */
+  appealPeriodLabel?: string;
 }
 
 // ── 사유 목록 · 요청 ─────────────────────────────────────────────

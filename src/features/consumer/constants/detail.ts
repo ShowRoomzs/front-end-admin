@@ -62,20 +62,11 @@ export const PENDING_CHIP_KINDS = 5;
 
 /*
   【잠정】 문구 — 결정 노트 v0.2 기-01 · 02 · 03(변호사 확인 뒤 바뀔 수 있다).
-  문구와 조건을 이 한 곳에 모은다. 숫자(영업일)는 서버 값(`suspensionTerm` · `term`)을 쓰고
-  여기에 하드코딩하지 않는다 — 예외는 아래 `CONSUMER_APPEAL_DAYS`(약관 확정값).
+  문구와 조건을 이 한 곳에 모은다. 숫자(일수 · 영업일)는 서버 값(`suspensionTerm` · `term`)을 쓰고
+  여기에 하드코딩하지 않는다.
+  소비자 이의 신청 기한은 「통지받은 날부터 7일」(소비자 약관 제32조①)로 서버가 센다 —
+  `appealDays` · `appealDeadlineAt`(통지일 + 7일 23:59:59 · member.sanction.user-appeal-days · 백엔드 5d6789ec).
 */
-/**
- * 소비자 정지 이의 신청 기한 — 「통지받은 날부터 7일」(소비자 이용약관 제32조① · 변호사 검토본 11-29).
- *
- * 서버는 아직 「통지 + 3영업일」(`appeal-business-days: 3` · back-end e316f423)이라 서버 기한
- * (`suspensionTerm.appealDeadlineAt` · `term.appealDeadlineAt` · `appealBusinessDays`)을 쓰지 않고,
- * 통지일(= 정지 시각의 KST 날짜)부터 FE가 센다. 서버 값은 표시용이라 실제 접수를 막지 않는다.
- * 첫날은 세지 않는다(민법 제157조 · 서버 영업일 계산과 같은 방식) — 12.02 통지면 12.09까지.
- * 서버가 7일로 바뀌면 서버 기한으로 되돌린다.
- * 브랜드 · 인플루언서 정지(memberShared `SuspendModal`)는 다른 약관이라 이 값을 쓰지 않는다.
- */
-export const CONSUMER_APPEAL_DAYS = 7;
 
 export const PROVISIONAL = {
   /** 기-01 — 제재 명칭. 배지 · 탭은 칸이 좁아 「정지」 */

@@ -1,4 +1,5 @@
 import { ADMIN_MENU } from "@/common/constants";
+import { useAdminMe } from "@/common/hooks/useAdminMe";
 import type { MenuItem } from "@/common/types";
 import { useGetAdminContractSummary } from "@/features/contract/hooks/useAdminContractQueries";
 import { contractActionRequiredCount } from "@/features/contract/utils/summary";
@@ -299,6 +300,8 @@ export default function MainLayout() {
   const { data: exceptionSummary } = useGetExceptionSummary();
   const { data: threadSummary } = useGetThreadSummary();
   const { data: postSummary } = useGetAdminPostSummary();
+  // 탑바 운영자 이름(GET /v1/admin/me · 어-16) — 받기 전 · 실패면 이름 없이 둔다
+  const { data: me } = useAdminMe();
   const { data: adminBadges } = useGetAdminBadges();
 
   // 목록 화면은 메뉴에 지정된 제목을 페이지 타이틀로 쓴다.
@@ -351,7 +354,7 @@ export default function MainLayout() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Header title={title} subtitle={subtitle} operatorName="운영자" />
+        <Header title={title} subtitle={subtitle} operatorName={me?.name} />
         <main className="flex min-h-0 flex-1 flex-col overflow-auto p-6">
           {pageTitle && (
             <h1 className="mb-4 shrink-0 text-[20px] font-semibold text-sz-n-900">

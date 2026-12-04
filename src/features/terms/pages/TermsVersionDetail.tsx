@@ -116,6 +116,7 @@ export default function TermsVersionDetail() {
             <div className="pt-2">
               <TermsContent
                 content={detail.content}
+                contentFormat={detail.contentFormat}
                 className="max-h-[420px] overflow-auto rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4"
               />
             </div>

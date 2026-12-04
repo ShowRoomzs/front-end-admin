@@ -101,11 +101,12 @@ export default function TermsDocumentDetail() {
             <div className="pt-2">
               {detail.content ? (
                 /*
-                  HTML 본문은 정화해 그리고, 예전 일반 텍스트는 줄바꿈을 그대로 보존한다(TermsContent).
+                  HTML 본문은 정화해 그리고, 예전 일반 텍스트(contentFormat TEXT)는 줄바꿈을 그대로 보존한다(TermsContent).
                   높이를 320px로 묶고 안쪽만 스크롤시켜 우측 카드가 밀려나지 않게 한다.
                 */
                 <TermsContent
                   content={detail.content}
+                  contentFormat={detail.contentFormat}
                   className="max-h-[320px] overflow-auto rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-[18px] py-4"
                 />
               ) : (

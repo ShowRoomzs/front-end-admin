@@ -1,5 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type { BaseParams, PageInfo } from "@/common/types";
+import type { PreviousRejection } from "@/common/components/PreviousRejections/PreviousRejections";
 import type { CREATOR_APPLICATION_STATUS } from "@/features/creator/constants/params";
 
 export type CreatorApplicationStatus =
@@ -85,7 +86,8 @@ export interface CreatorProcessingHistoryItem {
  * 상세 — 백엔드 CreatorApplicationDetailResponse와 1:1.
  *
  * 반려(REJECTED) 건은 개인정보가 파기되어 실명·생년월일·팔로워 수·업무 이메일이
- * null로 내려온다. 연락처만 phoneNumberHash에 단방향 해시로 보존된다(§9-5).
+ * null로 내려온다. 연락처는 서버에 단방향 해시로만 남고, 응답에는 해시 대신 그 해시로 찾은
+ * 이전 반려 이력(previousRejections)이 온다(12-03 수정요청 A-2 · A-5).
  * 계정 아이디·채널 주소는 공개 식별자라 반려 후에도 파기하지 않는다.
  */
 export interface CreatorApplicationDetailInfo {
@@ -106,8 +108,11 @@ export interface CreatorApplicationDetailInfo {
   name: string | null;
   birthday: string | null;
   phoneNumber: string | null;
-  /** 반려 시에만 값이 있는 단방향 해시 (복원 불가) */
-  phoneNumberHash: string | null;
+  /**
+   * 이전 반려 이력 — 같은 연락처로 반려된 다른 신청, 최근 반려 순. 없으면 빈 배열.
+   * 참고용이다(신청을 막지 않는다). 반려 + 1년이 지난 반려는 해시가 지워져 나오지 않는다.
+   */
+  previousRejections?: Array<PreviousRejection> | null;
   verificationMethod: string | null;
   verificationMethodLabel: string | null;
 

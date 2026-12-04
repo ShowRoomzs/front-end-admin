@@ -11,7 +11,7 @@ import type {
   OutgoingMessage,
 } from "@/features/thread/types";
 import { dayKey, formatDayMark } from "@/features/thread/utils/format";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 interface MessageListProps {
   messages: Array<MessageItem>;
@@ -30,9 +30,14 @@ interface MessageListProps {
 /**
  * 스레드 본문(시안 `.th-body`) — 날짜 구분선 · 말풍선 · 시스템 카드.
  *
- * 오래된 메시지는 위로 스크롤하면 이어 불러온다. 붙인 직후 `scrollHeight` 차이만큼 위치를
- * 보정해 읽던 자리가 밀리지 않게 한다. 새 메시지는 이미 맨 아래를 보고 있을 때만 따라간다 —
- * 과거 대화를 읽는 중에 폴링으로 끌어내리면 읽던 자리를 잃는다.
+ * 스레드를 열면 가장 최근 메시지(맨 아래)에서 시작한다. 첫 화면을 그리기 전에(layout effect) 맨 아래로
+ * 내리고, 뒤늦게 커지는 내용(첨부 · 정보 바)이 있어도 사용자가 직접 위로 올리기 전까지는 맨 아래에 붙어 있다.
+ * 「맨 아래에 붙어 있음」은 사용자가 **위로** 스크롤했을 때만 풀린다 — 프로그램이 내린 스크롤이나 내용이
+ * 커져 생긴 거리로는 풀지 않는다(예전엔 그 거리 때문에 풀려 위쪽에 멈춘 채 열릴 수 있었다).
+ *
+ * 오래된 메시지는 사용자가 위로 스크롤해 꼭대기 근처에 닿으면 이어 불러온다. 붙인 직후 `scrollHeight`
+ * 차이만큼 위치를 보정해 읽던 자리가 밀리지 않게 한다. 새 메시지는 맨 아래에 붙어 있을 때만 따라간다 —
+ * 과거 대화를 읽는 중에 폴링으로 끌어내리면 읽던 자리를 잃는다. 운영자가 직접 보낸 메시지는 언제나 따라간다.
  */
 export default function MessageList(props: MessageListProps) {
   const {
@@ -53,32 +58,81 @@ export default function MessageList(props: MessageListProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   /** 맨 아래를 보고 있는가 — 정보 바를 펼치거나 첨부 이미지가 늦게 커져도 맨 아래에 붙어 있게 한다 */
   const isPinnedToBottom = useRef(true);
+  /** 오래된 메시지를 붙이기 직전 높이 — 붙인 뒤 이 차이만큼 내려 읽던 자리를 지킨다 */
   const previousScrollHeight = useRef<number | null>(null);
-  const hasScrolledToBottom = useRef(false);
+  /** 첫 메시지 묶음을 맨 아래에 놓았는가 — 그 전에는 이전 메시지를 부르지 않는다 */
+  const hasInitialPosition = useRef(false);
+  /** 직전 scrollTop — 사용자가 위로 올렸는지(줄었는지) 가린다 */
+  const lastScrollTop = useRef(0);
+  const previousOutgoingCount = useRef(outgoing.length);
+  const fillAttemptLength = useRef<number | null>(null);
   const lastMessageId = messages.at(-1)?.messageId ?? null;
 
-  useEffect(() => {
+  const scrollToBottom = useCallback(() => {
     const element = scrollRef.current;
-    if (!element || previousScrollHeight.current !== null) {
+    if (!element) {
       return;
     }
-    const distanceFromBottom =
-      element.scrollHeight - element.scrollTop - element.clientHeight;
-    if (!hasScrolledToBottom.current || distanceFromBottom < 120) {
-      element.scrollTop = element.scrollHeight;
-      hasScrolledToBottom.current = messages.length > 0;
-    }
-  }, [lastMessageId, outgoing.length, messages.length]);
+    element.scrollTop = element.scrollHeight;
+    lastScrollTop.current = element.scrollTop;
+  }, []);
 
-  useEffect(() => {
+  // 첫 묶음 · 새 메시지 · 보낸 메시지 — 화면을 그리기 전에 맨 아래로 내려 위쪽이 먼저 보이지 않게 한다
+  useLayoutEffect(() => {
+    // 운영자가 보낸 말풍선은 어디를 보고 있었든 따라간다
+    if (outgoing.length > previousOutgoingCount.current) {
+      isPinnedToBottom.current = true;
+    }
+    previousOutgoingCount.current = outgoing.length;
+
+    if (previousScrollHeight.current !== null) {
+      return;
+    }
+    if (!hasInitialPosition.current) {
+      if (messages.length === 0) {
+        return;
+      }
+      hasInitialPosition.current = true;
+      isPinnedToBottom.current = true;
+    }
+    if (isPinnedToBottom.current) {
+      scrollToBottom();
+    }
+  }, [lastMessageId, outgoing.length, messages.length, scrollToBottom]);
+
+  // 오래된 메시지를 붙인 뒤 — 늘어난 높이만큼 내려 읽던 자리를 지킨다
+  useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!element || previousScrollHeight.current === null || isFetchingOlder) {
       return;
     }
     element.scrollTop = element.scrollHeight - previousScrollHeight.current;
+    lastScrollTop.current = element.scrollTop;
     previousScrollHeight.current = null;
   }, [isFetchingOlder, messages.length]);
 
+  // 첫 묶음이 칸을 다 채우지 못하면 스크롤할 수 없어 위로 올릴 길이 없다 — 찰 때까지 이전 메시지를 더 부른다
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (
+      !element ||
+      !hasInitialPosition.current ||
+      !hasOlderMessages ||
+      isFetchingOlder ||
+      previousScrollHeight.current !== null ||
+      // 같은 길이에서 한 번만 — 불러오기가 실패해도 되풀이하지 않는다
+      fillAttemptLength.current === messages.length
+    ) {
+      return;
+    }
+    if (element.scrollHeight <= element.clientHeight) {
+      fillAttemptLength.current = messages.length;
+      previousScrollHeight.current = element.scrollHeight;
+      onLoadOlder();
+    }
+  }, [messages.length, hasOlderMessages, isFetchingOlder, onLoadOlder]);
+
+  // 첨부 · 정보 바처럼 뒤늦게 커지는 내용 — 맨 아래에 붙어 있으면 계속 맨 아래
   useEffect(() => {
     const element = scrollRef.current;
     const content = contentRef.current;
@@ -87,25 +141,40 @@ export default function MessageList(props: MessageListProps) {
     }
     const observer = new ResizeObserver(() => {
       if (isPinnedToBottom.current && previousScrollHeight.current === null) {
-        element.scrollTop = element.scrollHeight;
+        scrollToBottom();
       }
     });
     observer.observe(element);
     observer.observe(content);
     return () => observer.disconnect();
-  }, []);
+  }, [scrollToBottom]);
 
   const handleScroll = useCallback(() => {
     const element = scrollRef.current;
     if (!element) {
       return;
     }
-    isPinnedToBottom.current =
-      element.scrollHeight - element.scrollTop - element.clientHeight < 120;
-    if (!hasOlderMessages || isFetchingOlder) {
+    const scrollTop = element.scrollTop;
+    const movedUp = scrollTop < lastScrollTop.current;
+    lastScrollTop.current = scrollTop;
+    const distanceFromBottom =
+      element.scrollHeight - scrollTop - element.clientHeight;
+    if (distanceFromBottom < 120) {
+      isPinnedToBottom.current = true;
+    } else if (movedUp) {
+      isPinnedToBottom.current = false;
+    }
+
+    if (
+      !movedUp ||
+      !hasInitialPosition.current ||
+      !hasOlderMessages ||
+      isFetchingOlder ||
+      previousScrollHeight.current !== null
+    ) {
       return;
     }
-    if (element.scrollTop < 80) {
+    if (scrollTop < 80) {
       previousScrollHeight.current = element.scrollHeight;
       onLoadOlder();
     }
