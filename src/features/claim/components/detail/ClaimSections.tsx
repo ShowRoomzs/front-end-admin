@@ -506,22 +506,37 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
     const partial = claim.rejection?.splitFromClaimNumber != null;
     const deductedFee =
       partial && row.reshipFee?.status === "DEDUCTED" ? row.reshipFee : null;
+    // 시안 B3 「통과분 상품 금액 16,000원」 · 「환불 13,000원 · PG 자동 · 09.08 10:02」(어-14 서버 값)
+    const passedGoods = partial ? (detail.passedGoodsAmount ?? null) : null;
+    const executedAt = settled ? (detail.refundExecutedAt ?? null) : null;
     blocks.push({
       key: "amount",
       title: settled
         ? partial
-          ? "환불 계산 (PG 자동)"
+          ? executedAt
+            ? "환불 계산 (PG 자동 · 완료)"
+            : "환불 계산 (PG 자동)"
           : "환불 계산"
         : "금액 (예정)",
       body: (
         <Sc>
-          <ItRow>
-            <Sub>상품 금액</Sub>
-            <Num>{won(refund.itemAmount)}</Num>
-            <RowEnd className="text-[11px] text-sz-n-500">
-              단가 × 신청 수량
-            </RowEnd>
-          </ItRow>
+          {passedGoods !== null ? (
+            <ItRow>
+              <Sub>통과분 상품 금액</Sub>
+              <Num>{won(passedGoods)}</Num>
+              <RowEnd className="text-[11px] text-sz-n-500">
+                같은 요청에서 반려되지 않은 항목
+              </RowEnd>
+            </ItRow>
+          ) : (
+            <ItRow>
+              <Sub>상품 금액</Sub>
+              <Num>{won(refund.itemAmount)}</Num>
+              <RowEnd className="text-[11px] text-sz-n-500">
+                단가 × 신청 수량
+              </RowEnd>
+            </ItRow>
+          )}
           <ItRow>
             <Sub>최초 배송비 차감</Sub>
             <Num>
@@ -551,6 +566,7 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
             <b className="tabular-nums">{won(refund.requestExpectedAmount)}</b>
             <RowEnd className="text-[11px] text-sz-n-500">
               {refund.basisLabel}
+              {executedAt && ` · PG 자동 · ${mdHm(executedAt)}`}
             </RowEnd>
           </ItRow>
         </Sc>
@@ -686,7 +702,9 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
           </Frow>
           {settlement?.deductOnPass && (
             <Frow label="통과 시">
-              <b>다음 정산에서 차감</b> <Sub>· 브랜드 수취액 · 리워드</Sub>
+              {/* 12-04 G — 브랜드 차감 = 환불액 − PG 수수료 − 플랫폼 수수료 · 인플루언서 리워드는 차감하지 않는다 */}
+              <b>다음 정산에서 차감</b>{" "}
+              <Sub>· 브랜드 수취액(리워드 몫 포함) · 리워드는 차감 없음</Sub>
             </Frow>
           )}
         </Grid2>

@@ -33,6 +33,7 @@ import {
 import { THREAD_PAGE_PATH } from "@/features/thread/constants/params";
 import type {
   AmountCount,
+  Breakdown,
   FreightAdjustment,
   FreightDirection,
   Payout,
@@ -305,7 +306,7 @@ export function BreakdownCard(props: { detail: Detail }) {
                 kind="sub"
                 label={
                   <>
-                    PG 결제 수수료 <Pb>{rate(brand.pgFee.rate)}</Pb>
+                    PG 결제 수수료 <Pb>{pgFeeNote(brand.pgFee)}</Pb>
                   </>
                 }
                 value={minus(brand.pgFee.amount)}
@@ -314,7 +315,7 @@ export function BreakdownCard(props: { detail: Detail }) {
                 kind="sub"
                 label={
                   <>
-                    플랫폼 수수료 <Pb>{rate(brand.platformFee.rate)}</Pb>
+                    플랫폼 수수료 <Pb>{platformFeeNote(brand.platformFee)}</Pb>
                   </>
                 }
                 value={minus(brand.platformFee.amount)}
@@ -433,6 +434,7 @@ export function BreakdownCard(props: { detail: Detail }) {
           <table className="w-full border-collapse text-[12px]">
             <tbody>
               <MRowTr label="판매 리워드" value={won(creator.rewardAmount)} />
+              {/* 리워드 차감은 12-04 G(251a4e5f)로 폐지 — 그 전에 반영된 회차만 이 줄이 보인다 */}
               {creator.clawbackAmount > 0 && (
                 <MRowTr
                   kind="sub"
@@ -769,6 +771,7 @@ export function ClawbackAppliedCard(props: { detail: Detail }) {
           <FRow label="차감액">
             브랜드 수취액{" "}
             <B className="tabular-nums">{minus(item.brandAmount)}</B>원
+            {/* 리워드 차감은 12-04 G로 폐지 — 그 전에 반영된 건만 리워드 몫이 있다 */}
             {item.creatorAmount > 0 && (
               <>
                 {" "}
@@ -908,6 +911,28 @@ interface EvidenceRow {
   badge: { label: string; tone: Tone };
   meta: string | null;
   action: "verify" | "register" | null;
+  /** 등록된 파일이 있다 — [보기](증빙 다운로드 · 어-23) */
+  viewable: boolean;
+}
+
+/** 발행 방식이 없는 옛 응답 — 원천징수영수증만 시스템이 만든다(서버 issueMethodOf와 같은 규칙) */
+function defaultIssueMethod(doc: TaxDocument): "SYSTEM" | "MANUAL" {
+  return doc.type === "WITHHOLDING_RECEIPT" ? "SYSTEM" : "MANUAL";
+}
+
+/** PG 결제 수수료 칩 「3.0% 잠정」 — 요율이 PG 계약 확정 전이면(pgFee.provisional · 어-19) */
+function pgFeeNote(fee: Breakdown["brand"]["pgFee"]): string {
+  return fee.provisional ? `${rate(fee.rate)} 잠정` : rate(fee.rate);
+}
+
+/** 플랫폼 수수료 칩 「베타 0% · 정상 2%」 — 정상 요율(normalRate · 어-19)과 다를 때만 둘 다 */
+function platformFeeNote(fee: Breakdown["brand"]["platformFee"]): string {
+  if (fee.normalRate === null || fee.normalRate === undefined) {
+    return rate(fee.rate);
+  }
+  return fee.normalRate === fee.rate
+    ? rate(fee.rate)
+    : `베타 ${rate(fee.rate)} · 정상 ${rate(fee.normalRate)}`;
 }
 
 function documentMeta(doc: TaxDocument): string | null {
@@ -919,9 +944,13 @@ function documentMeta(doc: TaxDocument): string | null {
     case "PENDING_INPUT":
       return "인플루언서 입력 대기";
     case "VERIFIED":
-      return `${md(doc.verifiedAt)} 확인`;
+      // 시안 「09.05 · 김운영 등록」 — 확인 처리자(verifiedByName · 어-23)가 있으면 이름까지
+      return doc.verifiedByName
+        ? `${md(doc.verifiedAt)} · ${doc.verifiedByName} 확인`
+        : `${md(doc.verifiedAt)} 확인`;
     case "PENDING_ISSUE":
-      return doc.type === "WITHHOLDING_RECEIPT"
+      // 발행 방식(issueMethod · C10) — 시스템이 만드는 문서(원천징수영수증)만 「생성 중」
+      return (doc.issueMethod ?? defaultIssueMethod(doc)) === "SYSTEM"
         ? "시스템 생성 중"
         : `기한 ${md(doc.dueDate)}`;
     case "ISSUED":
@@ -993,6 +1022,8 @@ function documentRow(doc: TaxDocument, detail: Detail): EvidenceRow {
       : doc.actions.canRegister
         ? "register"
         : null,
+    // 파일이 없으면 서버가 409(SETTLEMENT_TAX_INVOICE_NOT_ISSUED) — 파일명이 있는 행에만 단다
+    viewable: Boolean(doc.fileName),
   };
 }
 
@@ -1049,7 +1080,7 @@ function evidenceHint(detail: Detail): ReactNode {
 /**
  * 카드 머리(시안 07b D1-b · D6 · D7) — 비사업자 회차는 플랫폼이 리워드 지급자라 원천징수영수증을 시스템이
  * 만든다(「증빙 N건 자동 발행」). 사업자 회차는 인플루언서 세금계산서를 홈택스에서 손으로 주고받는다.
- * 응답에 문서별 발행 방식 칸이 없어 사업자 여부로 가른다.
+ * 회차 단위 문구라 사업자 여부로 가른다 — 문서별 발행 방식(issueMethod)은 줄 메타가 쓴다.
  */
 function evidenceNote(detail: Detail): string {
   return detail.overview.creatorBusinessType === "INDIVIDUAL"
@@ -1061,8 +1092,12 @@ export function EvidenceCard(props: {
   detail: Detail;
   onVerify: (doc: TaxDocument) => void;
   onRegister: (doc: TaxDocument) => void;
+  /** [보기] — 증빙 파일 내려받기(GET …/tax-documents/{documentId}/download · 어-23) */
+  onView: (doc: TaxDocument) => void;
+  /** 내려받는 중인 문서 */
+  viewingDocumentId: number | null;
 }) {
-  const { detail, onVerify, onRegister } = props;
+  const { detail, onVerify, onRegister, onView, viewingDocumentId } = props;
   const rows = detail.taxDocuments.map((doc) => ({
     doc,
     row: documentRow(doc, detail),
@@ -1087,14 +1122,27 @@ export function EvidenceCard(props: {
             </>,
           ]}
           action={
-            row.action === "verify" ? (
-              <Btn variant="primary" onClick={() => onVerify(doc)}>
-                대조
-              </Btn>
-            ) : row.action === "register" ? (
-              <Btn variant="secondary" onClick={() => onRegister(doc)}>
-                발행본 등록
-              </Btn>
+            row.viewable || row.action ? (
+              <>
+                {row.viewable && (
+                  <Btn
+                    variant="secondary"
+                    isLoading={viewingDocumentId === doc.documentId}
+                    onClick={() => onView(doc)}
+                  >
+                    보기
+                  </Btn>
+                )}
+                {row.action === "verify" ? (
+                  <Btn variant="primary" onClick={() => onVerify(doc)}>
+                    대조
+                  </Btn>
+                ) : row.action === "register" ? (
+                  <Btn variant="secondary" onClick={() => onRegister(doc)}>
+                    발행본 등록
+                  </Btn>
+                ) : null}
+              </>
             ) : undefined
           }
         />

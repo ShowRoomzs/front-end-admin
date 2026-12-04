@@ -15,12 +15,15 @@ export function normalizeListParams(
   raw: Partial<Record<keyof SettlementListParams, unknown>>
 ): SettlementListParams {
   const tab = isSettlementTab(raw.tab) ? raw.tab : "ALL";
+  // 전체 탭은 일정 · 거래액, 증빙 탭은 「항목별」만 고른다(그 밖의 탭은 서버 고정 정렬)
   const sort =
     tab === "ALL"
       ? isSettlementSort(raw.sort)
         ? raw.sort
         : SETTLEMENT_INITIAL_PARAMS.sort
-      : "";
+      : tab === "EVIDENCE" && raw.sort === "EVIDENCE_TYPE"
+        ? "EVIDENCE_TYPE"
+        : "";
   const size = Number(raw.size);
   const page = Number(raw.page);
   // 브랜드 상세 칩 `?marketId=` · 인플루언서 상세 `?creatorId=` — 숫자가 아니면 버린다(서버 Long 변환이 400을 낸다)

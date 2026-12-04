@@ -520,7 +520,12 @@ export function ShippingBlock(props: BlockProps) {
               <ShipRow
                 label="발송 기한"
                 warn={s.shipOverdue}
-                side={`공구 마감 + ${s.shipDueBusinessDays}영업일(주문 시점 값)`}
+                side={
+                  // 시안 「공구 마감 09.11 + 3영업일(주문 시점 값)」 — 마감 시각은 서버 groupBuyClosedAt(어-12)
+                  s.groupBuyClosedAt
+                    ? `공구 마감 ${formatMonthDay(s.groupBuyClosedAt)} + ${s.shipDueBusinessDays}영업일(주문 시점 값)`
+                    : `공구 마감 + ${s.shipDueBusinessDays}영업일(주문 시점 값)`
+                }
               >
                 {s.shipDueAt ? (
                   <>
@@ -607,6 +612,13 @@ export function ShippingBlock(props: BlockProps) {
                   {formatFullDateTime(s.deliveredAt)}
                 </span>
                 {s.deliveredSourceLabel && ` (${s.deliveredSourceLabel})`}
+                {/* 소비자 수령일 이의로 정정한 횟수(어-13) — 반려 이의와 별개 */}
+                {(s.deliveredAtDisputeCount ?? 0) > 0 && (
+                  <span className="text-sz-n-500">
+                    {" "}
+                    · 수령일 이의 정정 {s.deliveredAtDisputeCount}회
+                  </span>
+                )}
               </ShipRow>
             )}
             {group.cancel && (

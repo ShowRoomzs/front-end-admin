@@ -1,5 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
+import { fileNameFromDisposition } from "@/features/settlement/utils/apiError";
 import {
   LEGACY_RESIDENT_NUMBER_MISSING,
   SETTLEMENT_ROW_TABS,
@@ -60,7 +61,8 @@ function withoutLegacyEvidence(
 }
 
 /**
- * 고정 정렬 탭은 sort를 보내지 않는다(서버도 무시한다) · 증빙 탭은 검색을 받지 않는다 ·
+ * 고정 정렬 탭은 sort를 보내지 않는다(서버도 무시한다) — 증빙 탭은 「항목별」(EVIDENCE_TYPE)만 보낸다 ·
+ * 증빙 탭은 검색을 받지 않는다 ·
  * 브랜드 · 인플루언서 필터(`marketId` · `creatorId`)는 서버가 정산 탭에만 건다(58 계획 5-31 · 2026-11-15)
  * — 증빙 · 차감 탭에는 보내지 않는다.
  */
@@ -71,7 +73,11 @@ function listQuery(params: SettlementListParams): URLSearchParams {
     keyword: params.tab === "EVIDENCE" ? "" : params.keyword.trim(),
     marketId: rowTab ? params.marketId : "",
     creatorId: rowTab ? params.creatorId : "",
-    sort: params.tab === "ALL" ? params.sort : "",
+    sort:
+      params.tab === "ALL" ||
+      (params.tab === "EVIDENCE" && params.sort === "EVIDENCE_TYPE")
+        ? params.sort
+        : "",
     page: params.page,
     size: params.size,
   });
@@ -123,6 +129,24 @@ export const adminSettlementService = {
       { responseType: "blob", suppressErrorToast: true }
     );
     return data;
+  },
+
+  /**
+   * 증빙 [보기](어-23) — 정산 상세 `taxDocuments[]` 한 건의 파일(PDF). 파일이 없으면 409
+   * SETTLEMENT_TAX_INVOICE_NOT_ISSUED · 다른 정산의 문서면 404. 파일명은 헤더 값(못 읽으면 null)이다.
+   */
+  downloadTaxDocument: async (settlementId: number, documentId: number) => {
+    const response = await apiInstance.get<Blob>(
+      `${BASE}/${settlementId}/tax-documents/${documentId}/download`,
+      { responseType: "blob", suppressErrorToast: true }
+    );
+    const disposition = response.headers["content-disposition"];
+    return {
+      blob: response.data,
+      fileName: fileNameFromDisposition(
+        typeof disposition === "string" ? disposition : null
+      ),
+    };
   },
 
   /**

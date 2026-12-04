@@ -336,11 +336,20 @@ export function EvidenceTable(props: {
 }
 
 /**
+ * 인플루언서 측 차감 예정 행 — 12-04 G(251a4e5f)로 리워드 차감이 폐지되기 전에 생긴 행이다.
+ * 서버는 다음 정산에 반영하지 않고 처리 방법이 정해질 때까지 그대로 둔다(G-4).
+ */
+function isLegacyCreatorPending(row: ClawbackListItem): boolean {
+  return row.creatorStatus === "PENDING";
+}
+
+/**
  * 측별 상태를 한 줄 상태로 — 재계산 가상 행이면 재계산, 미회수가 하나라도 있으면 미회수,
- * 전부 반영이면 반영, 아니면 예정
+ * 전부 반영이면 반영, 아니면 예정. 반영되지 않는 옛 인플루언서 예정 행은 한 줄 상태에 넣지 않는다.
  */
 function clawbackRowStatus(row: ClawbackListItem): ClawbackRowStatus {
-  const sides = [row.brandStatus, row.creatorStatus].filter(
+  const creatorStatus = isLegacyCreatorPending(row) ? null : row.creatorStatus;
+  const sides = [row.brandStatus, creatorStatus].filter(
     (status): status is ClawbackRowStatus => status !== null
   );
   if (sides.includes("RECALCULATED")) return "RECALCULATED";
@@ -452,11 +461,18 @@ export function ClawbackTable(props: {
                   )}
                 </td>
                 <td className={cn(CELL, "text-right tabular-nums")}>
-                  {shareCell(
-                    row.creatorAmount,
-                    row.creatorStatus,
-                    status,
-                    row.appliedSettlementNumber
+                  {isLegacyCreatorPending(row) && status !== "RECALCULATED" ? (
+                    <>
+                      {`− ${won(row.creatorAmount)}`}
+                      <TDim className="block text-[11px]">자동 차감 안 함</TDim>
+                    </>
+                  ) : (
+                    shareCell(
+                      row.creatorAmount,
+                      row.creatorStatus,
+                      status,
+                      row.appliedSettlementNumber
+                    )
                   )}
                 </td>
                 <td className={cn(CELL, "text-center tabular-nums")}>
