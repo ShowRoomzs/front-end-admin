@@ -79,8 +79,8 @@ export function activeBlockReasons(
 
 /**
  * M4 공급받는자 — 운영사 사업자 정보(서버 `taxDocuments[].recipient` · 58 계획 5-19).
- * 서버는 브랜드 세금계산서 행에만 채우므로(인플루언서 세금계산서는 null) 대조하는 문서에 없으면
- * 같은 정산의 브랜드 세금계산서 값을 쓴다 — 출처는 둘 다 `company.*` 한 곳이다.
+ * 서버는 인플루언서 세금계산서 행에도 채운다(C8 · 5d6789ec). 옛 응답처럼 대조하는 문서에 없으면
+ * 같은 정산의 다른 문서 값을 쓴다 — 출처는 모두 `company.*` 한 곳이다.
  */
 export function taxRecipientOf(
   detail: SettlementDetail,

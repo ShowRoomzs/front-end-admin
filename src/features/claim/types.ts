@@ -466,6 +466,13 @@ export interface ClaimDetail {
    * 인용 뒤에는 `claim.inspection.freight`에 실제 행이 생긴다.
    */
   disputePreview: ClaimDisputePreview | null;
+  /**
+   * 통과분 상품 금액(어-14 · 5d6789ec) — 같은 요청(회수 묶음)에서 반려되지 않은 항목의 단가 × 수량 합.
+   * 반품만 · 검수 전이면 null
+   */
+  passedGoodsAmount?: number | null;
+  /** 요청 단위 환불 집행 시각(어-14) — 검수 통과 환불이 집행된 시각 · 집행 전 · 환불 없음이면 null */
+  refundExecutedAt?: string | null;
 }
 
 /** `AdminClaimDisputePreview` — B2 인용 전 운임 환급 예정액 */

@@ -369,6 +369,16 @@ export interface AdminOrderShipping {
   deliveredAt: string | null;
   /** 「자동 확인」 · 「운영자 정정」 · 「운영자 처리 · 추적 정지」 */
   deliveredSourceLabel: string | null;
+  /**
+   * 공구 마감 시각(어-12 · 5d6789ec) — 실제 종결 시각(기간 종료 · 조기 마감 · 중단). 발송 기한의 기산점.
+   * 공구 진행 중 · 공구 주문이 아니면 null
+   */
+  groupBuyClosedAt?: string | null;
+  /**
+   * 배송완료일 이의 처리 건수(어-13) — 소비자 수령일 이의로 운영자가 배송완료일을 정정한 횟수.
+   * 반려 이의(disputeCount)와 별개 · 정정하지 않은 이의는 세지 않는다
+   */
+  deliveredAtDisputeCount?: number;
 }
 
 /** `AdminOrderPurchaseConfirm` */

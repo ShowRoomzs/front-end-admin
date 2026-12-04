@@ -7,6 +7,7 @@ import type {
   SettlementEventType,
   SettlementItemStatus,
   SettlementListParams,
+  SettlementPayee,
   SettlementSort,
   SettlementTab,
   TaxDocumentStatus,
@@ -56,6 +57,25 @@ export const ALL_SORT_OPTIONS: Array<{ value: SettlementSort; label: string }> =
 export function isSettlementSort(value: unknown): value is SettlementSort {
   return ALL_SORT_OPTIONS.some((option) => option.value === value);
 }
+
+/**
+ * 증빙 탭 정렬(시안 07a L5 · 어-24) — 기본 「기한 이른순」은 서버 기본이라 보내지 않고(빈 값),
+ * 「항목별」(문서 유형순 → 기한 이른순)만 `EVIDENCE_TYPE`으로 보낸다.
+ */
+export const EVIDENCE_SORT_OPTIONS: Array<{
+  value: "" | "EVIDENCE_TYPE";
+  label: string;
+}> = [
+  { value: "", label: "기한 이른순" },
+  { value: "EVIDENCE_TYPE", label: "항목별" },
+];
+
+/** 수취자 이름 — 분배 실패 툴바 「인플루언서 몫만 반환」(서버 failedPayeeCounts 키) */
+export const PAYEE_LABEL: Record<SettlementPayee, string> = {
+  BRAND: "브랜드",
+  CREATOR: "인플루언서",
+  PLATFORM: "플랫폼",
+};
 
 /** 상태 · 증빙 · 차감 탭은 서버가 고정 정렬한다 — 선택지는 안내 한 줄뿐 */
 export const FIXED_SORT_LABEL: Record<Exclude<SettlementTab, "ALL">, string> = {
@@ -201,6 +221,8 @@ export const TAX_INVOICE_UNVERIFIED = "TAX_INVOICE_UNVERIFIED";
  * `failCode`로 남긴다(PayoutHoldTransitions). 07b D8 「브랜드 몫 지급 정지」를 이 코드로 가른다.
  */
 export const BRAND_SUSPENDED = "BRAND_SUSPENDED";
+/** 인플루언서 계정 정지 보류 사유 코드 — 지급 보류 조건 줄에 정지 사유 · 처리자 · 시각(C9)을 붙인다 */
+export const CREATOR_SUSPENDED = "CREATOR_SUSPENDED";
 
 /** 운임 정산 · 반품 차감 배송비 줄 설명(시안 07b D1 · D3 `.pb`) */
 export const BREAKDOWN_NOTE = {

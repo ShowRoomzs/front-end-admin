@@ -13,6 +13,7 @@ import {
   BRAND_DETAIL_PATH,
   BRAND_SUSPENDED,
   CONFIRM_REASON_TEXT,
+  CREATOR_SUSPENDED,
   HISTORY_TONE,
   TAX_INVOICE_UNVERIFIED,
 } from "@/features/settlement/constants/params";
@@ -203,14 +204,27 @@ function HoldConditions(props: { detail: Detail }) {
     lines.push(<TDim>✓ 세금계산서 — 해당 없음(비사업자)</TDim>);
   }
   // PG 셀러 등록 대기 · 예금주 불일치 · 인플루언서 계정 정지 등 — 서버 라벨을 그대로
-  // (브랜드 계정 정지는 D8 안내 박스가 따로 말한다)
+  // (브랜드 계정 정지는 D8 안내 박스가 따로 말한다). 인플루언서 정지면 사유 · 처리자 · 시각(C9)을 붙인다
+  const creatorSuspension =
+    detail.rail.suspensionPayee === "CREATOR" ? suspensionText(detail) : null;
   activeBlockReasons(detail)
     .filter(
       (reason) =>
         reason.code !== TAX_INVOICE_UNVERIFIED &&
         reason.code !== BRAND_SUSPENDED
     )
-    .forEach((reason) => lines.push(`✕ ${reason.label} — 지급 보류`));
+    .forEach((reason) =>
+      lines.push(
+        reason.code === CREATOR_SUSPENDED && creatorSuspension ? (
+          <>
+            ✕ {reason.label} — 지급 보류{" "}
+            <TDim className="tabular-nums">· {creatorSuspension}</TDim>
+          </>
+        ) : (
+          `✕ ${reason.label} — 지급 보류`
+        )
+      )
+    );
   brandInvoicesOf(detail).forEach((doc) =>
     lines.push(
       doc.status === "PENDING_ISSUE" ? (
@@ -235,9 +249,24 @@ function HoldConditions(props: { detail: Detail }) {
 }
 
 /**
+ * 정지 보류의 사유 · 처리자 · 시각 「정산 정보 불일치 · 김운영 · 2026.10.02」(C9 · 어-18 · 5d6789ec).
+ * 서버가 수취자 행의 정지 보류에서 그 회원의 열린 정지를 찾아 준다 — 없으면(옛 응답 · 이미 풀림) null.
+ */
+function suspensionText(detail: Detail): string | null {
+  const { rail } = detail;
+  const parts = [
+    rail.suspensionReasonLabel,
+    rail.suspendedByName,
+    rail.suspendedAt && ymd(rail.suspendedAt),
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/**
  * D8 브랜드 몫 지급 정지 — 정지 · 해제는 회원 관리 소관이라 버튼 없이 안내와 브랜드 상세 링크만 둔다.
  * 해제 다음 영업일 지급은 서버 규칙(BrandSanctionService → PayoutHoldTransitions NEXT_BUSINESS_DAY)이다.
- * 정지 사유 · 처리자는 정산 응답에 없어 쓰지 않고, 날짜는 서버가 남긴 「브랜드 몫 · …」 지급 보류 이력에서 읽는다.
+ * 정지 사유 · 처리자 · 시각은 서버 `rail.suspension*`(C9)을 쓰고, 옛 응답이면 날짜만 「브랜드 몫 · …」
+ * 지급 보류 이력에서 읽는다.
  */
 function BrandSuspendedNotice(props: {
   detail: Detail;
@@ -246,15 +275,25 @@ function BrandSuspendedNotice(props: {
 }) {
   const { detail, payeeLabel, amount } = props;
   const navigate = useNavigate();
-  const blockedAt = detail.history.find(
-    (entry) =>
-      entry.eventType === "PAYOUT_BLOCKED" &&
-      entry.detail?.startsWith(`${payeeLabel} 몫`)
-  )?.occurredAt;
+  const fromRail = detail.rail.suspensionPayee === "BRAND";
+  const blockedAt = fromRail
+    ? null
+    : detail.history.find(
+        (entry) =>
+          entry.eventType === "PAYOUT_BLOCKED" &&
+          entry.detail?.startsWith(`${payeeLabel} 몫`)
+      )?.occurredAt;
+  const suspension = fromRail ? suspensionText(detail) : null;
   return (
     <>
       <WaitBox>
         <b>브랜드 계정 정지</b>
+        {suspension && (
+          <>
+            {" "}
+            · <span className="tabular-nums">{suspension}</span>
+          </>
+        )}
         {blockedAt && (
           <>
             {" "}

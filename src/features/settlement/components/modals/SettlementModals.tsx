@@ -92,7 +92,7 @@ const ACCOUNT_SOURCE_OPTIONS: Array<{
 /**
  * 금액을 재계산하지 않는다 — 확정 금액을 그대로 PG에 재지시한다(`POST …/payouts/{payoutId}/redistribute`).
  * 운영자는 계좌를 입력하지 않고 계좌 출처(회원 정보의 갱신된 계좌 · 기존 계좌)만 고른다.
- * 갱신된 계좌 번호는 응답에 없어 선택지에 붙이지 않는다.
+ * 회원 정보의 현재 계좌는 `currentProfileAccount`(어-21)로 요약 칸에 보이고, 기존 계좌와 같으면 그렇게 적는다.
  */
 export function RedistributeModal(props: {
   detail: SettlementDetail;
@@ -113,6 +113,9 @@ export function RedistributeModal(props: {
   const days = elapsedDays(failed.failedAt);
   const remaining = Math.max(0, failed.retryLimit - failed.attempt);
   const account = payout ? accountText(payout) : null;
+  const currentAccount = payout?.currentProfileAccount
+    ? accountText(payout.currentProfileAccount)
+    : null;
   return (
     <GbModal
       title="재분배"
@@ -154,6 +157,19 @@ export function RedistributeModal(props: {
         <br />
         기존 계좌 <span className="tabular-nums">{account ?? "—"}</span>
         <br />
+        {/* 옛 응답(필드 없음)이면 줄을 그리지 않는다 — null은 등록 계좌 없음 */}
+        {payout?.currentProfileAccount !== undefined && (
+          <>
+            회원 정보 현재 계좌{" "}
+            <span className="tabular-nums">
+              {currentAccount ?? "등록 계좌 없음"}
+            </span>
+            {currentAccount && currentAccount === account && (
+              <TDim> — 기존 계좌와 같음</TDim>
+            )}
+            <br />
+          </>
+        )}
         확정 금액 <b className="tabular-nums">{won(failed.amount)}원</b>{" "}
         <TDim>— 재계산 없이 그대로 지급</TDim>
       </SummaryBox>

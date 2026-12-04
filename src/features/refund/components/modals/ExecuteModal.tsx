@@ -72,14 +72,20 @@ function AdditionalPayments(props: {
   );
 }
 
-/** 측별 차감액 — 「브랜드 24,208원 · 인플루언서 2,720원」. 행이 없는 측(null)은 뺀다 */
+/**
+ * 측별 차감액 — 「브랜드 24,208원」. 12-04 G(251a4e5f)부터 인플루언서 리워드는 차감하지 않아
+ * 브랜드 한 측만 생긴다(브랜드 차감 = 환불액 − PG 수수료 − 플랫폼 수수료). 예정액의 인플루언서 몫은 늘 0이라
+ * 0 · 행 없음(null)인 측은 뺀다 — 그 전에 생긴 인플루언서 행이 있을 때만 「인플루언서 …」가 남는다.
+ */
 function clawbackSides(
   brandAmount: number | null,
   creatorAmount: number | null
 ) {
   return [
     brandAmount !== null && `브랜드 ${formatWon(brandAmount)}`,
-    creatorAmount !== null && `인플루언서 ${formatWon(creatorAmount)}`,
+    creatorAmount !== null &&
+      creatorAmount > 0 &&
+      `인플루언서 ${formatWon(creatorAmount)}`,
   ];
 }
 
@@ -129,7 +135,7 @@ function SettlementLine(props: { settlement: RefundSettlement }) {
   const creatorAmount = (clawback ?? expectedClawback)?.creatorAmount ?? null;
   const hasAmount = brandAmount !== null || creatorAmount !== null;
   const total = (brandAmount ?? 0) + (creatorAmount ?? 0);
-  // 이미 정산된 돈 — 다음 정산에서 브랜드 · 인플루언서 몫을 차감한다
+  // 이미 정산된 돈 — 다음 정산에서 브랜드 몫을 차감한다(리워드는 차감하지 않음 · 12-04 G)
   return (
     <>
       <span className="font-medium text-sz-warning-text">

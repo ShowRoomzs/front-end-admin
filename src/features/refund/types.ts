@@ -223,7 +223,7 @@ export interface RefundClawback {
   statusLabel: string;
   /** 브랜드 측 차감액 — 그 측 행이 없으면 null(이월로 나뉜 행은 서버가 합친다) */
   brandAmount: number | null;
-  /** 인플루언서 측 차감액 — 그 측 행이 없으면 null */
+  /** 인플루언서 측 차감액 — 그 측 행이 없으면 null. 12-04 G부터 만들지 않는다(예전 행만) */
   creatorAmount: number | null;
 }
 

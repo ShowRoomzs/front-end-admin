@@ -111,6 +111,9 @@ export default function SettlementDetailPage() {
   const [brandErrors, setBrandErrors] =
     useState<BrandInvoiceErrors>(NO_BRAND_ERRORS);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [viewingDocumentId, setViewingDocumentId] = useState<number | null>(
+    null
+  );
 
   const redistribute = useRedistribute(settlementId);
   const verifyInvoice = useVerifyTaxInvoice(settlementId);
@@ -192,6 +195,29 @@ export default function SettlementDetailPage() {
     }
   };
 
+  // 증빙 [보기](어-23) — 파일명은 헤더 값, 못 읽으면 서버 규칙(등록 파일명 · 없으면 {유형}_{정산번호}.pdf)
+  const viewDocument = async (document: TaxDocument) => {
+    setViewingDocumentId(document.documentId);
+    try {
+      const { blob, fileName } =
+        await adminSettlementService.downloadTaxDocument(
+          settlementId,
+          document.documentId
+        );
+      saveBlob(
+        blob,
+        fileName ??
+          document.fileName ??
+          `${document.typeLabel}_${detail.settlementNumber}.pdf`
+      );
+    } catch (cause) {
+      const { code, message } = await readApiError(cause);
+      await handleStale(code, message);
+    } finally {
+      setViewingDocumentId(null);
+    }
+  };
+
   const openContract = (contractId: number) =>
     navigate(`${CONTRACT_LIST_PATH}/${contractId}`);
 
@@ -220,6 +246,8 @@ export default function SettlementDetailPage() {
       detail={detail}
       onVerify={(document) => setModal({ kind: "verify", document })}
       onRegister={(document) => setModal({ kind: "register", document })}
+      onView={(document) => void viewDocument(document)}
+      viewingDocumentId={viewingDocumentId}
     />
   );
 

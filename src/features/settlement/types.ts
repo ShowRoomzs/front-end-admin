@@ -117,8 +117,11 @@ export type ClawbackRowStatus = ClawbackStatus | "RECALCULATED";
 export type SettlementTab =
   "ALL" | "REVIEWING" | "ADJUSTING" | "PAYOUT_FAILED" | "EVIDENCE" | "CLAWBACK";
 
-/** AdminSettlementSort — 전체 탭만 고른다(상태 · 증빙 · 차감 탭은 서버 고정 정렬) */
-export type SettlementSort = "SCHEDULE_DESC" | "SALES_DESC";
+/**
+ * AdminSettlementSort — 전체 탭은 일정 · 거래액, 증빙 탭은 `EVIDENCE_TYPE`(「항목별」 · 어-24)만 고른다.
+ * 상태 · 차감 탭은 서버 고정 정렬이다. 증빙 탭 기본(기한 이른순)은 sort를 보내지 않는다.
+ */
+export type SettlementSort = "SCHEDULE_DESC" | "SALES_DESC" | "EVIDENCE_TYPE";
 
 export interface SettlementListParams extends PageParams {
   tab: SettlementTab;
@@ -187,12 +190,18 @@ export interface SettlementToolbar {
   undeliveredAmount?: number;
   /** [분배 실패] 「인플루언서 2 · 브랜드 1」 */
   failedPayeeLabel?: string;
+  /** [분배 실패] 수취자별 실패 건수(C11 · 5d6789ec) — failedPayeeLabel의 구조값 · 실패 없는 수취자는 빠진다 */
+  failedPayeeCounts?: Partial<Record<SettlementPayee, number>>;
   /** [분배 실패] 최장 경과일 */
   elapsedDays?: number;
   /** [증빙 · 차감] 건수 */
   count?: number;
   /** [증빙] 운영자 조치 필요(확인 대기 + 발행 대기) */
   operatorActionCount?: number;
+  /** [증빙] 대조 대기 — 인플루언서 세금계산서 확인 대기(어-24) */
+  verifyPendingCount?: number;
+  /** [증빙] 발행 대기 — 브랜드 세금계산서 발행 대기(어-24) */
+  issuePendingCount?: number;
   /** [증빙] 지급을 막는 문서 수 */
   payoutBlockedCount?: number;
   /** [차감] 미회수 건수 */
@@ -334,6 +343,16 @@ export interface SettlementStage {
   adjustmentSkipped: boolean;
 }
 
+/** AdminSettlementPgFee — 요율이 PG 계약 확정 전이면 provisional(어-19 · 「잠정」) */
+export interface PgFee extends RateAmount {
+  provisional?: boolean;
+}
+
+/** AdminSettlementPlatformFee — 정상 요율(베타 종료 후 · 파트너 「정상 2%」와 같은 값 · 어-19) */
+export interface PlatformFee extends RateAmount {
+  normalRate?: number | null;
+}
+
 export interface BrandAxis {
   grossOrderAmount: number;
   cancel: AmountCount;
@@ -341,8 +360,8 @@ export interface BrandAxis {
   return: AmountCount;
   deliveryException: AmountCount;
   confirmedSalesAmount: number;
-  pgFee: RateAmount;
-  platformFee: RateAmount;
+  pgFee: PgFee;
+  platformFee: PlatformFee;
   /** 원래 리워드 — rewardAmount와 다르면 합의로 바뀐 것 */
   originalRewardAmount: number;
   rewardAmount: number;
@@ -363,6 +382,10 @@ export interface BrandAxis {
 export interface CreatorAxis {
   businessType: CreatorBusinessType;
   rewardAmount: number;
+  /**
+   * 이전 회차 리워드 차감 — 12-04 G(251a4e5f)부터 리워드는 차감하지 않아 새 정산은 0이다.
+   * 그 전에 반영된 회차만 값이 있다.
+   */
   clawbackAmount: number;
   /** 비사업자만 — 사업자는 null */
   withholding: { amount: number; incomeRate: number; localRate: number } | null;
@@ -388,6 +411,7 @@ export interface AppliedClawback {
   productName: string | null;
   reasonLabel: string;
   brandAmount: number;
+  /** 리워드 차감 — 12-04 G부터 만들지 않는다(예전 반영분만 값이 있다) */
   creatorAmount: number;
 }
 
@@ -450,6 +474,17 @@ export interface Payout {
   pgReference: string | null;
   /** 재분배 횟수 */
   attempt: number;
+  /**
+   * 회원 정보의 현재 계좌(어-21) — 재분배 「회원 정보의 갱신된 계좌」의 대상. 플랫폼 행 · 등록 계좌 없음이면 null
+   */
+  currentProfileAccount?: ProfileAccount | null;
+}
+
+/** AdminSettlementProfileAccount — 어드민은 계좌 전체 노출(기본정보 정책) */
+export interface ProfileAccount {
+  bankName: string | null;
+  accountNumber: string | null;
+  accountHolder: string | null;
 }
 
 export interface Payouts {
@@ -488,9 +523,14 @@ export interface TaxDocument {
   actions: { canVerify: boolean; canRegister: boolean };
   /**
    * 공급받는자(M4 · 58 계획 5-19) — 운영사 사업자 정보(서버 `company.*`).
-   * 서버는 **브랜드 세금계산서 행에만** 채우고 인플루언서 세금계산서 · 영수증은 null이다.
+   * 운영사가 받는 세금계산서(브랜드 세금계산서 · 인플루언서 사업자 세금계산서 · C8 5d6789ec)에 채우고
+   * 원천징수영수증은 null이다.
    */
   recipient: TaxRecipient | null;
+  /** 발행 방식(C10) — SYSTEM: 시스템 생성(원천징수영수증) · MANUAL: 사람이 발행하고 승인번호 · 파일 등록 */
+  issueMethod?: "SYSTEM" | "MANUAL" | null;
+  /** 확인 처리자 이름(어-23) — 확인 전 · 시스템 처리면 null */
+  verifiedByName?: string | null;
 }
 
 /** AdminSettlementTaxRecipient — 운영사 사업자 정보 · 빈 값은 null */
@@ -586,6 +626,14 @@ export interface SettlementRail {
   blockReasons: Array<BlockReason>;
   /** PAYOUT_FAILED일 때 첫 실패 행 */
   failedPayout: FailedPayout | null;
+  /** 계정 이용 정지로 지급이 보류된 수취자(C9 · 어-18) — 둘 다면 BRAND · 정지 보류가 없으면 null */
+  suspensionPayee?: SettlementPayee | null;
+  /** 그 정지의 사유 라벨 */
+  suspensionReasonLabel?: string | null;
+  /** 정지 처리자 이름 */
+  suspendedByName?: string | null;
+  /** 정지 시각(UTC) */
+  suspendedAt?: string | null;
 }
 
 export interface SettlementActions {

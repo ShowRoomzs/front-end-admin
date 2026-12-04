@@ -23,6 +23,7 @@ import { WithholdingReportModal } from "@/features/settlement/components/modals/
 import { TSub } from "@/features/settlement/components/shared/StlParts";
 import {
   ALL_SORT_OPTIONS,
+  EVIDENCE_SORT_OPTIONS,
   FIXED_SORT_LABEL,
   PAGE_SIZES,
   SETTLEMENT_INITIAL_PARAMS,
@@ -30,6 +31,7 @@ import {
   SETTLEMENT_NO_PREFIX,
   SETTLEMENT_ROW_TABS,
   SETTLEMENT_TABS,
+  PAYEE_LABEL,
 } from "@/features/settlement/constants/params";
 import {
   useGetAdminClawbackList,
@@ -41,6 +43,7 @@ import type {
   SettlementListItem,
   SettlementListParams,
   SettlementListResponse,
+  SettlementPayee,
   SettlementSort,
   SettlementSummary,
   SettlementTab,
@@ -92,13 +95,26 @@ const b = (value: ReactNode, className?: string) => (
 );
 
 /**
- * 실패 수취자가 한 종류뿐이면 그 이름 — 서버 `failedPayeeLabel`은 「인플루언서 2 · 브랜드 1」처럼
- * 「{수취자} {건수}」를 「 · 」로 잇는다. 한 종류면 시안 L4처럼 「인플루언서 몫만 반환」으로 쓴다.
+ * 실패 수취자가 한 종류뿐이면 그 이름 — 서버 구조값 `failedPayeeCounts`(C11 · 5d6789ec)로 가른다.
+ * 한 종류면 시안 L4처럼 「인플루언서 몫만 반환」, 여럿이면 서버 문구 `failedPayeeLabel`(「인플루언서 2 · 브랜드 1」).
  */
-function singleFailedPayee(label: string | undefined): string | null {
-  if (!label || label.includes(" · ")) return null;
-  const match = /^(.+) \d+$/.exec(label.trim());
-  return match ? match[1] : null;
+function singleFailedPayee(
+  toolbar: SettlementToolbar | null | undefined
+): string | null {
+  const payees = Object.entries(toolbar?.failedPayeeCounts ?? {})
+    .filter(([, count]) => (count ?? 0) > 0)
+    .map(([payee]) => payee as SettlementPayee);
+  return payees.length === 1 ? PAYEE_LABEL[payees[0]] : null;
+}
+
+/** 증빙 운영자 조치 나눔 「(대조 1 · 발행 3)」(시안 07a L5 · 어-24) — 서버가 나눠 주지 않으면(옛 응답) 비운다 */
+function evidenceActionSplit(
+  toolbar: SettlementToolbar | null | undefined
+): string | null {
+  const verify = toolbar?.verifyPendingCount;
+  const issue = toolbar?.issuePendingCount;
+  if (verify === undefined || issue === undefined) return null;
+  return `(대조 ${verify} · 발행 ${issue}) `;
 }
 
 /** 툴바 요약 한 줄 — 서버 toolbar · 탭 숫자로 그린다(07a) */
@@ -129,7 +145,10 @@ function toolbarLine(input: {
         <>
           증빙 처리 {b(toolbar?.count ?? total)}건 · 운영자 조치{" "}
           {b(toolbar?.operatorActionCount ?? 0)}건{" "}
-          <TSub>· 지급 보류 {toolbar?.payoutBlockedCount ?? 0}건</TSub>
+          <TSub>
+            {evidenceActionSplit(toolbar)}· 지급 보류{" "}
+            {toolbar?.payoutBlockedCount ?? 0}건
+          </TSub>
         </>
       );
     case "CLAWBACK": {
@@ -168,7 +187,7 @@ function toolbarLine(input: {
       );
     case "PAYOUT_FAILED": {
       const days = toolbar?.elapsedDays;
-      const onlyPayee = singleFailedPayee(toolbar?.failedPayeeLabel);
+      const onlyPayee = singleFailedPayee(toolbar);
       return (
         <>
           분배 실패 {b(total)}건
@@ -387,6 +406,12 @@ export default function SettlementManagement() {
             >
               {tab === "ALL" ? (
                 ALL_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))
+              ) : tab === "EVIDENCE" ? (
+                EVIDENCE_SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
