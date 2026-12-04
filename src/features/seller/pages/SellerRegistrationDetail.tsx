@@ -2,6 +2,7 @@ import DetailCard, {
   FieldRow,
   PurgedValue,
 } from "@/common/components/DetailCard/DetailCard";
+import PreviousRejections from "@/common/components/PreviousRejections/PreviousRejections";
 import HistoryList, {
   type HistoryItem,
 } from "@/common/components/HistoryList/HistoryList";
@@ -295,6 +296,10 @@ export default function SellerRegistrationDetail() {
       <div className="grid grid-cols-[1fr_320px] items-start gap-4">
         {/* 좌측 — 신청 내용 */}
         <div className="flex flex-col gap-4">
+          <PreviousRejections
+            rejections={detail.previousRejections}
+            matchedBy="사업자등록번호"
+          />
           <DetailCard
             title="기본 정보"
             note={isRejected ? "파기됨" : undefined}
@@ -304,7 +309,8 @@ export default function SellerRegistrationDetail() {
                 <span>ⓘ</span>
                 <span>
                   반려 처리 시 <b>계정·제출 정보가 파기</b>되어 조회할 수
-                  없습니다. 사업자등록번호는 <b>단방향 해시</b>로만 보존됩니다.
+                  없습니다. 사업자등록번호는 <b>단방향 해시로 1년간</b> 보존해
+                  같은 번호로 다시 신청하면 이전 반려 이력으로 보여 줍니다.
                 </span>
               </div>
             )}
@@ -360,16 +366,6 @@ export default function SellerRegistrationDetail() {
             <FieldRow label="이메일 (tax용)">
               {renderValue(detail.taxEmail, isRejected)}
             </FieldRow>
-            {detail.businessRegistrationNumberHash && (
-              <FieldRow label="사업자등록번호 해시">
-                <span className="font-mono">
-                  {detail.businessRegistrationNumberHash}
-                </span>
-                <span className="ml-1.5 text-[11px] text-sz-n-500">
-                  단방향 · 복원 불가
-                </span>
-              </FieldRow>
-            )}
           </DetailCard>
 
           <DetailCard

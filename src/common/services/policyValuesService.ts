@@ -20,8 +20,10 @@ export interface PolicyValues {
   /** 조정 합의 기한 */
   adjustmentDeadlineBusinessDays: number | null;
   fixedFeePaymentBusinessDays: number | null;
-  /** 정지 이의 신청 기한(기-02) */
+  /** 정지 이의 신청 기한(기-02) — 브랜드 · 인플루언서(통지 + N영업일) */
   sanctionAppealBusinessDays: number | null;
+  /** 소비자 정지 이의 신청 기한 — 통지받은 날부터 N일(달력일 · 소비자 약관 제32조① · 백엔드 5d6789ec) */
+  userSanctionAppealDays?: number | null;
   /** 소명 검토(기-02 · 지금은 null) */
   sanctionAppealReviewBusinessDays: number | null;
   /** 취소 요청 응답 마감 */

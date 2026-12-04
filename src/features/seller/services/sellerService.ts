@@ -1,5 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type { BaseParams, PageInfo, PageResponse } from "@/common/types";
+import type { PreviousRejection } from "@/common/components/PreviousRejections/PreviousRejections";
 import type { SELLER_REGISTRATION_STATUS } from "@/features/seller/constants/params";
 
 export type SellerRegistrationStatus =
@@ -79,7 +80,8 @@ export interface SellerProcessingHistoryItem {
  * 상세 — 백엔드 AdminSellerDetailResponse와 1:1.
  *
  * 반려(REJECTED) 건은 계정·제출 정보가 실제로 파기되어 대부분 필드가 null로 내려온다.
- * 사업자등록번호만 businessRegistrationNumberHash에 단방향 해시로 보존된다.
+ * 사업자등록번호는 서버에 단방향 해시로만 남고, 응답에는 해시 대신 그 해시로 찾은
+ * 이전 반려 이력(previousRejections)이 온다(12-03 수정요청 A-2 · A-5).
  */
 export interface SellerRegistrationDetailInfo {
   applicationId: number;
@@ -102,10 +104,13 @@ export interface SellerRegistrationDetailInfo {
   representativeName: string | null;
   representativeContact: string | null;
   businessCompanyName: string | null;
-  /** 반려 시 null — 해시값은 businessRegistrationNumberHash로 내려온다 */
+  /** 반려 시 null(파기) */
   businessRegistrationNumber: string | null;
-  /** 반려 시에만 값이 있는 단방향 해시 (복원 불가) */
-  businessRegistrationNumberHash: string | null;
+  /**
+   * 이전 반려 이력 — 같은 사업자등록번호로 반려된 다른 신청, 최근 반려 순. 없으면 빈 배열.
+   * 참고용이다(신청을 막지 않는다). 반려 + 1년이 지난 반려는 해시가 지워져 나오지 않는다.
+   */
+  previousRejections?: Array<PreviousRejection> | null;
   businessCategory: string | null;
   businessAddress: string | null;
   businessDetailAddress: string | null;

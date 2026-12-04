@@ -1,6 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type {
   RawTermsListResponse,
+  TermsContentPreviewResponse,
   TermsDocumentDetail,
   TermsDocumentRegisterRequest,
   TermsListParams,
@@ -41,6 +42,19 @@ export const termsService = {
     const { data: response } = await apiInstance.get<TermsVersionDetail>(
       `${BASE_PATH}/${documentId}/versions/${versionId}`
     );
+    return response;
+  },
+  /**
+   * 본문 미리보기 — 서버가 등록 때와 같은 규칙으로 정리한 본문을 돌려준다(저장하지 않는다).
+   * 400(정리 뒤 보이는 글자 없음)은 미리보기 칸이 직접 안내하므로 공용 토스트를 끈다.
+   */
+  previewContent: async (content: string) => {
+    const { data: response } =
+      await apiInstance.post<TermsContentPreviewResponse>(
+        `${BASE_PATH}/content-preview`,
+        { content },
+        { suppressErrorToast: true }
+      );
     return response;
   },
   registerDocument: async (data: TermsDocumentRegisterRequest) => {

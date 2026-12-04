@@ -4,7 +4,6 @@ import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants";
 import { NOTE_CLASS } from "@/common/constants/dsStyle";
 import { formatDateTimeShort } from "@/common/utils/formatDate";
 import {
-  CONSUMER_APPEAL_DAYS,
   PENDING_TARGET_PATHS,
   PROVISIONAL,
   SUSPEND_DETAIL_MAX_LENGTH,
@@ -31,10 +30,7 @@ import type {
   UserReleaseReason,
   UserSuspensionReason,
 } from "@/features/consumer/types/consumerDetail";
-import {
-  consumerAppealDeadline,
-  formatKstDate,
-} from "@/features/consumer/utils/detailView";
+import { formatKstDate } from "@/features/consumer/utils/detailView";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -101,10 +97,11 @@ export function SuspendModal(props: SuspendModalProps) {
   const detailRequired = selected?.detailRequired ?? false;
   const term = options?.suspensionTerm;
   /*
-    소명 검토 일수는 사유 목록의 미리보기(term)가 우선 — 없으면 공용 정책값(58 6-1), 그것도 없으면 「N」.
-    이의 신청 기한은 서버 값(3영업일)을 쓰지 않는다 — 소비자 약관 제32조① 「통지받은 날부터 7일」(`CONSUMER_APPEAL_DAYS`).
+    일수는 사유 목록의 미리보기(term)가 우선 — 없으면 공용 정책값(58 6-1), 그것도 없으면 「N」.
+    이의 신청 기한은 소비자 약관 제32조① 「통지받은 날부터 7일」 — 서버가 달력일로 센다(appealDays · 백엔드 5d6789ec).
   */
   const { data: policy } = usePolicyValues();
+  const appealDays = term?.appealDays ?? policy?.userSanctionAppealDays ?? null;
   const reviewDays =
     term?.appealReviewBusinessDays ??
     policy?.sanctionAppealReviewBusinessDays ??
@@ -227,13 +224,13 @@ export function SuspendModal(props: SuspendModalProps) {
           </span>
           <span>
             통지받은 날부터{" "}
-            <b className="font-semibold">{CONSUMER_APPEAL_DAYS}일</b>
-            {today && (
+            <b className="font-semibold">{appealDays ?? "N"}일</b>
+            {term && (
               <>
                 {" "}
                 ·{" "}
                 <span className="tabular-nums">
-                  {consumerAppealDeadline(today)}
+                  {formatKstDate(term.appealDeadlineAt)}
                 </span>
                 까지
               </>

@@ -89,6 +89,12 @@ export interface TermsVersionHistoryItem {
   statusName: string;
 }
 
+/**
+ * 본문 형식(백엔드 `TermsContentFormat` · 12-03 수정요청 D-2).
+ * HTML — 서버가 허용 태그만 남겨 저장한 HTML(이후 등록은 전부 이 형식) · TEXT — HTML 저장 이전 버전의 일반 텍스트.
+ */
+export type TermsContentFormat = "TEXT" | "HTML";
+
 export interface TermsDocumentDetail {
   documentId: number;
   name: string;
@@ -104,6 +110,8 @@ export interface TermsDocumentDetail {
   registrantName: string | null;
   /** 시행 원문 — **조회 전용이다.** 수정 API가 존재하지 않는다 */
   content: string | null;
+  /** 시행 원문의 형식 — 표시 버전이 없으면 null */
+  contentFormat?: TermsContentFormat | null;
   /** 보관 중인 과거 버전 수 — 동의 기록이 참조하므로 삭제하지 않는다 */
   pastVersionCount: number;
   /** 시행일 최신순 */
@@ -127,6 +135,7 @@ export interface TermsVersionDetail {
   /** 다음 버전 시행일의 하루 전 — 시행중·시행 예정이면 null */
   effectiveEndDate: string | null;
   content: string;
+  contentFormat?: TermsContentFormat | null;
   registrantName: string;
   registeredAt: string;
   nextVersion: string | null;
@@ -140,6 +149,15 @@ export interface TermsVersionDetail {
   unfavorableChange: boolean;
   /** 고지일(등록일 · KST `YYYY-MM-DD`) — 2026-11-10 이전 등록 버전은 null */
   noticedOn: string | null;
+}
+
+/**
+ * 본문 미리보기 응답 — `POST /admin/terms/content-preview`(12-03 수정요청 D-3).
+ * 등록할 때와 같은 규칙으로 정리한 본문이다. 등록하면 이 값이 그대로 저장된다.
+ */
+export interface TermsContentPreviewResponse {
+  content: string;
+  contentFormat: TermsContentFormat;
 }
 
 /** 신규 문서 등록 — 버전 번호를 받지 않는다(v1.0 자동 부여) */

@@ -2,6 +2,7 @@ import DetailCard, {
   FieldRow,
   PurgedValue,
 } from "@/common/components/DetailCard/DetailCard";
+import PreviousRejections from "@/common/components/PreviousRejections/PreviousRejections";
 import HistoryList, {
   type HistoryItem,
 } from "@/common/components/HistoryList/HistoryList";
@@ -216,6 +217,10 @@ export default function CreatorApplicationDetail() {
       <div className="grid grid-cols-[1fr_320px] items-start gap-4">
         {/* 좌측 — 신청 내용. 첨부 서류 카드는 없다(본인인증이 PASS로 자동화 · §9-2) */}
         <div className="flex flex-col gap-4">
+          <PreviousRejections
+            rejections={detail.previousRejections}
+            matchedBy="연락처"
+          />
           <DetailCard
             title="본인 인증"
             note={isRejected ? "파기됨" : undefined}
@@ -225,8 +230,8 @@ export default function CreatorApplicationDetail() {
                 <span>ⓘ</span>
                 <span>
                   반려 처리 시 <b>실명·생년월일 등 개인정보가 파기</b>됩니다.
-                  단, <b>연락처는 단방향 해시로 보존</b>해 동일인의 반복·악용
-                  신청을 대조할 수 있게 합니다.
+                  단, <b>연락처는 단방향 해시로 1년간 보존</b>해 같은 연락처로
+                  다시 신청하면 이전 반려 이력으로 보여 줍니다.
                 </span>
               </div>
             )}
@@ -236,24 +241,9 @@ export default function CreatorApplicationDetail() {
             <FieldRow label="생년월일">
               {renderValue(markDummy(detail.birthday), isRejected)}
             </FieldRow>
-            {isRejected ? (
-              <FieldRow label="연락처 해시">
-                {detail.phoneNumberHash ? (
-                  <>
-                    <span className="font-mono">{detail.phoneNumberHash}</span>
-                    <span className="ml-1.5 text-[11px] text-sz-n-500">
-                      단방향 · 복원 불가
-                    </span>
-                  </>
-                ) : (
-                  "—"
-                )}
-              </FieldRow>
-            ) : (
-              <FieldRow label="연락처">
-                {markDummy(detail.phoneNumber) || "—"}
-              </FieldRow>
-            )}
+            <FieldRow label="연락처">
+              {renderValue(markDummy(detail.phoneNumber), isRejected)}
+            </FieldRow>
             {/* 반려 건은 인증 수단을 노출하지 않는다 — 인증 정보가 파기된 뒤라 남길 의미가 없다 */}
             {!isRejected && (
               <FieldRow label="인증 수단">

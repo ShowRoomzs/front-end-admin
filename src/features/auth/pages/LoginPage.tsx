@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useCookie } from "@/common/hooks/useCookie";
+import { ADMIN_ME_QUERY_KEY } from "@/common/hooks/useAdminMe";
+import { queryClient } from "@/common/lib/queryClient";
 import { COOKIE_NAME } from "@/common/constants";
 import { BTN_LG_PRIMARY } from "@/common/constants/buttonStyle";
 import { INPUT_LG_CLASS } from "@/common/constants/dsStyle";
@@ -60,6 +62,8 @@ export default function LoginPage() {
 
       setAccessToken(accessToken);
       setRefreshToken(refreshToken);
+      // 탑바 운영자 이름 — 다른 계정으로 다시 로그인했을 때 앞 계정 이름이 남지 않게
+      queryClient.removeQueries({ queryKey: [ADMIN_ME_QUERY_KEY] });
 
       toast.success("로그인 성공");
       navigate("/");
