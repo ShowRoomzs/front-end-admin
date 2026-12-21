@@ -89,6 +89,8 @@ export type SettlementConfirmReason =
 export type TaxDocumentType =
   | "WITHHOLDING_RECEIPT"
   | "CREATOR_TAX_INVOICE"
+  /** 간이과세자(세금계산서 발급 불가) 지출증빙용 현금영수증(12-10) — 브랜드가 확인 · 2영업일 자동 확인 */
+  | "CREATOR_CASH_RECEIPT"
   | "BRAND_TAX_INVOICE"
   | "BRAND_TAX_INVOICE_CREDIT";
 
@@ -685,13 +687,16 @@ export interface RedistributePayload {
   accountSource: PayoutAccountSource;
 }
 
-/** AdminTaxInvoiceVerifyResult */
-export type InvoiceVerifyResult =
-  "MATCH" | "AMOUNT_MISMATCH" | "RECIPIENT_MISMATCH" | "NOT_FOUND";
+/** AdminTaxInvoiceVerifyResult(백엔드 12-20) — 반려 사유는 코드가 아니라 운영자가 쓴 문장이다 */
+export type InvoiceVerifyResult = "APPROVE" | "REJECT";
 
 export interface VerifyPayload {
   documentId: number;
   result: InvoiceVerifyResult;
+  /** REJECT면 필수(1 ~ 500자) · 스튜디오에 그대로 보인다 */
+  rejectReason?: string;
+  /** 파일에서 읽은 승인번호(선택 · APPROVE일 때만 저장) — 00000000-00000000-00000000 */
+  approvalNumber?: string;
 }
 
 export interface BrandInvoicePayload {

@@ -171,11 +171,15 @@ export const adminSettlementService = {
     return data;
   },
 
-  /** M4 승인번호 대조 — 운영자는 번호를 입력하지 않고 결과만 고른다 */
+  /** M4 사업자 세금계산서 확인 — 승인 / 반려(사유 문장) · 승인번호는 선택(백엔드 12-20) */
   verifyTaxInvoice: async (settlementId: number, payload: VerifyPayload) => {
     const { data } = await apiInstance.post<SettlementDetail>(
       `${BASE}/${settlementId}/tax-documents/${payload.documentId}/verify`,
-      { result: payload.result },
+      {
+        result: payload.result,
+        rejectReason: payload.rejectReason ?? null,
+        approvalNumber: payload.approvalNumber ?? null,
+      },
       { suppressErrorToast: true }
     );
     return data;

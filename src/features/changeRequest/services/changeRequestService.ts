@@ -17,7 +17,9 @@ export type ChangeRequestType =
   | "SETTLEMENT_ACCOUNT"
   | "TO_BUSINESS"
   | "TO_INDIVIDUAL"
-  | "CREATOR_ACCOUNT";
+  | "CREATOR_ACCOUNT"
+  /** 과세유형 변경(12-10 2-1) — 인플루언서 사업자만 */
+  | "CREATOR_TAX_TYPE";
 
 /** 요청자 — 백엔드 ChangeRequesterType enum과 1:1(브랜드 = 파트너센터 · 인플루언서 = 쇼룸 스튜디오) */
 export type ChangeRequesterType = "BRAND" | "CREATOR";

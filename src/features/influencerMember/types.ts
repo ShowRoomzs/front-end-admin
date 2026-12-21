@@ -113,7 +113,32 @@ export interface AdminCreatorBusiness {
   residentNumberRegistered: boolean | null;
   withholdingType: WithholdingType | null;
   withholdingLabel: string | null;
+  /** 과세유형(12-10 2-1) — 사업자만. 옛 서버 응답에는 없다 */
+  taxType?: CreatorTaxType | null;
+  /** 일반과세자 · 간이과세자(세금계산서 발급 가능) · 간이과세자(세금계산서 발급 불가) */
+  taxTypeLabel?: string | null;
+  /** PENDING이면 [확인] · [반려] 버튼 */
+  taxTypeStatus?: CreatorTaxTypeStatus | null;
+  taxTypeStatusLabel?: string | null;
+  taxTypeVerifiedAt?: string | null;
+  /** 반려 사유 — REJECTED일 때만 */
+  taxTypeRejectNote?: string | null;
+  /** 변경 요청 승인으로 적용 시작한 날(KST 날짜 YYYY-MM-DD) */
+  taxTypeEffectiveFrom?: string | null;
+  /** 다음 확정 정산의 증빙 */
+  evidenceType?: SettlementEvidenceType | null;
 }
+
+/** back-end CreatorTaxType(12-10 2-1) */
+export type CreatorTaxType =
+  "GENERAL" | "SIMPLIFIED_INVOICE" | "SIMPLIFIED_RECEIPT";
+
+/** back-end CreatorTaxTypeStatus */
+export type CreatorTaxTypeStatus = "PENDING" | "VERIFIED" | "REJECTED";
+
+/** back-end SettlementEvidenceType — 정산 확정일 스냅샷 */
+export type SettlementEvidenceType =
+  "WITHHOLDING" | "TAX_INVOICE" | "CASH_RECEIPT";
 
 export interface AdminCreatorAccountChange {
   changedAt: string;

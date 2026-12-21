@@ -32,6 +32,7 @@ export const CHANGE_REQUEST_TYPE_LABELS: Record<ChangeRequestType, string> = {
   TO_BUSINESS: "사업자 전환",
   TO_INDIVIDUAL: "비사업자 전환",
   CREATOR_ACCOUNT: "계좌 변경",
+  CREATOR_TAX_TYPE: "과세유형 변경",
 };
 
 /** 상세 우측 「요청 유형」 행 — 인플루언서 계좌만 시안(C4b)이 요청자를 덧붙인다 */
@@ -50,6 +51,7 @@ export const CHANGE_REQUEST_PHRASES: Record<ChangeRequestType, string> = {
   TO_BUSINESS: "사업자 전환 요청",
   TO_INDIVIDUAL: "비사업자 전환 요청",
   CREATOR_ACCOUNT: "계좌 변경 요청",
+  CREATOR_TAX_TYPE: "과세유형 변경 요청",
 };
 
 /** 목록 첫 열 요청자 배지 · 상세 제목 옆 칩(rev.7) */
@@ -73,6 +75,8 @@ export const CHANGE_REQUESTER_DETAIL_PATHS: Record<
 /** 「승인하면」 카드 적용 시점 — 서버 `approvalImpact.appliesFrom` */
 export const APPLIES_FROM_LABELS: Record<string, string> = {
   NEXT_SETTLEMENT: "다음 정산부터",
+  // 12-10 2-3 — 정산 확정일에 승인돼 있는 값이 적용된다(확정 전 정산도 포함 · 소급 없음)
+  NEXT_CONFIRMATION: "승인 뒤 확정되는 정산부터",
 };
 
 /** 미리보기에서 라이트박스로 띄울 수 있는 확장자. 그 외(PDF 등)는 원본 열기로 넘긴다 */

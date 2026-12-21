@@ -13,6 +13,10 @@ import {
 } from "@/features/influencerMember/components/InfluencerRail";
 import { InfluencerTopCards } from "@/features/influencerMember/components/InfluencerTopCards";
 import {
+  TaxTypeRejectModal,
+  TaxTypeVerifyModal,
+} from "@/features/influencerMember/components/TaxTypeModals";
+import {
   INFLUENCER_APPROVE_WARNING,
   INFLUENCER_MEMO_HELP,
   INFLUENCER_REJECT_INFO,
@@ -73,7 +77,15 @@ import {
   useParams as useRouteParams,
 } from "react-router-dom";
 
-type ModalKind = "suspend" | "release" | "approve" | "reject" | "unmask" | null;
+type ModalKind =
+  | "suspend"
+  | "release"
+  | "approve"
+  | "reject"
+  | "unmask"
+  | "taxVerify"
+  | "taxReject"
+  | null;
 
 function toEntry(
   item: AdminCreatorHistoryItem,
@@ -253,6 +265,8 @@ export default function InfluencerMemberDetail() {
             onOpenChangeRequest={(id) =>
               navigate(`${CHANGE_REQUEST_PATH}/${id}`)
             }
+            onVerifyTaxType={() => setModal("taxVerify")}
+            onRejectTaxType={() => setModal("taxReject")}
           />
           <InfluencerOperationsCard overview={bottom.overview.data} />
           <InfluencerSettlementsCard
@@ -333,6 +347,45 @@ export default function InfluencerMemberDetail() {
         isLoading={histories.isLoading}
         pageInfo={historyPageInfo}
       />
+
+      {modal === "taxVerify" && (
+        <TaxTypeVerifyModal
+          name={name}
+          taxTypeLabel={detail.business.taxTypeLabel ?? "—"}
+          businessRegistrationNumber={
+            detail.business.businessRegistrationNumber
+          }
+          isPending={actions.verifyTaxType.isPending}
+          onClose={() => setModal(null)}
+          onSubmit={() =>
+            actions.verifyTaxType.mutate(undefined, {
+              onSuccess: () => {
+                setModal(null);
+                toast.success("과세유형을 확인 완료로 기록했습니다.");
+              },
+              onError: handleError,
+            })
+          }
+        />
+      )}
+
+      {modal === "taxReject" && (
+        <TaxTypeRejectModal
+          name={name}
+          taxTypeLabel={detail.business.taxTypeLabel ?? "—"}
+          isPending={actions.rejectTaxType.isPending}
+          onClose={() => setModal(null)}
+          onSubmit={(note) =>
+            actions.rejectTaxType.mutate(note, {
+              onSuccess: () => {
+                setModal(null);
+                toast.success("과세유형을 반려했습니다.");
+              },
+              onError: handleError,
+            })
+          }
+        />
+      )}
 
       {modal === "unmask" && (
         <UnmaskModal

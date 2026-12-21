@@ -82,7 +82,7 @@ const emptyText = (
   },
   EVIDENCE: {
     title: "처리할 증빙이 없습니다",
-    desc: "세금계산서 대조 · 브랜드 세금계산서 발행 건이 이 탭에 모입니다.",
+    desc: "세금계산서 확인 · 브랜드 세금계산서 발행 건이 이 탭에 모입니다.",
   },
   CLAWBACK: {
     title: "차감 건이 없습니다",
@@ -114,7 +114,7 @@ function evidenceActionSplit(
   const verify = toolbar?.verifyPendingCount;
   const issue = toolbar?.issuePendingCount;
   if (verify === undefined || issue === undefined) return null;
-  return `(대조 ${verify} · 발행 ${issue}) `;
+  return `(확인 ${verify} · 발행 ${issue}) `;
 }
 
 /** 툴바 요약 한 줄 — 서버 toolbar · 탭 숫자로 그린다(07a) */

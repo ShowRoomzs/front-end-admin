@@ -33,12 +33,13 @@ export function resolveRequester(
   };
 }
 
-/** 인플루언서 요청(사업자 전환 · 비사업자 전환 · 계좌 변경)인가 */
+/** 인플루언서 요청(사업자 전환 · 비사업자 전환 · 계좌 변경 · 과세유형 변경)인가 */
 export function isCreatorType(type: ChangeRequestType) {
   return (
     type === "TO_BUSINESS" ||
     type === "TO_INDIVIDUAL" ||
-    type === "CREATOR_ACCOUNT"
+    type === "CREATOR_ACCOUNT" ||
+    type === "CREATOR_TAX_TYPE"
   );
 }
 

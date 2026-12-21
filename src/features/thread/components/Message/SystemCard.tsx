@@ -556,7 +556,8 @@ function ProposalCard(props: {
               <StatusBadge variant="neutral" hideDot>
                 {responderName ? `${responderName} 응답 대기` : "응답 대기"}
               </StatusBadge>
-              <span>동의 · 다른 금액 제안 · 반대</span>
+              {/* 「반대」 응답은 폐기됐다(2026-12-09 · 백엔드 409) — 예전 기록의 결과 문구만 서버가 그대로 내린다 */}
+              <span>동의 · 다른 금액 제안</span>
             </>
           ) : (
             <span className="inline-flex items-center gap-[5px]">

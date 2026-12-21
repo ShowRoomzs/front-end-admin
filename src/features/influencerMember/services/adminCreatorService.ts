@@ -152,6 +152,23 @@ export const adminCreatorService = {
     return data;
   },
 
+  /** 과세유형 확인(12-10 2-1) — 운영팀이 홈택스로 확인한 뒤 승인한다. 응답은 상세 전체 */
+  verifyTaxType: async (creatorId: number) => {
+    const { data } = await apiInstance.post<AdminCreatorDetail>(
+      `${BASE}/${creatorId}/tax-type/verify`
+    );
+    return data;
+  },
+
+  /** 과세유형 반려 — 사유 필수(1 ~ 500자) · 인플루언서 알림에 그대로 실린다 */
+  rejectTaxType: async (creatorId: number, note: string) => {
+    const { data } = await apiInstance.post<AdminCreatorDetail>(
+      `${BASE}/${creatorId}/tax-type/reject`,
+      { note }
+    );
+    return data;
+  },
+
   approveWithdrawal: async (creatorId: number, requestId: number) => {
     const { data } = await apiInstance.post<AdminCreatorDetail>(
       `${BASE}/${creatorId}/withdrawal-requests/${requestId}/approve`

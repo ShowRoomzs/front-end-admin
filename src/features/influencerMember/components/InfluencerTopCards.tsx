@@ -1,5 +1,8 @@
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge";
-import { BTN_SM_SECONDARY } from "@/common/constants/buttonStyle";
+import {
+  BTN_SM_PRIMARY,
+  BTN_SM_SECONDARY,
+} from "@/common/constants/buttonStyle";
 import { DEVICE_LABEL } from "@/features/influencerMember/constants/params";
 import type { AdminCreatorDetail } from "@/features/influencerMember/types";
 import {
@@ -56,6 +59,20 @@ interface InfluencerTopCardsProps {
   onLock: () => void;
   onMaskExpired: () => void;
   onOpenChangeRequest: (changeRequestId: number) => void;
+  /** 과세유형 확인 · 반려(12-10 2-1) — 확인 전(PENDING)일 때만 버튼이 보인다 */
+  onVerifyTaxType: () => void;
+  onRejectTaxType: () => void;
+}
+
+const TAX_TYPE_STATUS_VARIANT = {
+  PENDING: "warning",
+  VERIFIED: "success",
+  REJECTED: "neutral",
+} as const;
+
+/** 서버 날짜(YYYY-MM-DD · KST) → 2026.12.10 */
+function localDate(value: string | null | undefined) {
+  return value ? value.slice(0, 10).replace(/-/g, ".") : "—";
 }
 
 /**
@@ -63,8 +80,15 @@ interface InfluencerTopCardsProps {
  * 서버가 수집하지 않는 값(통신사 · 최근 갱신 · 상호 · 대표자 · 사업장 주소)은 null이라 행을 그리지 않는다.
  */
 export function InfluencerTopCards(props: InfluencerTopCardsProps) {
-  const { detail, onUnmask, onLock, onMaskExpired, onOpenChangeRequest } =
-    props;
+  const {
+    detail,
+    onUnmask,
+    onLock,
+    onMaskExpired,
+    onOpenChangeRequest,
+    onVerifyTaxType,
+    onRejectTaxType,
+  } = props;
   const { basic, identity, unmask, business, settlementAccount } = detail;
   const withdrawn = detail.status === "WITHDRAWN";
   const device = basic.lastLoginDevice
@@ -312,6 +336,62 @@ export function InfluencerTopCards(props: InfluencerTopCardsProps) {
                     {business.businessRegistrationNumber ?? "—"}
                   </span>
                 ),
+              },
+              {
+                // 12-10 2-1 — 인플루언서가 고르고 운영팀이 홈택스로 확인한다. 12-10 이전 사업자는 비어 있다
+                label: "과세유형",
+                value: business.taxType ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {business.taxTypeLabel ?? business.taxType}
+                    {business.taxTypeStatus && (
+                      <StatusBadge
+                        variant={
+                          TAX_TYPE_STATUS_VARIANT[business.taxTypeStatus]
+                        }
+                      >
+                        {business.taxTypeStatusLabel ?? business.taxTypeStatus}
+                      </StatusBadge>
+                    )}
+                    {business.taxTypeStatus === "PENDING" && !withdrawn && (
+                      <>
+                        <button
+                          type="button"
+                          className={BTN_SM_PRIMARY}
+                          onClick={onVerifyTaxType}
+                        >
+                          확인
+                        </button>
+                        <button
+                          type="button"
+                          className={BTN_SM_SECONDARY}
+                          onClick={onRejectTaxType}
+                        >
+                          반려
+                        </button>
+                      </>
+                    )}
+                  </span>
+                ) : (
+                  <span className={T_SUB_CLASS}>미입력</span>
+                ),
+              },
+              business.taxTypeStatus === "VERIFIED" && {
+                label: "과세유형 확인일",
+                value: (
+                  <span className="tabular-nums">
+                    {eventDate(business.taxTypeVerifiedAt)}
+                    {business.taxTypeEffectiveFrom && (
+                      <span className={T_SUB_CLASS}>
+                        {" "}
+                        · 적용 {localDate(business.taxTypeEffectiveFrom)}부터
+                      </span>
+                    )}
+                  </span>
+                ),
+              },
+              business.taxTypeStatus === "REJECTED" && {
+                label: "반려 사유",
+                value: business.taxTypeRejectNote ?? "—",
               },
               {
                 // 상호 · 대표자 · 주소는 수집하지 않아 등록증으로 확인한다

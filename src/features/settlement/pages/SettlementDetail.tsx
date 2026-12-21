@@ -375,16 +375,18 @@ export default function SettlementDetailPage() {
           detail={detail}
           document={modal.document}
           isPending={verifyInvoice.isPending}
+          isViewing={viewingDocumentId === modal.document.documentId}
+          onView={() => void viewDocument(modal.document)}
           onClose={closeModal}
-          onSubmit={(result) =>
+          onSubmit={(payload) =>
             verifyInvoice.mutate(
-              { documentId: modal.document.documentId, result },
+              { documentId: modal.document.documentId, ...payload },
               {
                 onSuccess: () => {
                   closeModal();
                   toast.success(
-                    result === "MATCH"
-                      ? "승인번호를 확인했습니다. 인플루언서 지급 보류가 풀렸습니다."
+                    payload.result === "APPROVE"
+                      ? "세금계산서를 승인했습니다. 인플루언서 지급 보류가 풀렸습니다."
                       : "세금계산서를 반려했습니다."
                   );
                 },
