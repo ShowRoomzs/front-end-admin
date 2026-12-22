@@ -13,6 +13,7 @@ import {
   MTextarea,
   MWarn,
 } from "@/features/groupBuy/components/shared/GbParts";
+import { useGetInfluencerMemberDetail } from "@/features/influencerMember/hooks/useInfluencerMember";
 import { TDim } from "@/features/settlement/components/shared/StlParts";
 import { BRAND_INVOICE_MAX_BYTES } from "@/features/settlement/constants/params";
 import { adminSettlementService } from "@/features/settlement/services/adminSettlementService";
@@ -259,6 +260,13 @@ export function InvoiceVerifyModal(props: {
   const [approvalNo, setApprovalNo] = useState("");
   const [approvalTouched, setApprovalTouched] = useState(false);
   const { data: policy } = usePolicyValues();
+  // 공급자(인플루언서) 사업자번호 — 정산 응답에 없어 인플루언서 상세에서 읽는다. 지금 등록된 값이라
+  // 발행 당시 값과 다를 수 있다(사업자번호 변경은 운영팀 채널 요청 → 서버 수정)
+  const { data: creator } = useGetInfluencerMemberDetail(
+    detail.overview.creatorId
+  );
+  const supplierRegNumber =
+    creator?.business.businessRegistrationNumber ?? null;
   // 인플루언서 세금계산서의 공급받는자는 공구 브랜드다(2026-12-08) — 다른 문서의 운영사 정보로 메우지 않는다
   const recipient = document.recipient;
   const digits = approvalDigits(approvalNo);
@@ -336,6 +344,15 @@ export function InvoiceVerifyModal(props: {
         <b className="tabular-nums">{won(document.totalAmount)}원</b>
         <br />
         공급자 {document.counterpartyName}
+        {supplierRegNumber && (
+          <>
+            {" "}
+            · <span className="tabular-nums">{supplierRegNumber}</span>{" "}
+            <span className="text-[11px] text-sz-n-500">
+              (현재 등록 번호 · 발행 당시 값 아님)
+            </span>
+          </>
+        )}
         <br />
         공급받는자{" "}
         {recipientText(recipient) ?? detail.overview.brandName ?? "공구 브랜드"}

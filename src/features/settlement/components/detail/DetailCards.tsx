@@ -948,6 +948,11 @@ function documentMeta(doc: TaxDocument): string | null {
     case "PENDING_INPUT":
       return "인플루언서 입력 대기";
     case "VERIFIED":
+      // 현금영수증은 브랜드가 확인한다 — 서버 verifiedBy에 판매자 id가 들어가는데 어드민은 운영자 이름으로 풀어
+      // 엉뚱한 이름이 나올 수 있다. 이름을 숨기고 「브랜드 확인」으로만 적는다(자동 확인 구분은 서버 값 대기)
+      if (isCashReceipt) {
+        return `${md(doc.verifiedAt)} 브랜드 확인`;
+      }
       // 시안 「09.05 · 김운영 등록」 — 확인 처리자(verifiedByName · 어-23)가 있으면 이름까지
       return doc.verifiedByName
         ? `${md(doc.verifiedAt)} · ${doc.verifiedByName} 확인`
