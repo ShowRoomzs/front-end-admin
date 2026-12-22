@@ -239,7 +239,9 @@ export function SettlementTable(props: {
 /** 인플루언서 쪽 문서(세금계산서 · 원천징수영수증)면 사업자 구분을 붙인다 */
 function isCreatorSide(row: EvidenceListItem): boolean {
   return (
-    row.type === "CREATOR_TAX_INVOICE" || row.type === "WITHHOLDING_RECEIPT"
+    row.type === "CREATOR_TAX_INVOICE" ||
+    row.type === "CREATOR_CASH_RECEIPT" ||
+    row.type === "WITHHOLDING_RECEIPT"
   );
 }
 
@@ -248,9 +250,15 @@ function isCreatorSide(row: EvidenceListItem): boolean {
  * 방향(「인플루언서 → 플랫폼」)은 서버 값이다.
  */
 const EVIDENCE_TASK_LABEL: Partial<Record<EvidenceListItem["type"], string>> = {
-  CREATOR_TAX_INVOICE: "세금계산서 대조",
+  CREATOR_TAX_INVOICE: "세금계산서 확인",
+  CREATOR_CASH_RECEIPT: "현금영수증 브랜드 확인",
   BRAND_TAX_INVOICE: "브랜드 세금계산서 발행",
 };
+
+/** 현금영수증은 브랜드가 확인한다(12-10) — 운영팀 처리 목록과 나눠 조회용으로만 아래에 둔다 */
+function isCashReceipt(row: EvidenceListItem): boolean {
+  return row.type === "CREATOR_CASH_RECEIPT";
+}
 
 function evidenceTask(row: EvidenceListItem): string {
   return EVIDENCE_TASK_LABEL[row.type] ?? row.typeLabel;
@@ -262,8 +270,36 @@ function evidenceDate(row: EvidenceListItem): string {
   return "—";
 }
 
-/** L5 — 증빙 표(한 행 = 문서 1건) */
+/**
+ * L5 — 증빙 표(한 행 = 문서 1건). 운영팀이 처리하는 세금계산서 확인 · 발행 건을 위에, 브랜드가 확인하는
+ * 현금영수증 건을 아래 「브랜드 확인 — 조회만」 표로 나눈다(어드민에서 고칠 것 12-10 3절).
+ */
 export function EvidenceTable(props: {
+  rows: Array<EvidenceListItem>;
+  onRowClick: (row: EvidenceListItem) => void;
+}) {
+  const { rows, onRowClick } = props;
+  const operatorRows = rows.filter((row) => !isCashReceipt(row));
+  const cashReceiptRows = rows.filter(isCashReceipt);
+  return (
+    <>
+      <EvidenceRowsTable rows={operatorRows} onRowClick={onRowClick} />
+      {cashReceiptRows.length > 0 && (
+        <>
+          <div className="mb-2 mt-5 text-[12px] font-semibold text-sz-n-700">
+            현금영수증 — 브랜드 확인{" "}
+            <span className="font-normal text-sz-n-500">
+              · 조회만 · 제출 후 2영업일이 지나면 자동 확인
+            </span>
+          </div>
+          <EvidenceRowsTable rows={cashReceiptRows} onRowClick={onRowClick} />
+        </>
+      )}
+    </>
+  );
+}
+
+function EvidenceRowsTable(props: {
   rows: Array<EvidenceListItem>;
   onRowClick: (row: EvidenceListItem) => void;
 }) {
@@ -323,6 +359,9 @@ export function EvidenceTable(props: {
               <td className={cn(CELL, "text-center")}>
                 {row.payoutImpact === "BLOCKING" ? (
                   <span className="text-sz-warning-text">지급 보류</span>
+                ) : isCashReceipt(row) ? (
+                  // 서버 지급 게이트 — 현금영수증 확인 전에는 지급 예정으로 넘어가지 않는다(12-10 2-2)
+                  <span className="text-sz-warning-text">확인 후 지급</span>
                 ) : (
                   <TDim>무관</TDim>
                 )}

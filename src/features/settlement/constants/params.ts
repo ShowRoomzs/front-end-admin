@@ -3,7 +3,6 @@ import type {
   ClawbackRowStatus,
   CreatorBusinessType,
   FreightDirection,
-  InvoiceVerifyResult,
   SettlementEventType,
   SettlementItemStatus,
   SettlementListParams,
@@ -194,17 +193,6 @@ export const CONFIRM_REASON_TEXT: Record<string, string> = {
   EXPIRED: "합의 기한이 지나 원래 금액으로 확정됐습니다.",
   WITHDRAWN: "조정 요청이 철회돼 원래 금액으로 확정됐습니다.",
 };
-
-/** M4 대조 결과 — 일치 / 반려 사유 3종(TaxInvoiceRejectReason 라벨이 쇼룸 스튜디오에 그대로 뜬다) */
-export const INVOICE_VERIFY_OPTIONS: Array<{
-  value: InvoiceVerifyResult;
-  label: string;
-}> = [
-  { value: "MATCH", label: "일치 — 확인" },
-  { value: "AMOUNT_MISMATCH", label: "금액 불일치 — 반려" },
-  { value: "RECIPIENT_MISMATCH", label: "공급받는자 오기 — 반려" },
-  { value: "NOT_FOUND", label: "승인번호 조회 불가 — 반려" },
-];
 
 /** M5 발행본 PDF 상한(settlement.tax-invoice-attachment-max-bytes) */
 export const BRAND_INVOICE_MAX_BYTES = 10 * 1024 * 1024;

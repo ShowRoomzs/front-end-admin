@@ -936,11 +936,15 @@ function platformFeeNote(fee: Breakdown["brand"]["platformFee"]): string {
 }
 
 function documentMeta(doc: TaxDocument): string | null {
+  const isCashReceipt = doc.type === "CREATOR_CASH_RECEIPT";
   switch (doc.status) {
     case "SUBMITTED":
-      return `승인번호 ${doc.approvalNumber ?? "—"} · ${md(doc.submittedAt)} 입력`;
+      // 12-09 · 12-10 — 세금계산서 · 현금영수증 모두 파일로 낸다. 현금영수증은 브랜드가 확인한다(운영팀 조회만)
+      return isCashReceipt
+        ? `${md(doc.submittedAt)} 파일 제출 · 브랜드 확인 대기(2영업일 지나면 자동 확인)`
+        : `${md(doc.submittedAt)} 파일 제출`;
     case "REJECTED":
-      return `${doc.rejectReasonLabel ?? "반려"} · 재입력 대기`;
+      return `${doc.rejectReasonLabel ?? "반려"}${isCashReceipt ? "(브랜드 반려)" : ""} · 재제출 대기`;
     case "PENDING_INPUT":
       return "인플루언서 입력 대기";
     case "VERIFIED":
@@ -979,9 +983,16 @@ function documentTitle(
   const { showroomName, brandName } = detail.overview;
   switch (doc.type) {
     case "CREATOR_TAX_INVOICE":
+      // 공급받는자 = 공구 브랜드(2026-12-08) — 플랫폼이 아니다
       return {
         title: "세금계산서 (정발행)",
-        direction: `${showroomName} → 플랫폼`,
+        direction: `${showroomName} → ${brandName}`,
+      };
+    case "CREATOR_CASH_RECEIPT":
+      // 간이과세자(세금계산서 발급 불가) — 확인 주체가 브랜드라 운영팀은 상태만 본다(12-10)
+      return {
+        title: "지출증빙용 현금영수증",
+        direction: `${showroomName} → ${brandName} · 브랜드 확인`,
       };
     case "BRAND_TAX_INVOICE":
       return { title: "세금계산서", direction: `플랫폼 → ${brandName}` };
@@ -1000,7 +1011,12 @@ function documentTitle(
 
 function documentRow(doc: TaxDocument, detail: Detail): EvidenceRow {
   const amounts =
-    doc.type === "WITHHOLDING_RECEIPT" ? (
+    doc.type === "CREATOR_CASH_RECEIPT" ? (
+      // 리워드 전액 · 부가세를 나누지 않는다(백엔드 12-10 2-2)
+      <>
+        금액 <b>{won(doc.totalAmount)}원</b>
+      </>
+    ) : doc.type === "WITHHOLDING_RECEIPT" ? (
       <>
         지급액 <b>{won(doc.supplyAmount)}원</b> · 원천징수{" "}
         <b>{won(detail.breakdown.creator.withholding?.amount ?? 0)}원</b>
@@ -1038,7 +1054,7 @@ function evidenceHint(detail: Detail): ReactNode {
       <>
         {invoiceHeld && (
           <>
-            인플루언서 건은 <b>대조 확인 전 지급 보류</b>입니다.{" "}
+            인플루언서 건은 <b>세금계산서 확인 전 지급 보류</b>입니다.{" "}
           </>
         )}
         {brandPending && (
@@ -1054,7 +1070,7 @@ function evidenceHint(detail: Detail): ReactNode {
     return (
       <>
         두 건 모두 <b>홈택스에서 수동 발행</b>된 것을 운영팀이 확인·등록했습니다
-        — 인플루언서 건은 승인번호 대조, 브랜드 건은 발행본 등록. 등록 후
+        — 인플루언서 건은 세금계산서 파일 확인, 브랜드 건은 발행본 등록. 등록 후
         스튜디오 · 파트너센터의 [다운로드]가 열립니다.
       </>
     );
@@ -1135,7 +1151,7 @@ export function EvidenceCard(props: {
                 )}
                 {row.action === "verify" ? (
                   <Btn variant="primary" onClick={() => onVerify(doc)}>
-                    대조
+                    확인
                   </Btn>
                 ) : row.action === "register" ? (
                   <Btn variant="secondary" onClick={() => onRegister(doc)}>

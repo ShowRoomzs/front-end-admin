@@ -490,7 +490,9 @@ function pendingHint(detail: ChangeRequestDetailInfo): ReactNode {
         </>
       );
     case "TO_BUSINESS":
-      return "승인하면 사업자 구분이 개인사업자로 바뀌고 스튜디오에 승인 배너가 표시됩니다. 결과는 이메일로도 통지됩니다.";
+      return "승인하면 사업자 구분이 개인사업자로 바뀌고, 함께 받은 과세유형도 확인 완료로 반영됩니다. 스튜디오에 승인 배너가 표시되고 결과는 이메일로도 통지됩니다.";
+    case "CREATOR_TAX_TYPE":
+      return "승인하면 오늘(승인일)부터 확정되는 정산에 새 과세유형의 증빙 방식이 적용됩니다(이미 확정된 정산은 그대로). 결과는 스튜디오 · 운영팀 채널 · 이메일로 통지됩니다.";
     case "TO_INDIVIDUAL":
       return detail.approvalImpact?.accountChangeRequired
         ? "승인하면 사업자 구분이 비사업자로 바뀌고 스튜디오에 「계좌 변경 필요」가 표시됩니다. 결과는 이메일로도 통지됩니다."

@@ -10,13 +10,11 @@ import {
   MHint,
   MLabel,
   MSelect,
+  MTextarea,
   MWarn,
 } from "@/features/groupBuy/components/shared/GbParts";
 import { TDim } from "@/features/settlement/components/shared/StlParts";
-import {
-  BRAND_INVOICE_MAX_BYTES,
-  INVOICE_VERIFY_OPTIONS,
-} from "@/features/settlement/constants/params";
+import { BRAND_INVOICE_MAX_BYTES } from "@/features/settlement/constants/params";
 import { adminSettlementService } from "@/features/settlement/services/adminSettlementService";
 import type {
   BrandInvoicePayload,
@@ -38,11 +36,7 @@ import {
   ymd,
   ymdhm,
 } from "@/features/settlement/utils/format";
-import {
-  accountText,
-  recipientText,
-  taxRecipientOf,
-} from "@/features/settlement/utils/view";
+import { accountText, recipientText } from "@/features/settlement/utils/view";
 import { cn } from "@/lib/utils";
 import dayjs from "dayjs";
 import { useRef, useState, type ReactNode } from "react";
@@ -212,28 +206,75 @@ export function RedistributeModal(props: {
   );
 }
 
-// ── M4 승인번호 대조 ─────────────────────────────────
+// ── M4 사업자 세금계산서 확인 ─────────────────────────
 
-/** 운영자는 승인번호를 입력하지 않고 대조만 한다 — 결과는 일치 / 반려 사유 3종 */
+/**
+ * 반려 사유 예시 3종(개편정리 12-09 3절) — 누르면 사유 칸에 문장이 들어가고, 운영자가 고쳐 쓸 수 있다.
+ * 서버는 코드 없이 사유 텍스트만 받는다(백엔드 12-20 · 스튜디오에 그대로 보인다).
+ */
+function rejectTemplates(document: TaxDocument) {
+  return [
+    {
+      key: "amount",
+      label: "공급가액 불일치",
+      text: `세금계산서의 공급가액이 정산 금액과 다릅니다. 공급가액 ${won(document.supplyAmount)}원 · 부가세 ${won(document.vatAmount)}원으로 다시 발행해 올려 주세요.`,
+    },
+    {
+      key: "notFound",
+      label: "국세청 미조회",
+      text: "홈택스에서 이 세금계산서가 조회되지 않습니다. 국세청 전송이 끝났는지 확인한 뒤 다시 올려 주세요.",
+    },
+    {
+      key: "unreadable",
+      label: "승인번호 판독 불가",
+      text: "파일에서 국세청 승인번호를 읽을 수 없습니다. 승인번호가 보이는 원본 파일로 다시 올려 주세요.",
+    },
+  ];
+}
+
+export interface InvoiceVerifySubmit {
+  result: InvoiceVerifyResult;
+  rejectReason?: string;
+  approvalNumber?: string;
+}
+
+/**
+ * 인플루언서가 올린 세금계산서 파일을 열어 홈택스 「제3자 전자(세금)계산서 조회」에 필요한 값(승인번호 · 작성일자 ·
+ * 공급가액 · 양측 사업자번호)을 확인한 뒤 승인 / 반려한다(2026-12-09 · 백엔드 12-20 APPROVE · REJECT).
+ * 승인번호는 파일에서 읽어 선택 입력한다 — 승인일 때만 서버가 저장한다.
+ */
 export function InvoiceVerifyModal(props: {
   detail: SettlementDetail;
   document: TaxDocument;
   isPending: boolean;
+  isViewing: boolean;
+  onView: () => void;
   onClose: () => void;
-  onSubmit: (result: InvoiceVerifyResult) => void;
+  onSubmit: (payload: InvoiceVerifySubmit) => void;
 }) {
-  const { detail, document, isPending, onClose, onSubmit } = props;
-  const [result, setResult] = useState<InvoiceVerifyResult>("MATCH");
+  const { detail, document, isPending, isViewing, onView, onClose, onSubmit } =
+    props;
+  const [result, setResult] = useState<InvoiceVerifyResult>("APPROVE");
+  const [reason, setReason] = useState("");
+  const [approvalNo, setApprovalNo] = useState("");
+  const [approvalTouched, setApprovalTouched] = useState(false);
   const { data: policy } = usePolicyValues();
-  // 기-35 — 공급받는자는 서버 `recipient`(company.*). 비어 있으면(운영사 정보 미설정) 플랫폼 수취자 이름 —
-  // 서버가 같은 company.name으로 채운다(58 계획 5-19)
-  const recipient =
-    recipientText(taxRecipientOf(detail, document)) ??
-    detail.payouts?.rows.find((row) => row.payee === "PLATFORM")?.payeeName ??
-    "플랫폼";
+  // 인플루언서 세금계산서의 공급받는자는 공구 브랜드다(2026-12-08) — 다른 문서의 운영사 정보로 메우지 않는다
+  const recipient = document.recipient;
+  const digits = approvalDigits(approvalNo);
+  const approvalMessage =
+    approvalTouched && approvalNo.trim() !== "" && digits === null
+      ? "승인번호는 숫자 24자리입니다."
+      : null;
+  const trimmedReason = reason.trim();
+  const canSubmit =
+    result === "APPROVE"
+      ? approvalNo.trim() === "" || digits !== null
+      : trimmedReason.length > 0;
+
   return (
     <GbModal
-      title={`승인번호 대조 — ${document.counterpartyName}`}
+      title={`세금계산서 확인 — ${document.counterpartyName}`}
       onClose={onClose}
       footer={
         <>
@@ -241,57 +282,137 @@ export function InvoiceVerifyModal(props: {
             취소
           </Btn>
           <Btn
-            variant="primary"
+            variant={result === "APPROVE" ? "primary" : "danger"}
             isLoading={isPending}
-            onClick={() => onSubmit(result)}
+            disabled={!canSubmit}
+            onClick={() =>
+              onSubmit(
+                result === "APPROVE"
+                  ? {
+                      result,
+                      approvalNumber: digits
+                        ? toApprovalNumber(digits)
+                        : undefined,
+                    }
+                  : { result, rejectReason: trimmedReason }
+              )
+            }
           >
-            확인
+            {result === "APPROVE" ? "승인" : "반려"}
           </Btn>
         </>
       }
     >
-      인플루언서가 발행한 세금계산서를{" "}
-      <b className="font-semibold text-sz-n-900">홈택스 매입 내역</b>과
-      대조합니다.
+      인플루언서가 올린 세금계산서 파일을 열어{" "}
+      <b className="font-semibold text-sz-n-900">
+        홈택스 제3자 전자(세금)계산서 조회
+      </b>
+      로 확인합니다.
       <SummaryBox>
-        입력 승인번호{" "}
-        <b className="tabular-nums">{document.approvalNumber ?? "—"}</b> ·{" "}
-        {md(document.submittedAt)} 입력
+        파일{" "}
+        <button
+          type="button"
+          className="font-semibold text-sz-accent-600 underline underline-offset-2 disabled:text-sz-n-400"
+          disabled={isViewing || !document.fileName}
+          onClick={onView}
+        >
+          {isViewing ? "여는 중…" : (document.fileName ?? "파일 없음")}
+        </button>
+        {document.submittedAt && <> · {md(document.submittedAt)} 제출</>}
         <br />
-        기대값 공급가{" "}
-        <b className="tabular-nums">{won(document.supplyAmount)}</b> · 부가세{" "}
-        <b className="tabular-nums">{won(document.vatAmount)}</b> · 합계{" "}
+        작성일자{" "}
+        <b className="tabular-nums">
+          {document.issuedDate ? ymd(document.issuedDate) : "파일에서 확인"}
+        </b>
+        {document.approvalNumber && (
+          <>
+            {" "}
+            · 승인번호 <b className="tabular-nums">{document.approvalNumber}</b>
+          </>
+        )}
+        <br />
+        공급가액 <b className="tabular-nums">{won(document.supplyAmount)}</b> ·
+        부가세 <b className="tabular-nums">{won(document.vatAmount)}</b> · 합계{" "}
         <b className="tabular-nums">{won(document.totalAmount)}원</b>
         <br />
-        공급받는자 {recipient}
+        공급자 {document.counterpartyName}
+        <br />
+        공급받는자{" "}
+        {recipientText(recipient) ?? detail.overview.brandName ?? "공구 브랜드"}
       </SummaryBox>
-      <MLabel required>대조 결과</MLabel>
-      <MSelect
-        aria-label="대조 결과"
-        value={result}
-        onChange={(event) =>
-          setResult(event.target.value as InvoiceVerifyResult)
-        }
-      >
-        {INVOICE_VERIFY_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
+      <MLabel required>확인 결과</MLabel>
+      <div className="mt-1 flex gap-4 text-[13px] text-sz-n-900">
+        {(
+          [
+            ["APPROVE", "승인"],
+            ["REJECT", "반려"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="inline-flex items-center gap-1.5">
+            <input
+              type="radio"
+              name="invoice-verify-result"
+              checked={result === value}
+              onChange={() => setResult(value)}
+            />
+            {label}
+          </label>
         ))}
-      </MSelect>
-      <MHint>
-        반려를 고르면 사유가{" "}
-        <b className="font-semibold text-sz-n-900">쇼룸 스튜디오</b>에 그대로
-        표시되고 인플루언서가 재입력합니다.
-      </MHint>
-      <MWarn info>
-        확인하면 <b className="font-semibold">지급 보류가 풀리고</b> 인플루언서
-        지급 예정일이{" "}
-        <b className="font-semibold">
-          확인일 + {policyDaysText(policy, "settlementPayoutBusinessDays")}
-        </b>
-        로 정해집니다. 첨부 PDF가 있으면 스튜디오 [다운로드]도 열립니다.
-      </MWarn>
+      </div>
+      {result === "APPROVE" ? (
+        <>
+          <MLabel>국세청 승인번호 (선택)</MLabel>
+          <input
+            className={cn(
+              INPUT_CLASS,
+              "w-full tabular-nums",
+              approvalMessage && "border-sz-danger-text"
+            )}
+            aria-label="국세청 승인번호"
+            aria-invalid={Boolean(approvalMessage)}
+            placeholder="파일에서 읽은 24자리 · 숫자와 하이픈"
+            value={approvalNo}
+            onChange={(event) => setApprovalNo(event.target.value)}
+            onBlur={() => setApprovalTouched(true)}
+          />
+          {approvalMessage && <MErr>{approvalMessage}</MErr>}
+          <MWarn info>
+            승인하면 <b className="font-semibold">지급 보류가 풀리고</b>{" "}
+            인플루언서 지급 예정일이{" "}
+            <b className="font-semibold">
+              승인일 + {policyDaysText(policy, "settlementPayoutBusinessDays")}
+            </b>
+            로 정해집니다. 스튜디오 [다운로드]도 열립니다.
+          </MWarn>
+        </>
+      ) : (
+        <>
+          <MLabel required>반려 사유</MLabel>
+          <div className="mb-1.5 mt-1 flex flex-wrap gap-1.5">
+            {rejectTemplates(document).map((template) => (
+              <button
+                key={template.key}
+                type="button"
+                className="h-7 rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[12px] text-sz-n-700 hover:bg-sz-n-100"
+                onClick={() => setReason(template.text)}
+              >
+                {template.label}
+              </button>
+            ))}
+          </div>
+          <MTextarea
+            aria-label="반려 사유"
+            maxLength={500}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <MHint>
+            예시를 누르면 문장이 들어갑니다. 사유는{" "}
+            <b className="font-semibold text-sz-n-900">쇼룸 스튜디오</b>에
+            그대로 표시되고, 인플루언서가 파일을 다시 올립니다.
+          </MHint>
+        </>
+      )}
     </GbModal>
   );
 }

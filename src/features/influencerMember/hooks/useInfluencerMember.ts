@@ -140,6 +140,17 @@ export function useInfluencerMemberActions(creatorId: number) {
     onSuccess: applyDetail,
     onSettled: refresh,
   });
+  const verifyTaxType = useMutation({
+    mutationFn: () => adminCreatorService.verifyTaxType(creatorId),
+    onSuccess: applyDetail,
+    onSettled: refresh,
+  });
+  const rejectTaxType = useMutation({
+    mutationFn: (note: string) =>
+      adminCreatorService.rejectTaxType(creatorId, note),
+    onSuccess: applyDetail,
+    onSettled: refresh,
+  });
   const unmask = useMutation({
     mutationFn: (reason: CreatorPrivacyAccessReason) =>
       adminCreatorService.unmask(creatorId, reason),
@@ -172,6 +183,8 @@ export function useInfluencerMemberActions(creatorId: number) {
     release,
     approve,
     reject,
+    verifyTaxType,
+    rejectTaxType,
     unmask,
     lock,
     createMemo,

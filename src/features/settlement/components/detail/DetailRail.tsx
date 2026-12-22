@@ -74,9 +74,9 @@ function isWaitingInvoiceCheck(detail: Detail): boolean {
   );
 }
 
-/** 보류된 인플루언서 몫의 날짜 자리 — 대조 대기면 「대조 후」, 그 밖의 사유는 「보류 해제 후」 */
+/** 보류된 인플루언서 몫의 날짜 자리 — 대조 대기면 「확인 후」, 그 밖의 사유는 「보류 해제 후」 */
 function creatorHeldText(detail: Detail): string {
-  return isWaitingInvoiceCheck(detail) ? "대조 후" : "보류 해제 후";
+  return isWaitingInvoiceCheck(detail) ? "확인 후" : "보류 해제 후";
 }
 
 /** 지급(예정)일 — 인플루언서 몫이 보류되거나 다른 날 나가면 몫별로 적는다(§41-5) */
@@ -188,7 +188,7 @@ function HoldConditions(props: { detail: Detail }) {
   if (detail.overview.creatorBusinessType === "BUSINESS") {
     switch (invoice?.status) {
       case "SUBMITTED":
-        lines.push("✕ 세금계산서 대조 대기 — 인플루언서 지급 보류");
+        lines.push("✕ 세금계산서 확인 대기 — 인플루언서 지급 보류");
         break;
       case "REJECTED":
         lines.push("✕ 세금계산서 반려 · 재입력 대기 — 인플루언서 지급 보류");
@@ -364,7 +364,7 @@ export function CurrentStateCard(props: {
             className="w-full flex-1"
             onClick={actions.onVerifyInvoice}
           >
-            승인번호 대조
+            세금계산서 확인
           </Btn>
         )}
         {detail.actions.canRegisterBrandInvoice && (
@@ -490,7 +490,7 @@ export function CurrentStateCard(props: {
               <b>플랫폼 앞으로</b> 발행한 세금계산서
               {checkedAt && (
                 <>
-                  (대조 확인 <span className="tabular-nums">{checkedAt}</span>)
+                  (확인 <span className="tabular-nums">{checkedAt}</span>)
                 </>
               )}
               와 플랫폼이 브랜드에게 발행한 세금계산서입니다.
