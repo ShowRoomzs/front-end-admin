@@ -17,8 +17,7 @@ import CouponManagement from "@/features/coupon/pages/CouponManagement";
 import NoticeManagement from "@/features/notice/pages/NoticeManagement";
 import NoticeFormPage from "@/features/notice/pages/NoticeFormPage";
 import FaqManagement from "@/features/faq/pages/FaqManagement";
-import CreatorApplicationManagement from "@/features/creator/pages/CreatorApplicationManagement";
-import CreatorApplicationDetail from "@/features/creator/pages/CreatorApplicationDetail";
+import CreatorApplicationReviewPage from "@/features/creator/pages/CreatorApplicationReviewPage";
 import ProductListManagement from "@/features/product/pages/ProductListManagement";
 import ProductDetailPage from "@/features/product/pages/ProductDetailPage";
 import ChangeRequestManagement from "@/features/changeRequest/pages/ChangeRequestManagement";
@@ -134,11 +133,11 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "registration",
-            element: <CreatorApplicationManagement />,
+            element: <CreatorApplicationReviewPage />,
           },
           {
             path: "registration/:id",
-            element: <CreatorApplicationDetail />,
+            element: <CreatorApplicationReviewPage />,
           },
           // 인플루언서 회원 목록 · 상세(ui-admin-16 rev.7 · 18 rev.2)
           {

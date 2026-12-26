@@ -101,8 +101,11 @@ export function DialogTextarea(props: {
   placeholder?: string;
   maxLength?: number;
   isInvalid?: boolean;
+  /** 한두 줄짜리 입력 — 56px */
+  isShort?: boolean;
 }) {
-  const { id, value, onChange, placeholder, maxLength, isInvalid } = props;
+  const { id, value, onChange, placeholder, maxLength, isInvalid, isShort } =
+    props;
   return (
     <textarea
       id={id}
@@ -112,7 +115,8 @@ export function DialogTextarea(props: {
       maxLength={maxLength}
       aria-invalid={isInvalid}
       className={cn(
-        "block min-h-24 w-full resize-y rounded-[6px] border bg-white px-3 py-2 text-[13px] leading-[1.6] text-sz-n-900 outline-none placeholder:text-sz-n-400",
+        "block w-full resize-y rounded-[6px] border bg-white px-3 py-2 text-[13px] leading-[1.6] text-sz-n-900 outline-none placeholder:text-sz-n-400",
+        isShort ? "min-h-14" : "min-h-24",
         isInvalid
           ? "border-sz-danger-text focus:ring-[3px] focus:ring-sz-danger-bg"
           : "border-sz-n-300 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"

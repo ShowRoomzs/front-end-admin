@@ -1,6 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type { BaseParams, PageInfo } from "@/common/types";
-import type { PreviousRejection } from "@/common/components/PreviousRejections/PreviousRejections";
+import type { PreviousRejection } from "@/features/review/types";
 import type { CREATOR_APPLICATION_STATUS } from "@/features/creator/constants/params";
 
 export type CreatorApplicationStatus =
@@ -85,8 +85,8 @@ export interface CreatorProcessingHistoryItem {
 /**
  * 상세 — 백엔드 CreatorApplicationDetailResponse와 1:1.
  *
- * 반려(REJECTED) 건은 개인정보가 파기되어 실명·생년월일·팔로워 수·업무 이메일이
- * null로 내려온다. 연락처는 서버에 단방향 해시로만 남고, 응답에는 해시 대신 그 해시로 찾은
+ * 반려(REJECTED) 건은 14일 동안 그대로 내려오고, 파기 뒤(personalDataPurgedAt)에는 실명·생년월일·
+ * 팔로워 수·업무 이메일·마케팅 동의가 null이다. 연락처는 서버에 단방향 해시로만 남고, 응답에는 해시 대신 그 해시로 찾은
  * 이전 반려 이력(previousRejections)이 온다(12-03 수정요청 A-2 · A-5).
  * 계정 아이디·채널 주소는 공개 식별자라 반려 후에도 파기하지 않는다.
  */
@@ -103,8 +103,14 @@ export interface CreatorApplicationDetailInfo {
    * null 기록 없음(이 기능 이전 반려 · 업무 이메일 없음 · 발송 중)
    */
   noticeSent: boolean | null;
+  /** 반려 정보 파기 예정(반려 + 14일). 반려 전이거나 옛 반려면 null */
+  personalDataPurgeDueAt: string | null;
+  /** 반려 정보 파기 시각 */
+  personalDataPurgedAt: string | null;
+  /** 재신청 가능일(KST 날짜). 백엔드 요청 AF-25로 없어질 값이라 없을 수 있다 */
+  reapplyAvailableOn?: string | null;
 
-  // 본인 인증 — PASS 미연동 상태라 아직 더미값이 내려온다
+  // 본인 인증
   name: string | null;
   birthday: string | null;
   phoneNumber: string | null;
@@ -115,6 +121,8 @@ export interface CreatorApplicationDetailInfo {
   previousRejections?: Array<PreviousRejection> | null;
   verificationMethod: string | null;
   verificationMethodLabel: string | null;
+  /** 소비자 계정의 마지막 본인인증 시각. 인증 없이 가입했거나 파기 뒤면 null */
+  identityVerifiedAt: string | null;
 
   // 활동 채널
   snsType: SnsType;
@@ -141,7 +149,8 @@ export interface CreatorRejectionNoticePreview {
   /** 신청자에게 가는 사유 라벨 */
   noticeLabel: string;
   rejectedOn: string;
-  reapplyAvailableOn: string;
+  /** 백엔드 요청 AF-25로 없어질 값이라 없을 수 있다 */
+  reapplyAvailableOn?: string | null;
   subject: string;
   /** 줄바꿈(\n) 단락 — 상세 사유는 담기지 않는다 */
   body: string;
@@ -173,7 +182,10 @@ export const creatorService = {
   /** 승인은 사유 입력이 없다 — 바디 없이 호출한다(§9-3) */
   approveCreatorApplication: async (applicationId: number) => {
     await apiInstance.post(
-      `/admin/creator/applications/${applicationId}/approve`
+      `/admin/creator/applications/${applicationId}/approve`,
+      undefined,
+      // 실패 알림은 심사 화면이 한 번만 띄운다(이미 처리된 신청이면 문구가 다르다)
+      { suppressErrorToast: true }
     );
   },
   rejectCreatorApplication: async (
@@ -182,7 +194,8 @@ export const creatorService = {
   ) => {
     await apiInstance.post(
       `/admin/creator/applications/${applicationId}/reject`,
-      data
+      data,
+      { suppressErrorToast: true }
     );
   },
   /** 반려 통지 미리보기(기-36 C1) — 개발 서버에 배포돼 실호출만 한다(58 반영 · 화면 계산 대체 분기 삭제) */

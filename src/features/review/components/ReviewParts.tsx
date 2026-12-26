@@ -1,4 +1,4 @@
-import type { PreviousRejection } from "@/common/components/PreviousRejections/PreviousRejections";
+import type { PreviousRejection } from "@/features/review/types";
 import {
   formatDateOnly,
   formatDateTimeShort,
@@ -193,6 +193,8 @@ export function ReviewReason(props: {
 export interface ReviewHistoryItem {
   at: string | null;
   text: string;
+  /** 뒤에 붙는 작은 회색 글자 */
+  note?: string;
 }
 
 /** 이력이 길면 최신 3건만 보이고 나머지는 그 자리에서 펼친다(디자인 시스템 14장) */
@@ -215,7 +217,14 @@ export function ReviewHistory({ items }: { items: Array<ReviewHistoryItem> }) {
             <span className="w-28 shrink-0 text-sz-n-600 tabular-nums">
               {formatDateTimeShort(item.at)}
             </span>
-            <span className="min-w-0 break-words">{item.text}</span>
+            <span className="min-w-0 break-words">
+              {item.text}
+              {item.note && (
+                <small className="ml-1.5 text-[12px] text-sz-n-600">
+                  {item.note}
+                </small>
+              )}
+            </span>
           </li>
         ))}
       </ul>

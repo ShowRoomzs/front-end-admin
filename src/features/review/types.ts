@@ -28,3 +28,18 @@ export interface ReviewDocument {
   /** 서버가 확장자를 따로 주면 넣는다(없으면 주소에서 읽는다) */
   extension?: string;
 }
+
+/**
+ * 이전 반려 1건 — 백엔드 `PreviousRejection`.
+ * 같은 연락처(인플루언서) · 사업자등록번호(브랜드) 해시로 찾은 다른 신청의 반려다.
+ * 해시는 반려 + 1년에 지워져 그보다 오래된 반려는 오지 않는다.
+ */
+export interface PreviousRejection {
+  applicationId: number;
+  /** 반려 시각(UTC) */
+  rejectedAt: string | null;
+  reasonType: string | null;
+  /** 운영자용 사유 라벨 */
+  reasonLabel: string | null;
+  reasonDetail: string | null;
+}
