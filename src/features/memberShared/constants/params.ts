@@ -41,6 +41,8 @@ export const REASON_DETAIL_MAX_LENGTH = 500;
 
 /** 운영팀 소통 스레드 — 소명 경로(20a) */
 export const THREAD_PATH = "/monitoring/threads";
+export const threadPath = (threadId: number) =>
+  `${THREAD_PATH}?threadId=${threadId}`;
 
 /** 레일 처리 이력 · 전체 이력 모달 한 페이지 */
 export const HISTORY_PAGE_SIZE = 20;
