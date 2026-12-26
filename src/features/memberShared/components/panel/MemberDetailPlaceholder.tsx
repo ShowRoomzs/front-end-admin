@@ -19,7 +19,7 @@ export function MemberDetailPlaceholder(props: {
         listPath={listPath}
         backLabel={`${noun} 목록으로`}
       />
-      <div className="min-h-[480px] w-full flex-1 rounded-[8px] border border-sz-n-200 bg-white">
+      <div className="flex min-h-[480px] w-full flex-1 flex-col rounded-[8px] border border-sz-n-200 bg-white">
         {isLoading ? (
           <PanelEmpty>불러오는 중…</PanelEmpty>
         ) : (

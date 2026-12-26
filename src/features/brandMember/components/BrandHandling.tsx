@@ -63,7 +63,7 @@ export function BrandHandling(props: {
           reason={review.message ?? review.reasonLabel}
           conditions={brandConditions(review)}
           note={
-            connected > 0
+            !isFull && connected > 0
               ? `승인하면 연결된 인플루언서 ${connected}명과의 연결도 끝납니다.`
               : undefined
           }

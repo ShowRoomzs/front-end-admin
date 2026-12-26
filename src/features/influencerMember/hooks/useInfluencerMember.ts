@@ -1,12 +1,14 @@
 import {
   INFLUENCER_MEMBER_QUERY_KEYS,
-  RECENT_SETTLEMENT_SIZE,
+  SETTLEMENT_SIZE,
 } from "@/features/influencerMember/constants/params";
 import { adminCreatorService } from "@/features/influencerMember/services/adminCreatorService";
 import type {
   AdminCreatorDetail,
+  AdminCreatorHistoryItem,
   CreatorPrivacyAccessReason,
 } from "@/features/influencerMember/types";
+import { useMemberHistories } from "@/features/memberShared/hooks/useMemberHistories";
 import type {
   MemberListParams,
   MemberReleasePayload,
@@ -22,10 +24,6 @@ import {
 
 const K = INFLUENCER_MEMBER_QUERY_KEYS;
 
-function validId(creatorId: number) {
-  return Number.isFinite(creatorId) && creatorId > 0;
-}
-
 export function useGetInfluencerMemberList(params: MemberListParams) {
   return useQuery({
     queryKey: [K.LIST, params],
@@ -34,11 +32,12 @@ export function useGetInfluencerMemberList(params: MemberListParams) {
   });
 }
 
-export function useGetInfluencerMemberDetail(creatorId: number) {
+/** 고른 인플루언서가 없으면 `null` */
+export function useGetInfluencerMemberDetail(creatorId: number | null) {
   return useQuery({
     queryKey: [K.DETAIL, creatorId],
-    queryFn: () => adminCreatorService.getDetail(creatorId),
-    enabled: validId(creatorId),
+    queryFn: () => adminCreatorService.getDetail(creatorId!),
+    enabled: creatorId !== null && creatorId > 0,
     retry: false,
   });
 }
@@ -51,49 +50,55 @@ export function useGetInfluencerReasonOptions() {
   });
 }
 
-/** 하단 카드는 각자 API — 상세가 뜬 뒤에 부른다 */
-export function useInfluencerBottomCards(creatorId: number, enabled: boolean) {
-  const on = enabled && validId(creatorId);
-  const overview = useQuery({
+/** 공구 · 연결 · 리워드 숫자와 쇼룸 활동 */
+export function useInfluencerOverview(creatorId: number) {
+  return useQuery({
     queryKey: [K.OVERVIEW, creatorId],
     queryFn: () => adminCreatorService.getOverview(creatorId),
-    enabled: on,
+    // 상세가 이 숫자를 기다린다 — 못 받으면 바로 「–」로 연다
+    retry: false,
   });
-  const settlements = useQuery({
-    queryKey: [K.SETTLEMENTS, creatorId],
-    queryFn: () =>
-      adminCreatorService.getSettlements(creatorId, RECENT_SETTLEMENT_SIZE),
-    enabled: on,
-  });
-  const contracts = useQuery({
-    queryKey: [K.CONTRACTS, creatorId],
-    queryFn: () => adminCreatorService.getContracts(creatorId),
-    enabled: on,
-  });
-  const connections = useQuery({
-    queryKey: [K.CONNECTIONS, creatorId],
-    queryFn: () => adminCreatorService.getConnections(creatorId),
-    enabled: on,
-  });
-  const memos = useQuery({
-    queryKey: [K.MEMOS, creatorId],
-    queryFn: () => adminCreatorService.getMemos(creatorId),
-    enabled: on,
-  });
-  return { overview, settlements, contracts, connections, memos };
 }
 
-export function useGetInfluencerHistories(
-  creatorId: number,
-  page: number,
-  size: number,
-  enabled: boolean
-) {
+export function useInfluencerSettlements(creatorId: number, enabled = true) {
   return useQuery({
-    queryKey: [K.HISTORIES, creatorId, page, size],
-    queryFn: () => adminCreatorService.getHistories(creatorId, page, size),
-    placeholderData: keepPreviousData,
+    queryKey: [K.SETTLEMENTS, creatorId],
+    queryFn: () =>
+      adminCreatorService.getSettlements(creatorId, SETTLEMENT_SIZE),
     enabled,
+  });
+}
+
+export function useInfluencerContracts(creatorId: number) {
+  return useQuery({
+    queryKey: [K.CONTRACTS, creatorId],
+    queryFn: () => adminCreatorService.getContracts(creatorId),
+  });
+}
+
+export function useInfluencerConnections(creatorId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [K.CONNECTIONS, creatorId],
+    queryFn: () => adminCreatorService.getConnections(creatorId),
+    enabled,
+  });
+}
+
+export function useInfluencerMemos(creatorId: number) {
+  return useQuery({
+    queryKey: [K.MEMOS, creatorId],
+    queryFn: () => adminCreatorService.getMemos(creatorId),
+  });
+}
+
+/** 처리 이력 — 상세를 받은 뒤 전체를 불러온다 */
+export function useInfluencerHistories(detail: AdminCreatorDetail) {
+  return useMemberHistories<AdminCreatorHistoryItem>({
+    queryKey: [K.HISTORIES, detail.creatorId],
+    fetchPage: (page, size) =>
+      adminCreatorService.getHistories(detail.creatorId, page, size),
+    typeOf: (item) => item.eventType,
+    preview: detail.rail.recentHistories,
   });
 }
 

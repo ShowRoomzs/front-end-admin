@@ -16,6 +16,10 @@ import type {
 } from "@/features/memberShared/components/panel/MemberTasks";
 import { threadPath } from "@/features/memberShared/constants/params";
 import type { MemberListStatus } from "@/features/memberShared/types";
+import {
+  historyActor,
+  MEMBER_HISTORY_LABELS,
+} from "@/features/memberShared/utils/history";
 
 /** 서버 칩 → 시안의 할 일 이름. 적힌 순서대로 그린다 */
 const OPERATOR_CHIPS: Record<string, string> = {
@@ -112,12 +116,6 @@ export function brandConditions(
   ];
 }
 
-const HISTORY_LABELS: Record<string, string> = {
-  SUSPENDED: "계정 이용 정지",
-  WITHDRAWAL_REQUESTED: "탈퇴 신청",
-  WITHDRAWAL_APPROVED: "탈퇴 승인",
-  WITHDRAWAL_REJECTED: "탈퇴 반려",
-};
 /** 변경 요청은 무엇을 바꾸는지(`detail`)까지 — 「정산 계좌 변경 승인」 */
 const CHANGE_REQUEST_LABELS: Record<string, string> = {
   CHANGE_REQUEST_RECEIVED: "변경 요청",
@@ -135,13 +133,8 @@ export function brandHistoryEntry(
     label:
       change && item.detail
         ? `${item.detail.replace(/ ?변경( 요청)?$/, "")} ${change}`
-        : (HISTORY_LABELS[item.type] ?? item.label),
+        : (MEMBER_HISTORY_LABELS[item.type] ?? item.label),
     at: item.occurredAt,
-    actor:
-      item.actorType === "BRAND"
-        ? "브랜드"
-        : item.actorType === "SYSTEM"
-          ? "시스템"
-          : item.actorName,
+    actor: historyActor(item, "브랜드"),
   };
 }
