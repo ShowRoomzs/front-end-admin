@@ -5,8 +5,7 @@ import PlaceholderPage from "@/common/components/PlaceholderPage";
 import CategoryManagement from "@/features/category/pages/CategoryManagement";
 import ConsumerManagement from "@/features/consumer/pages/ConsumerManagement";
 import ConsumerDetail from "@/features/consumer/pages/ConsumerDetail";
-import SellerRegistrationManagement from "@/features/seller/pages/SellerRegistrationManagement";
-import SellerRegistrationDetail from "@/features/seller/pages/SellerRegistrationDetail";
+import SellerRegistrationReview from "@/features/seller/pages/SellerRegistrationReview";
 import BrandMemberList from "@/features/brandMember/pages/BrandMemberList";
 import BrandMemberDetail from "@/features/brandMember/pages/BrandMemberDetail";
 import InfluencerMemberList from "@/features/influencerMember/pages/InfluencerMemberList";
@@ -18,12 +17,10 @@ import CouponManagement from "@/features/coupon/pages/CouponManagement";
 import NoticeManagement from "@/features/notice/pages/NoticeManagement";
 import NoticeFormPage from "@/features/notice/pages/NoticeFormPage";
 import FaqManagement from "@/features/faq/pages/FaqManagement";
-import CreatorApplicationManagement from "@/features/creator/pages/CreatorApplicationManagement";
-import CreatorApplicationDetail from "@/features/creator/pages/CreatorApplicationDetail";
+import CreatorApplicationReviewPage from "@/features/creator/pages/CreatorApplicationReviewPage";
 import ProductListManagement from "@/features/product/pages/ProductListManagement";
 import ProductDetailPage from "@/features/product/pages/ProductDetailPage";
-import ChangeRequestManagement from "@/features/changeRequest/pages/ChangeRequestManagement";
-import ChangeRequestDetail from "@/features/changeRequest/pages/ChangeRequestDetail";
+import ChangeRequestReviewPage from "@/features/changeRequest/pages/ChangeRequestReviewPage";
 import InquiryManagement from "@/features/inquiry/pages/InquiryManagement";
 import InquiryDetail from "@/features/inquiry/pages/InquiryDetail";
 import ProductInquiryManagement from "@/features/productInquiry/pages/ProductInquiryManagement";
@@ -81,11 +78,11 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "registration",
-            element: <SellerRegistrationManagement />,
+            element: <SellerRegistrationReview />,
           },
           {
             path: "registration/:id",
-            element: <SellerRegistrationDetail />,
+            element: <SellerRegistrationReview />,
           },
           // 브랜드 회원 목록 · 상세(ui-admin-14 · 15 rev.7)
           {
@@ -99,11 +96,11 @@ export const mainRoutes: Array<RouteObject> = [
           // 입점 관리(변경 요청) — 브랜드가 요청한 사업자 정보·정산 계좌 변경 검토
           {
             path: "change-requests",
-            element: <ChangeRequestManagement />,
+            element: <ChangeRequestReviewPage />,
           },
           {
             path: "change-requests/:id",
-            element: <ChangeRequestDetail />,
+            element: <ChangeRequestReviewPage />,
           },
         ],
       },
@@ -135,11 +132,11 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "registration",
-            element: <CreatorApplicationManagement />,
+            element: <CreatorApplicationReviewPage />,
           },
           {
             path: "registration/:id",
-            element: <CreatorApplicationDetail />,
+            element: <CreatorApplicationReviewPage />,
           },
           // 인플루언서 회원 목록 · 상세(ui-admin-16 rev.7 · 18 rev.2)
           {
