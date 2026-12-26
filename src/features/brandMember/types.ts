@@ -9,6 +9,7 @@ import type {
   MemberListStatus,
   MemberListSummary,
   MemberMemo,
+  MemberTopTask,
   SanctionTerm,
   SuspensionTermPreview,
 } from "@/features/memberShared/types";
@@ -38,6 +39,8 @@ export interface AdminBrandListItem {
   connectedCreatorCount: number;
   joinedAt: string | null;
   lastLoginAt: string | null;
+  /** 서버가 내리기 전에는 값이 없다(AF-30) */
+  topTask?: MemberTopTask | null;
 }
 
 export interface AdminBrandListResponse {
@@ -215,6 +218,8 @@ export interface AdminBrandWithdrawalReview {
   reasonLabel: string | null;
   message: string | null;
   conditions: AdminBrandWithdrawalConditions | null;
+  /** 승인 기한(신청일 + 3영업일) — 서버가 내리기 전에는 값이 없다(AF-33) */
+  dueAt?: string | null;
 }
 
 export interface AdminBrandHistoryItem {
@@ -285,17 +290,4 @@ export interface AdminBrandReasonOptions {
   releaseReasons: Array<AdminReasonOption>;
   withdrawalRejectReasons: Array<AdminReasonOption>;
   suspensionTerm: SuspensionTermPreview | null;
-}
-
-/**
- * 최근 문의 — 파트너센터 1:1 문의가 서버에 정의되지 않아(§55 A-5) 응답에 없다.
- * 화면은 시안대로 자리를 두고 DEV에서만 목업으로 채운다(배포본은 「준비 중」).
- */
-export interface BrandRecentInquiry {
-  inquiryNumber: string;
-  typeLabel: string;
-  title: string;
-  statusLabel: string;
-  tone: string;
-  createdAt: string;
 }
