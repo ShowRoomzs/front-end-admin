@@ -16,6 +16,9 @@ import type {
 /** 정산 관리는 하위 메뉴 없이 공구 정산 하나다(07a GNB · 「고정 지급비 정산」 메뉴 삭제) */
 export const SETTLEMENT_LIST_PATH = "/settlement/group-buy";
 
+/** 인플루언서 회원 상세 — 현금영수증 미제출 탭에서 연락처를 보러 간다 */
+export const INFLUENCER_DETAIL_PATH = "/showroom/list";
+
 /** 브랜드 회원 상세(마켓 상세) — D8 「브랜드 상세 보기 ↗」 */
 export const BRAND_DETAIL_PATH = "/market/list";
 
@@ -31,15 +34,22 @@ export const SETTLEMENT_TABS: Array<{ value: SettlementTab; label: string }> = [
   { value: "ADJUSTING", label: "조정 협의" },
   { value: "PAYOUT_FAILED", label: "분배 실패" },
   { value: "EVIDENCE", label: "증빙 처리" },
+  { value: "CASH_RECEIPT_OVERDUE", label: "현금영수증 미제출" },
   { value: "CLAWBACK", label: "차감" },
 ];
 
-/** 정산 1건이 행인 탭 — 증빙 · 차감 탭은 행 단위가 다르다 */
+/** 정산 1건이 행인 탭 — 증빙 · 현금영수증 미제출 · 차감 탭은 행 단위가 다르다 */
 export const SETTLEMENT_ROW_TABS: Array<SettlementTab> = [
   "ALL",
   "REVIEWING",
   "ADJUSTING",
   "PAYOUT_FAILED",
+];
+
+/** 브랜드 · 인플루언서로 걸러지는 탭(`marketId` · `creatorId`) — 증빙 · 차감 탭은 서버가 전체를 준다 */
+export const PARTY_FILTER_TABS: Array<SettlementTab> = [
+  ...SETTLEMENT_ROW_TABS,
+  "CASH_RECEIPT_OVERDUE",
 ];
 
 export function isSettlementTab(value: unknown): value is SettlementTab {
@@ -82,6 +92,7 @@ export const FIXED_SORT_LABEL: Record<Exclude<SettlementTab, "ALL">, string> = {
   ADJUSTING: "합의 기한 이른순",
   PAYOUT_FAILED: "경과 오래된순",
   EVIDENCE: "기한 이른순",
+  CASH_RECEIPT_OVERDUE: "오래 지난 순",
   CLAWBACK: "발생일 최신순",
 };
 
@@ -106,8 +117,8 @@ export const BUSINESS_TYPE_LABEL: Record<CreatorBusinessType, string> = {
   INDIVIDUAL: "비사업자",
 };
 
-/** 증빙 문서 상태 색 — 서버가 톤을 내리지 않는다(라벨은 서버 statusLabel) */
-export const TAX_DOCUMENT_TONE: Record<TaxDocumentStatus, Tone> = {
+/** 증빙 문서 상태 색 — 서버가 톤을 내리지 않는다(라벨은 서버 statusLabel) · 미제출은 `taxDocumentTone`이 가른다 */
+const TAX_DOCUMENT_TONE: Record<TaxDocumentStatus, Tone> = {
   PENDING_INPUT: "NEUTRAL",
   SUBMITTED: "INFO",
   VERIFIED: "SUCCESS",
@@ -116,6 +127,15 @@ export const TAX_DOCUMENT_TONE: Record<TaxDocumentStatus, Tone> = {
   ISSUED: "SUCCESS",
   GENERATED: "SUCCESS",
 };
+
+/** 문서 배지 색 — 현금영수증 「미제출」은 상태값이 PENDING_INPUT 그대로라 `submitOverdue`로 경고색을 고른다 */
+export function taxDocumentTone(doc: {
+  status: TaxDocumentStatus;
+  submitOverdue?: boolean;
+}): Tone {
+  if (doc.submitOverdue) return "WARNING";
+  return TAX_DOCUMENT_TONE[doc.status] ?? "NEUTRAL";
+}
 
 /**
  * 차감 탭 상태 배지(07a L6) — 배지 글자 + 배지 아래 보조줄(시안 `.t-note`).
@@ -216,7 +236,7 @@ export const CREATOR_SUSPENDED = "CREATOR_SUSPENDED";
 export const BREAKDOWN_NOTE = {
   consumerDeliveryFee: "소비자 결제분",
   reshipFee: "소비자 결제분",
-  returnDeductionFee: "무료배송 · 소비자 귀책",
+  returnDeductionFee: "최초 · 반품 배송비 · 소비자 귀책",
   freightAdjustment: "귀책 변경",
   /** 리워드 부가세 칩 「10% · 별도 · 매입세액 공제」의 고정 설명 — 율은 서버 값 */
   rewardVat: "별도 · 매입세액 공제",
@@ -234,7 +254,7 @@ export const FREIGHT_DIRECTION_NOTE: Record<
 > = {
   REFUND_CONSUMER: {
     direction: "소비자 → 브랜드",
-    action: "선불 반품 운임 환급",
+    action: "반품 운임 환급",
   },
   CHARGE_CONSUMER: { direction: "브랜드 → 소비자", action: "착불 운임 회수" },
 };

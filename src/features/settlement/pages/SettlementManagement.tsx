@@ -15,6 +15,7 @@ import {
 import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
 import Btn from "@/features/contract/components/shared/Btn";
 import {
+  CashReceiptOverdueTable,
   ClawbackTable,
   EvidenceTable,
   SettlementTable,
@@ -25,7 +26,9 @@ import {
   ALL_SORT_OPTIONS,
   EVIDENCE_SORT_OPTIONS,
   FIXED_SORT_LABEL,
+  INFLUENCER_DETAIL_PATH,
   PAGE_SIZES,
+  PARTY_FILTER_TABS,
   SETTLEMENT_INITIAL_PARAMS,
   SETTLEMENT_LIST_PATH,
   SETTLEMENT_NO_PREFIX,
@@ -34,13 +37,13 @@ import {
   PAYEE_LABEL,
 } from "@/features/settlement/constants/params";
 import {
+  useGetAdminCashReceiptOverdueList,
   useGetAdminClawbackList,
   useGetAdminEvidenceList,
   useGetAdminSettlementList,
   useGetAdminSettlementSummary,
 } from "@/features/settlement/hooks/useAdminSettlement";
 import type {
-  EvidenceListItem,
   SettlementListItem,
   SettlementListParams,
   SettlementListResponse,
@@ -84,6 +87,10 @@ const emptyText = (
   EVIDENCE: {
     title: "처리할 증빙이 없습니다",
     desc: "세금계산서 확인 · 브랜드 세금계산서 발행 건이 이 탭에 모입니다.",
+  },
+  CASH_RECEIPT_OVERDUE: {
+    title: "제출 기한이 지난 현금영수증이 없습니다",
+    desc: "지급 뒤 기한 안에 현금영수증을 올리지 않은 간이과세자 인플루언서가 이 탭에 모입니다.",
   },
   CLAWBACK: {
     title: "차감 건이 없습니다",
@@ -150,6 +157,18 @@ function toolbarLine(input: {
             {evidenceActionSplit(toolbar)}· 지급 보류{" "}
             {toolbar?.payoutBlockedCount ?? 0}건
           </TSub>
+        </>
+      );
+    case "CASH_RECEIPT_OVERDUE":
+      return (
+        <>
+          현금영수증 미제출 {b(toolbar?.count ?? total)}건{" "}
+          <TSub>
+            · 인플루언서에게 연락해 제출을 요청하세요 — 파일을 올리면 목록에서
+            빠집니다
+          </TSub>
+          {brandFilterName && <TSub> · 브랜드 {brandFilterName}</TSub>}
+          {creatorFilterName && <TSub> · 인플루언서 {creatorFilterName}</TSub>}
         </>
       );
     case "CLAWBACK": {
@@ -234,31 +253,6 @@ function toolbarLine(input: {
  * 조회 화면이다 — 관리 열 · 체크박스 · 일괄 액션 · 확정 버튼이 없고 행 클릭으로 상세(07b)에 간다.
  * 필터는 탭 + 검색 한 칸 + 초기화 한 줄이고 기간 필터를 두지 않는다(공구당 정산 1건이라 회차가 드물다).
  */
-/** 「현금영수증 미제출」 보기에서 한 번에 받는 증빙 수 — Spring 기본 최대 페이지 크기 */
-const EVIDENCE_ALL_SIZE = 2000;
-
-/** 인플루언서 현금영수증 중 아직 제출하지 않은 것(PENDING_INPUT)만 — 한 페이지로 돌려준다 */
-function onlyCashReceiptMissing(
-  data: SettlementListResponse<EvidenceListItem> | undefined
-): SettlementListResponse<EvidenceListItem> | undefined {
-  if (!data) return undefined;
-  const content = data.content.filter(
-    (row) =>
-      row.type === "CREATOR_CASH_RECEIPT" && row.status === "PENDING_INPUT"
-  );
-  return {
-    ...data,
-    content,
-    pageInfo: {
-      ...data.pageInfo,
-      currentPage: 1,
-      totalPages: 1,
-      totalResults: content.length,
-      hasNext: false,
-    },
-  };
-}
-
 export default function SettlementManagement() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -282,24 +276,10 @@ export default function SettlementManagement() {
   const isSettlementRowTab = SETTLEMENT_ROW_TABS.includes(tab);
   const { data: summary } = useGetAdminSettlementSummary();
   const settlementQuery = useGetAdminSettlementList(params, isSettlementRowTab);
-  /*
-    「현금영수증 미제출」 보기(12.22 대표 결정 S-4) — 서버 증빙 탭은 끝나지 않은 문서를 모두 내리고 유형 · 상태로
-    거르지 않는다(AdminEvidenceRows). 페이지 단위로 거르면 다른 페이지의 미제출 건이 빠지므로, 켜면 전체를 한 번에
-    받아(Spring 최대 2000건) 인플루언서 현금영수증 · 제출 대기만 남긴다.
-  */
-  const [cashMissingOnly, setCashMissingOnly] = useState(false);
-  const isEvidenceTab = tab === "EVIDENCE";
-  const evidenceQuery = useGetAdminEvidenceList(
+  const evidenceQuery = useGetAdminEvidenceList(params, tab === "EVIDENCE");
+  const cashReceiptQuery = useGetAdminCashReceiptOverdueList(
     params,
-    isEvidenceTab && !cashMissingOnly
-  );
-  const allEvidenceQuery = useGetAdminEvidenceList(
-    { ...params, page: 1, size: EVIDENCE_ALL_SIZE },
-    isEvidenceTab && cashMissingOnly
-  );
-  const cashMissingData = useMemo(
-    () => onlyCashReceiptMissing(allEvidenceQuery.data),
-    [allEvidenceQuery.data]
+    tab === "CASH_RECEIPT_OVERDUE"
   );
   const clawbackQuery = useGetAdminClawbackList(params, tab === "CLAWBACK");
 
@@ -309,12 +289,12 @@ export default function SettlementManagement() {
     isError: boolean;
   } =
     tab === "EVIDENCE"
-      ? cashMissingOnly
-        ? { ...allEvidenceQuery, data: cashMissingData }
-        : evidenceQuery
-      : tab === "CLAWBACK"
-        ? clawbackQuery
-        : settlementQuery;
+      ? evidenceQuery
+      : tab === "CASH_RECEIPT_OVERDUE"
+        ? cashReceiptQuery
+        : tab === "CLAWBACK"
+          ? clawbackQuery
+          : settlementQuery;
   const pageData: PageInfo | undefined = active.data?.pageInfo;
   const rowCount = active.data?.content.length ?? 0;
   const pageInfo = usePaginationInfo({
@@ -333,14 +313,12 @@ export default function SettlementManagement() {
     [navigate, location.search]
   );
 
-  const changeTab = (value: SettlementTab) => {
-    setCashMissingOnly(false);
+  const changeTab = (value: SettlementTab) =>
     updateParams({
       tab: value,
       sort: value === "ALL" ? "SCHEDULE_DESC" : "",
       page: 1,
     });
-  };
 
   const resetAll = () => updateParams(SETTLEMENT_INITIAL_PARAMS);
 
@@ -350,6 +328,12 @@ export default function SettlementManagement() {
   const showPager =
     rowCount > 0 && (tab === "ALL" || (pageData?.totalPages ?? 0) > 1);
   const showSizeSelect = isSettlementRowTab;
+  // 브랜드 · 인플루언서로 걸러지는 탭이면 이름을 첫 행에서 읽는다(증빙 · 차감 탭은 서버가 전체를 준다)
+  const partyRow = PARTY_FILTER_TABS.includes(tab)
+    ? tab === "CASH_RECEIPT_OVERDUE"
+      ? cashReceiptQuery.data?.content[0]
+      : settlementQuery.data?.content[0]
+    : undefined;
 
   return (
     <ListViewWrapper>
@@ -423,41 +407,15 @@ export default function SettlementManagement() {
               toolbar: active.data?.toolbar,
               summary,
               hasKeyword: keyword !== "",
-              // 정산 탭만 브랜드 · 인플루언서로 걸러진다(증빙 · 차감 탭은 서버가 전체를 준다)
-              brandFilterName:
-                isSettlementRowTab && params.marketId
-                  ? (settlementQuery.data?.content[0]?.brandName ?? null)
-                  : null,
-              creatorFilterName:
-                isSettlementRowTab && params.creatorId
-                  ? (settlementQuery.data?.content[0]?.showroomName ?? null)
-                  : null,
+              brandFilterName: params.marketId
+                ? (partyRow?.brandName ?? null)
+                : null,
+              creatorFilterName: params.creatorId
+                ? (partyRow?.showroomName ?? null)
+                : null,
             })}
           </span>
           <div className="flex items-center gap-2">
-            {isEvidenceTab && (
-              <button
-                type="button"
-                aria-pressed={cashMissingOnly}
-                className={cn(
-                  "inline-flex h-8 items-center rounded-full border px-3 text-[12px] transition-colors",
-                  cashMissingOnly
-                    ? "border-sz-accent-500 bg-sz-accent-50 font-medium text-sz-accent-600"
-                    : "border-sz-n-300 bg-white text-sz-n-700 hover:bg-sz-n-100"
-                )}
-                onClick={() => {
-                  setCashMissingOnly((prev) => !prev);
-                  updateParam("page", 1);
-                }}
-              >
-                현금영수증 미제출
-                {cashMissingOnly && cashMissingData && (
-                  <span className="ml-1 tabular-nums">
-                    {cashMissingData.content.length}
-                  </span>
-                )}
-              </button>
-            )}
             {tab === "ALL" && rowCount > 0 && (
               <Btn variant="secondary" onClick={() => setReportOpen(true)}>
                 원천세 신고 자료
@@ -513,11 +471,16 @@ export default function SettlementManagement() {
 
         {tab === "EVIDENCE" ? (
           <EvidenceTable
-            rows={
-              (cashMissingOnly ? cashMissingData : evidenceQuery.data)
-                ?.content ?? []
-            }
+            rows={evidenceQuery.data?.content ?? []}
             onRowClick={(row) => goDetail(row.settlementId)}
+          />
+        ) : tab === "CASH_RECEIPT_OVERDUE" ? (
+          <CashReceiptOverdueTable
+            rows={cashReceiptQuery.data?.content ?? []}
+            onRowClick={(row) => goDetail(row.settlementId)}
+            onOpenCreator={(row) =>
+              navigate(`${INFLUENCER_DETAIL_PATH}/${row.creatorId}`)
+            }
           />
         ) : tab === "CLAWBACK" ? (
           <ClawbackTable
@@ -559,7 +522,11 @@ export default function SettlementManagement() {
                 >
                   {keyword}
                 </span>{" "}
-                {tab === "CLAWBACK" ? "차감 건이 없습니다" : "정산이 없습니다"}
+                {tab === "CLAWBACK"
+                  ? "차감 건이 없습니다"
+                  : tab === "CASH_RECEIPT_OVERDUE"
+                    ? "미제출 건이 없습니다"
+                    : "정산이 없습니다"}
               </div>
               <div className="mt-[5px] text-[12px] text-sz-n-500">
                 {tab === "CLAWBACK"
@@ -574,16 +541,6 @@ export default function SettlementManagement() {
                 >
                   검색 초기화
                 </Btn>
-              </div>
-            </div>
-          ) : isEvidenceTab && cashMissingOnly ? (
-            <div className="py-[18px] text-center">
-              <div className="text-[13px] font-medium text-sz-n-700">
-                제출 대기 중인 현금영수증이 없습니다
-              </div>
-              <div className="mt-[5px] text-[12px] text-sz-n-500">
-                간이과세자(세금계산서 발급 불가) 인플루언서가 지급 뒤
-                현금영수증을 올리면 브랜드가 확인합니다.
               </div>
             </div>
           ) : (

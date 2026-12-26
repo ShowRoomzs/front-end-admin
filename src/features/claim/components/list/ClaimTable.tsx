@@ -226,7 +226,9 @@ const HOLD_COLUMNS: Array<Column> = [
           </ClaimBadge>
           <Note>
             {won(fee.amount)}
-            {fee.status === "PENDING" && fee.dueAt && ` · ${dDay(fee.dueAt)}`}
+            {fee.status === "PENDING" &&
+              fee.dueAt &&
+              ` · ${item.claim.dispute?.deadlinePaused ? "기한 멈춤" : dDay(fee.dueAt)}`}
           </Note>
         </>
       );
@@ -255,7 +257,11 @@ const HOLD_COLUMNS: Array<Column> = [
       return (
         <>
           <span className={TNUM}>{mdDue(storage.storageDueAt)}</span>
-          {storage.phase === "EXPIRED" && <Note>기한 경과</Note>}
+          {item.claim.dispute?.deadlinePaused ? (
+            <Note>멈춤</Note>
+          ) : (
+            storage.phase === "EXPIRED" && <Note>기한 경과</Note>
+          )}
         </>
       );
     },

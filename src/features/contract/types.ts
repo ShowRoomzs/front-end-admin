@@ -45,8 +45,13 @@ export type AdminContractQueue =
 export type AdminContractSort =
   "REVIEW_REQUESTED_ASC" | "CREATED_DESC" | "START_AT_ASC";
 
+/** 고정 지급비 지급 시점 — 화면 글자는 서버 `triggerLabel`을 쓴다 */
 export type FixedFeeTrigger =
-  "POST_REGISTERED" | "GROUP_BUY_ENDED" | "SETTLEMENT_COMPLETED";
+  /** 계약 체결 후(12-20 J-1) */
+  | "CONTRACT_SIGNED"
+  | "POST_REGISTERED"
+  | "GROUP_BUY_ENDED"
+  | "SETTLEMENT_COMPLETED";
 
 export type SecondaryUsePeriodType = "FIXED" | "UNLIMITED";
 
@@ -83,6 +88,8 @@ export type ContractEventType =
   | "GROUP_BUY_CREATED"
   | "TERMINATION_REQUESTED"
   | "TERMINATION_REQUEST_WITHDRAWN"
+  /** 해지 요청 반려 — 운영자. 계약은 그대로(12-20 Y-8) */
+  | "TERMINATION_REQUEST_REJECTED"
   | "TERMINATED"
   | "DRAFT_APPROVAL_RECORDED"
   | "DELETED";
@@ -232,7 +239,7 @@ export interface AdminContractSignature {
   /** 기한 경과 일수 — 기한 전이면 0 */
   deadlinePassedDays: number;
   /**
-   * C1 서명 기한 제안값(기-07) — 검토 대기에서만. 「공구 시작 KST 날짜 − N일 23:55 KST」를 UTC로
+   * C1 서명 기한 제안값(기-07 · 12-20 K-3) — 검토 대기에서만. 「공구 시작 KST 날짜 − N일 23:59:59 KST」를 UTC로
    * (백엔드 58 계획 1-7) · 공구 시작이 없거나 이미 지났으면 null. C1 기본값으로 그대로 쓴다.
    */
   deadlineSuggestedAt: string | null;
@@ -261,6 +268,14 @@ export interface ContractContent {
   secondaryUseMonths: number | null;
   brandPreReview: boolean | null;
   note: string | null;
+  /** 2차 활용 범위(12-20) — 비어 있으면 계약서에 「따로 정하지 않음」 · 불허면 null */
+  secondaryUseScope: string | null;
+  /** 게시 유지 기간(일) 30 · 60 · 90(제8조③) — 12-22 배포 전 계약은 null */
+  postRetentionDays: number | null;
+  /** 샘플 제공 여부(제12조) — 12-22 배포 전 계약은 null */
+  sampleProvided: boolean | null;
+  /** 샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null */
+  sampleComposition: string | null;
 }
 
 export interface ContractFixedFee {
@@ -301,6 +316,27 @@ export interface AdminContractDocument {
   uploadedAt: string | null;
   /** 생성본만 — 어느 제출본으로 만든 파일인지 */
   sourceReviewRequestedAt: string | null;
+  /** 생성본을 만든 계약서 양식 버전(「v1.5」) — 업로드 문서 · 12-22 배포 전 생성본은 null */
+  templateVersion: string | null;
+}
+
+/** 상품 정보 제공 고시 한 줄 — 서버 `ProductNoticeDto.Item`(적은 칸만 양식 순서대로) */
+export interface ProductNoticeItem {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/** 계약 상품의 지금 고시(12-20 AE) — 서버 `AdminContractDto.ProductNotice` */
+export interface AdminContractProductNotice {
+  productId: number;
+  productName: string;
+  /** 대 › 중 › 소 */
+  categoryPath: Array<string>;
+  noticeTypeLabel: string;
+  /** 소분류 기본과 다른 양식을 브랜드가 직접 골랐는가 */
+  noticeTypeOverridden: boolean;
+  items: Array<ProductNoticeItem>;
 }
 
 /**
@@ -414,6 +450,8 @@ export interface AdminContractDetail {
   history: Array<AdminContractHistory>;
   /** 낙관적 락 — 서명 현황 저장(PUT)에 그대로 보낸다 */
   version: number;
+  /** 계약 상품의 지금 고시 — 공구 전 검토에서 양식 직접 변경 · 인증번호 · 「상세페이지 참조」를 확인한다 */
+  productNotices: Array<AdminContractProductNotice>;
 }
 
 export interface AdminContractApproveRequest {
@@ -461,6 +499,17 @@ export interface AdminContractTerminateRequest {
   groupBuyNotOpenedConfirmed: boolean;
   /** 처리할 해지 요청 — 요청 없이 운영자가 처리하면 null */
   requestId: number | null;
+}
+
+/**
+ * 해지 요청 반려(12-20 Y-8) — 서버 `TerminationRejectRequest` ·
+ * POST /admin/contracts/{id}/termination-request/reject. 요청만 닫고 계약은 그대로 둔다.
+ */
+export interface AdminContractTerminationRejectRequest {
+  /** 상세 `terminationRequest.requestId` */
+  requestId: number;
+  /** 필수 · 500자 — 브랜드에게 보인다 */
+  note: string;
 }
 
 export interface AdminContractProcessResponse {

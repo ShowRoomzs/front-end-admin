@@ -6,6 +6,7 @@ import type {
   AdminContractRejectRequest,
   AdminContractSignatureRequest,
   AdminContractTerminateRequest,
+  AdminContractTerminationRejectRequest,
 } from "@/features/contract/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -95,6 +96,18 @@ export function useTerminateContract() {
       body: AdminContractTerminateRequest;
     }) => adminContractService.terminate(v.contractId, v.body),
     onSuccess: invalidate,
+  });
+}
+
+/** 해지 요청 반려(12-20 Y-8) — 실패해도 다시 읽는다(브랜드가 거뒀거나 다른 운영자가 먼저 처리한 409) */
+export function useRejectTerminationRequest() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (v: {
+      contractId: number;
+      body: AdminContractTerminationRejectRequest;
+    }) => adminContractService.rejectTerminationRequest(v.contractId, v.body),
+    onSettled: invalidate,
   });
 }
 

@@ -115,9 +115,19 @@ export type ClawbackRowStatus = ClawbackStatus | "RECALCULATED";
 
 // ── 목록 · 요약(7-1 ~ 7-3) ───────────────────────────
 
-/** AdminSettlementTab — 정산 탭 4개는 정산 1건이 행, 증빙 · 차감은 문서 · 차감 1건이 행 */
+/**
+ * AdminSettlementTab — 정산 탭 4개는 정산 1건이 행, 증빙 · 현금영수증 미제출 · 차감은 문서 · 미제출 · 차감
+ * 1건이 행이다.
+ */
 export type SettlementTab =
-  "ALL" | "REVIEWING" | "ADJUSTING" | "PAYOUT_FAILED" | "EVIDENCE" | "CLAWBACK";
+  | "ALL"
+  | "REVIEWING"
+  | "ADJUSTING"
+  | "PAYOUT_FAILED"
+  | "EVIDENCE"
+  /** 제출 기한이 지나도록 현금영수증을 한 번도 올리지 않은 건(12.22 S-4 ⑦) */
+  | "CASH_RECEIPT_OVERDUE"
+  | "CLAWBACK";
 
 /**
  * AdminSettlementSort — 전체 탭은 일정 · 거래액, 증빙 탭은 `EVIDENCE_TYPE`(「항목별」 · 어-24)만 고른다.
@@ -132,12 +142,12 @@ export interface SettlementListParams extends PageParams {
   sort: SettlementSort | "";
   /**
    * 브랜드(마켓) ID — 브랜드 상세 칩이 `?marketId=`로 넘긴다(백엔드 58 계획 5-31). 주소 값이라 문자열 ·
-   * 없으면 빈 문자열. 서버는 정산 탭에만 걸고 증빙 · 차감 탭은 전체를 준다.
+   * 없으면 빈 문자열. 서버는 정산 탭 · 현금영수증 미제출 탭에만 걸고 증빙 · 차감 탭은 전체를 준다.
    */
   marketId: string;
   /**
    * 인플루언서 ID — 인플루언서 상세 「정산 관리에서 보기」가 `?creatorId=`로 넘긴다(2026-11-15 백엔드 반영).
-   * `marketId`와 같이 주소 값 문자열 · 없으면 빈 문자열이고, 서버는 정산 탭에만 건다.
+   * `marketId`와 같이 주소 값 문자열 · 없으면 빈 문자열이고, 서버는 같은 탭에만 건다.
    */
   creatorId: string;
 }
@@ -196,7 +206,7 @@ export interface SettlementToolbar {
   failedPayeeCounts?: Partial<Record<SettlementPayee, number>>;
   /** [분배 실패] 최장 경과일 */
   elapsedDays?: number;
-  /** [증빙 · 차감] 건수 */
+  /** [증빙 · 현금영수증 미제출 · 차감] 건수 */
   count?: number;
   /** [증빙] 운영자 조치 필요(확인 대기 + 발행 대기) */
   operatorActionCount?: number;
@@ -241,6 +251,31 @@ export interface EvidenceListItem {
   status: TaxDocumentStatus;
   statusLabel: string;
   payoutImpact: "BLOCKING" | "NONE";
+  /** 현금영수증 미제출 — 기한이 지나도록 한 번도 올리지 않았다(statusLabel 「미제출」 · status는 PENDING_INPUT) */
+  submitOverdue: boolean;
+}
+
+/**
+ * AdminSettlementCashReceiptOverdueItem — 현금영수증 미제출 탭 행 = 미제출 1건 · 오래 지난 순.
+ * 인플루언서가 파일을 올리면 빠진다. 연락처는 인플루언서 상세에서 본다. 날짜는 KST 날짜(LocalDate)다.
+ */
+export interface CashReceiptOverdueItem {
+  documentId: number;
+  settlementId: number;
+  settlementNumber: string;
+  groupBuyId: number;
+  groupBuyTitle: string;
+  marketId: number;
+  brandName: string;
+  creatorId: number;
+  showroomName: string;
+  /** 현금영수증 금액 = 리워드 전액 */
+  amount: number;
+  /** 인플루언서 몫 입금일 */
+  paidDate: string | null;
+  submitDueDate: string;
+  /** 지난 일수 — 기한 다음 날이 1 */
+  overdueDays: number;
 }
 
 /**
@@ -270,9 +305,9 @@ export interface ClawbackListItem {
 
 /** AdminSettlementSummary */
 export interface SettlementSummary {
-  /** ALL · REVIEWING · ADJUSTING · PAYOUT_FAILED · EVIDENCE · CLAWBACK */
+  /** ALL · REVIEWING · ADJUSTING · PAYOUT_FAILED · EVIDENCE · CASH_RECEIPT_OVERDUE · CLAWBACK */
   tabCounts: Record<string, number>;
-  /** GNB 배지 = 분배 실패 + 차감 미회수 + 증빙 확인 대기 · 발행 대기 */
+  /** GNB 배지 = 분배 실패 + 차감 미회수 + 증빙 확인 대기 · 발행 대기(현금영수증 미제출은 세지 않는다) */
   gnbBadge: number;
 }
 
@@ -372,7 +407,7 @@ export interface BrandAxis {
   reshipFee: ReshipFee;
   /** 배송비(소비자 결제분) — 확정 거래액에서 뺀 배송비를 되돌린다(기-19) */
   consumerDeliveryFee: number;
-  /** + 반품 시 차감한 최초 배송비(1021 기-18) */
+  /** + 반품 시 차감한 배송비 — 무료배송 주문의 최초 배송비 + 반품 배송비(고정 금액 · 12-22) · 소비자 귀책 */
   returnDeductionFee: AmountCount;
   /** ± 운임 정산(1021 기-93) */
   freightAdjustment: FreightAdjustment;
@@ -492,7 +527,7 @@ export interface ProfileAccount {
 export interface Payouts {
   rows: Array<Payout>;
   pgFeeAmount: number;
-  /** 수취자 합 + PG 수수료 + 원천징수 = 확정 거래액 + 재발송비 + 소비자 배송비 + 반품 시 차감한 최초 배송비 ± 운임 정산 */
+  /** 수취자 합 + PG 수수료 + 원천징수 = 확정 거래액 + 재발송비 + 소비자 배송비 + 반품 시 차감한 배송비 ± 운임 정산 */
   check: {
     total: number;
     inflowAmount: number;
@@ -524,15 +559,19 @@ export interface TaxDocument {
   fileName: string | null;
   actions: { canVerify: boolean; canRegister: boolean };
   /**
-   * 공급받는자(M4 · 58 계획 5-19) — 운영사 사업자 정보(서버 `company.*`).
-   * 운영사가 받는 세금계산서(브랜드 세금계산서 · 인플루언서 사업자 세금계산서 · C8 5d6789ec)에 채우고
-   * 원천징수영수증은 null이다.
+   * 공급받는자(M4) — 인플루언서 세금계산서 · 현금영수증은 공구 브랜드, 브랜드 세금계산서는 운영사
+   * (서버 `company.*`), 원천징수영수증은 null이다.
    */
   recipient: TaxRecipient | null;
   /** 발행 방식(C10) — SYSTEM: 시스템 생성(원천징수영수증) · MANUAL: 사람이 발행하고 승인번호 · 파일 등록 */
   issueMethod?: "SYSTEM" | "MANUAL" | null;
-  /** 확인 처리자 이름(어-23) — 확인 전 · 시스템 처리면 null */
+  /**
+   * 확인 처리자 이름(어-23) — 확인 전 · 시스템 처리면 null.
+   * 현금영수증은 이름이 운영자가 아니다 — 브랜드가 확인하면 판매자 id를 이름으로 푼 값, 자동 확인이면 null이다.
+   */
   verifiedByName?: string | null;
+  /** 현금영수증 미제출(12.22 S-4) — 제출 기한(dueDate)이 지나도록 한 번도 올리지 않았다. statusLabel도 「미제출」 */
+  submitOverdue: boolean;
 }
 
 /** AdminSettlementTaxRecipient — 운영사 사업자 정보 · 빈 값은 null */

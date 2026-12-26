@@ -17,7 +17,7 @@ import type {
 
 /**
  * 송장 대행 등록의 택배사 — `DeliveryCarrier.selectable()`(추적 연동 업체 · 선언 순서).
- * 쿠팡택배는 추적 코드가 없어 고를 수 없다.
+ * 쿠팡택배는 추적 코드가 없어 고를 수 없고, 일양로지스는 선택지에서 빠졌다(12-20 4-5 · 이미 등록된 송장은 그대로 보인다).
  */
 export const TRACKING_CARRIERS: Array<{
   value: DeliveryCarrier;
@@ -30,7 +30,6 @@ export const TRACKING_CARRIERS: Array<{
   { value: "LOGEN", label: "로젠택배" },
   { value: "KYUNGDONG", label: "경동택배" },
   { value: "DAESIN", label: "대신택배" },
-  { value: "ILYANG", label: "일양로지스" },
   { value: "CU", label: "CU 편의점택배" },
   { value: "GS25", label: "GS25 편의점택배" },
   { value: "HAPDONG", label: "합동택배" },

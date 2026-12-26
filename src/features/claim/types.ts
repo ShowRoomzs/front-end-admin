@@ -70,8 +70,9 @@ export type DeliveryCarrier =
   | "WOORI"
   | "COUPANG";
 
+/** 반려 사유가 정한다(12-20) — 새 반려는 ART17_1(기간 경과) · ART17_2_2(사용 흔적) · 없음뿐, 나머지는 옛 행 */
 export type ClaimRejectLegalBasis =
-  "ART17_2_1" | "ART17_2_2" | "ART17_2_3" | "ART17_2_5";
+  "ART17_1" | "ART17_2_1" | "ART17_2_2" | "ART17_2_3" | "ART17_2_5";
 
 /** 재발송 사유 — 서버 타입은 String */
 export type ClaimReshipReason = "EXCHANGE" | "REJECT_RETURN";
@@ -141,6 +142,19 @@ export interface ClaimOrderItem {
   itemStatusLabel: string;
 }
 
+/**
+ * `SellerClaimDispute` — 반려 이의. 이의가 있었거나 기한이 멈췄을 때만 내려온다.
+ * 멈춤은 박스 단위라 `filed`가 false여도 같은 박스의 다른 건 이의로 `deadlinePaused`가 true일 수 있다.
+ */
+export interface SellerClaimDispute {
+  filed: boolean;
+  filedAt: string | null;
+  accepted: boolean;
+  acceptedAt: string | null;
+  /** 재발송비 결제 기한 · 고지 · 보관 기한이 멈췄다 — 그동안 기한 값은 멈추기 전 값이다 */
+  deadlinePaused: boolean;
+}
+
 export interface SellerClaimListItem {
   claimId: number;
   claimNumber: string;
@@ -196,6 +210,7 @@ export interface SellerClaimListItem {
   orderItems: Array<ClaimOrderItem>;
   /** 「3개 항목 중 1개 신청」 */
   orderSummary: string;
+  dispute: SellerClaimDispute | null;
 }
 
 /** `AdminTransactionDto.ClaimListItem` — 파트너 행 + 어드민 전용 열 */
@@ -253,11 +268,17 @@ export interface ClaimPurchaseConfirm {
 export interface ClaimRefund {
   /** 이 항목의 상품 금액(단가 × 신청 수량) */
   itemAmount: number;
-  /** 요청의 최초 배송비 차감액(기-18 — 무료배송 주문 · 소비자 귀책만 · 요청당 한 번) */
+  /** 요청의 배송비 차감 합계 = `returnFee` + `initialDeliveryFee` · 요청당 한 번 */
   requestDeduction: number;
+  /** 반품 배송비 차감(고정 금액 + 권역 추가비 · 12-22) — 소비자 귀책만 · 고정 금액 도입 전 주문은 0 */
+  returnFee: number;
+  /** 최초 배송비 차감 — 무료배송 주문의 소비자 귀책만 */
+  initialDeliveryFee: number;
+  /** 함께 돌려주는 최초 결제 배송비 — 주문의 모든 상품이 취소 · 반품될 때 · 없으면 0 */
+  paidDeliveryFeeRefund: number;
   /** 요청의 환불 예정액 — 판정이 끝났으면 확정액 */
   requestExpectedAmount: number;
-  /** 서버 산정 근거 — 「상품 금액 − 최초 배송비」 · 「상품 금액(배송비 차감 없음)」 · 「브랜드 부담 사유 — 배송비 차감 없음」 */
+  /** 서버 산정 근거 — 「상품 금액 − 반품 배송비 − 최초 배송비」 · 「상품 금액(배송비 차감 없음)」 · 「브랜드 부담 사유 — 배송비 차감 없음」 */
   basisLabel: string;
 }
 
@@ -320,10 +341,12 @@ export interface ClaimFreightRow {
   direction: FreightAdjustmentDirection;
   /** 착불 운임(정액) — 소비자 청구 */
   collectFreight: number;
-  /** 선불 운임 환급(정액 = 기본 배송비 편도) */
+  /** 소비자에게 돌려주는 운임 — 고정 금액 도입 전 주문은 선불 운임, 뒤 주문은 사유 번복으로 물렸던 착불 운임 */
   prepaidFreight: number;
   /** 차감했던 최초 배송비 환원 — 표시용(정산 금액에는 들어가지 않는다) */
   initialFeeRestored: number;
+  /** 차감했던 반품 배송비 환원 — 표시용(위와 같다 · 12-22) */
+  returnFeeRestored: number;
   /** 정산 반영 금액(부호 있음) */
   signedAmount: number;
   settledVia: FreightSettledVia;
@@ -349,12 +372,27 @@ export interface ClaimFreightPreview {
   baseDeliveryFee: number;
   /** 결제 시점 권역 추가비(제주 · 도서산간) */
   regionSurcharge: number;
-  /** 재발송 배송비 = 기본 배송비 + 권역 추가비 */
+  /** 재발송 배송비(편도 + 권역 추가비) */
   reshipFee: number;
+  /** 착불 회수 운임(정액 · 권역 추가비 포함) */
+  collectFreight: number;
+  /** 브랜드 귀책으로 바꾸면 돌려줄 선불 운임 — 고정 금액 도입 전 주문만 · 착불 주문은 0 */
+  prepaidFreight: number;
   /** 원래 결제액 — 결제가 없는 주문이면 null */
   originalPaidAmount: number | null;
   /** PG로 더 돌려줄 수 있는 금액(취소 가능 잔액 − 집행 대기 환불) — 결제가 없는 주문이면 null */
   pgRefundableAmount: number | null;
+}
+
+/** `SellerClaimSameBox` — 같은 박스로 함께 회수한 다른 신청 */
+export interface ClaimSameBox {
+  claimId: number;
+  claimNumber: string;
+  productName: string;
+  optionName: string | null;
+  quantity: number;
+  status: ClaimStatus;
+  statusLabel: string;
 }
 
 export interface SellerClaimDetail {
@@ -373,6 +411,8 @@ export interface SellerClaimDetail {
   inspection: ClaimInspection | null;
   /** 판정 전 운임 미리보기(58 계획 5-4) — 판정 전 단계(요청 · 회수 중 · 도착 · 검수 대기)만 */
   freightPreview: ClaimFreightPreview | null;
+  /** 같은 박스의 다른 신청(자기 제외) — 없으면 빈 배열 */
+  sameBoxClaims: Array<ClaimSameBox>;
   /** 반품만 */
   refund: ClaimRefund | null;
   consumerAttachments: Array<string>;
@@ -456,8 +496,8 @@ export interface ClaimDetail {
   /** B4 정산 반영 — 정산 생성 전이면 null */
   settlement: ClaimSettlement | null;
   /**
-   * 최초 배송비 차감 근거(보조줄 · 58 계획 5-13) — 이 박스에서 최초 배송비를 뺐을 때만. 서버 문장
-   * (「무료배송 기준 50,000원 미만이 되어 최초 배송비 3,000원 차감(소비자 귀책 반품)」) · 그 밖은 null
+   * 배송비 차감 근거(보조줄 · 58 계획 5-13) — 이 박스에서 배송비를 뺐을 때만. 서버 문장(「반품 배송비 3,000원
+   * 차감(소비자 귀책 반품 · 착불 회수) · 무료배송 기준 50,000원 미만이 되어 최초 배송비 3,000원 차감(…)」) · 그 밖은 null
    */
   deductionReason: string | null;
   /**
@@ -477,10 +517,12 @@ export interface ClaimDetail {
 
 /** `AdminClaimDisputePreview` — B2 인용 전 운임 환급 예정액 */
 export interface ClaimDisputePreview {
-  /** 선불 운임 환급 — 귀책이 브랜드로 바뀌어 소비자가 낸 반품 운임을 돌려준다. 이미 브랜드 귀책이면 0 */
+  /** 운임 환급 — 귀책이 브랜드로 바뀌어 소비자가 낸 반품 운임을 돌려준다. 착불로 보낸 주문 · 이미 브랜드 귀책이면 0 */
   prepaidFreightRefund: number;
   /** 차감했던 최초 배송비 환원 — 통과분 환불에서 실제로 뺐을 때만 */
   initialFeeRestored: number;
+  /** 차감했던 반품 배송비(고정 금액 · 12-22) 환원 — 통과분 환불에서 실제로 뺐을 때만 */
+  returnFeeRestored: number;
   /** 합계 */
   total: number;
 }

@@ -104,7 +104,10 @@ export const PRODUCT_LIST_COLUMNS: Columns<AdminProductListItem> = [
     align: "center",
     width: 110,
     render: (_value, record) => {
-      const { variant, label } = getDisplayStatusBadge(record.displayStatus);
+      const { variant, label } = getDisplayStatusBadge(
+        record.displayStatus,
+        record.deletedAt
+      );
       return <StatusBadge variant={variant}>{label}</StatusBadge>;
     },
   },

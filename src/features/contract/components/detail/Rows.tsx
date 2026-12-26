@@ -28,7 +28,7 @@ export function MetaRow(props: {
   const { label, value, tone } = props;
   return (
     <div className="flex justify-between gap-2.5 border-b border-sz-n-100 py-[7px] text-[12px] last:border-b-0">
-      <span className="text-sz-n-500">{label}</span>
+      <span className="shrink-0 text-sz-n-500">{label}</span>
       <span
         className={cn(
           "text-right font-medium tabular-nums text-sz-n-900",

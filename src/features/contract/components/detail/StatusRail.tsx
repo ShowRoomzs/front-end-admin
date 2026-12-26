@@ -9,6 +9,7 @@ import { MODUSIGN_DASHBOARD_URL } from "@/features/contract/constants/params";
 import {
   TERMINABLE_HINT,
   TERMINATED_HINT,
+  TERMINATION_REQUEST_HINT,
 } from "@/features/contract/constants/provisional";
 import type { AdminContractDetail } from "@/features/contract/types";
 import {
@@ -29,6 +30,8 @@ export interface StatusRailActions {
   onExpire: () => void;
   onCancel: () => void;
   onTerminate: () => void;
+  /** 처리 대기 해지 요청 반려(12-20 Y-8) */
+  onRejectTermination: () => void;
   /** B3-s 「회원 상세 ↗」 — 정지된 당사자의 회원 화면 */
   onOpenMember: (party: "BRAND" | "CREATOR") => void;
   /** 계약서 제출본(생성본) 보기 */
@@ -103,9 +106,49 @@ function terminationRequestRow(detail: AdminContractDetail) {
           {[request.requesterName, formatMonthDayTime(request.requestedAt)]
             .filter(Boolean)
             .join(" · ")}
+          {(request.reasonLabel || request.memo) && (
+            <span className="mt-0.5 block whitespace-pre-wrap break-words text-[11px] font-normal text-sz-n-600">
+              {[request.reasonLabel, request.memo].filter(Boolean).join(" — ")}
+            </span>
+          )}
         </span>
       }
     />
+  );
+}
+
+/**
+ * 성립 뒤 종결 버튼 — 브랜드의 해지 요청이 기다리면 [해지 처리] · [요청 반려]를 나란히, 없으면 [해지 처리]만.
+ * 반려는 요청만 닫는 되돌림이라 위험색을 쓰지 않는다.
+ */
+function TerminationButtons(props: {
+  detail: AdminContractDetail;
+  actions: StatusRailActions;
+  className: string;
+}) {
+  const { detail, actions, className } = props;
+  const { canTerminate } = detail.permissions;
+  const pending = detail.terminationRequest !== null;
+  if (!canTerminate && !pending) {
+    return null;
+  }
+  return (
+    <div className={`flex gap-2 ${className}`}>
+      {canTerminate && (
+        <Btn variant="danger" className="flex-1" onClick={actions.onTerminate}>
+          해지 처리
+        </Btn>
+      )}
+      {pending && (
+        <Btn
+          variant="secondary"
+          className="flex-1"
+          onClick={actions.onRejectTermination}
+        >
+          요청 반려
+        </Btn>
+      )}
+    </div>
   );
 }
 
@@ -400,15 +443,11 @@ function StatusCard(props: {
             </Btn>
           )}
           {/* 1021 이후 서버는 성립한 계약(공구 생성 대기)의 종결을 취소가 아니라 해지로 받는다 */}
-          {permissions.canTerminate && (
-            <Btn
-              variant="danger"
-              className="mt-2 w-full"
-              onClick={actions.onTerminate}
-            >
-              해지 처리
-            </Btn>
-          )}
+          <TerminationButtons
+            detail={detail}
+            actions={actions}
+            className="mt-2"
+          />
         </>
       );
       hint = (
@@ -418,6 +457,7 @@ function StatusCard(props: {
             공구가 생성되기 때문입니다. 확인 모달을 반드시 거칩니다.
           </Hint>
           {permissions.canCancel && CANCEL_HINT}
+          {detail.terminationRequest && <Hint>{TERMINATION_REQUEST_HINT}</Hint>}
           {permissions.canTerminate && <Hint>{TERMINABLE_HINT}</Hint>}
         </>
       );
@@ -458,16 +498,19 @@ function StatusCard(props: {
         </>
       );
       // 시안 B5 — 오픈 전에만 [해지 처리](서버 `canTerminate`). 오픈 뒤에는 버튼 없이 힌트만 남는다
-      acts = permissions.canTerminate && (
-        <Btn
-          variant="danger"
-          className="mt-3.5 w-full"
-          onClick={actions.onTerminate}
-        >
-          해지 처리
-        </Btn>
+      acts = (
+        <TerminationButtons
+          detail={detail}
+          actions={actions}
+          className="mt-3.5"
+        />
       );
-      hint = <Hint>{TERMINABLE_HINT}</Hint>;
+      hint = (
+        <>
+          {detail.terminationRequest && <Hint>{TERMINATION_REQUEST_HINT}</Hint>}
+          <Hint>{TERMINABLE_HINT}</Hint>
+        </>
+      );
       break;
     }
     case "TERMINATED": {

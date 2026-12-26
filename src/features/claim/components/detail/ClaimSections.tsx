@@ -66,7 +66,7 @@ function Photos(props: { urls: Array<string> }) {
 }
 
 /**
- * 최초 배송비 차감 보조줄(06b rev.6 기-18) — 시안 B1 「무료배송 주문 · 소비자 귀책 · 전량 반품이라 남은 금액
+ * 배송비 차감 보조줄(06b rev.6 기-18 · 12-22 반품 배송비 고정) — 시안 B1 「무료배송 주문 · 소비자 귀책 · 전량 반품이라 남은 금액
  * 0원(기준 미달) · 브랜드 정산에 남음」 · B3 「브랜드 귀책 · 착불 · 차감 없음」.
  * 무료배송 기준 판정은 서버 문장(`deductionReason` · 58 계획 5-13 — 「무료배송 기준 50,000원 미만이 되어
  * 최초 배송비 3,000원 차감(소비자 귀책 반품)」)을 그대로 쓴다. 그 문장에 무료배송 · 소비자 귀책이 이미 들어
@@ -80,9 +80,12 @@ function deductionNote(detail: ClaimDetail) {
     return `${detail.deductionReason} · 브랜드 정산에 남음`;
   }
   const deducted = (detail.claim.refund?.requestDeduction ?? 0) > 0;
-  return deducted
-    ? "무료배송 주문 · 소비자 귀책 · 브랜드 정산에 남음"
-    : "소비자 귀책";
+  return deducted ? "소비자 귀책 · 브랜드 정산에 남음" : "소비자 귀책";
+}
+
+/** 오른쪽 근거 문장이 길어도 라벨 · 금액이 꺾이지 않게 */
+function NoWrap(props: { children: ReactNode }) {
+  return <span className="shrink-0 whitespace-nowrap">{props.children}</span>;
 }
 
 /** 운임 정산 방향 — 브랜드 정산 「± 운임 정산」의 부호와 같다(07b) */
@@ -92,14 +95,15 @@ function freightDirection(row: ClaimFreightRow) {
     : "소비자 → 브랜드 귀책 · 소비자 환급";
 }
 
-/** 운임 정산 금액 마디 — 착불 운임 · 선불 운임 환급 · 최초 배송비 환원(표시용) */
+/** 운임 정산 금액 마디 — 착불 운임 · 운임 환급 · 최초 배송비 · 반품 배송비 환원(표시용) */
 function freightParts(row: ClaimFreightRow) {
   return [
     row.collectFreight > 0 && `착불 운임 ${won(row.collectFreight)}`,
-    row.prepaidFreight > 0 &&
-      `선불 운임 환급 ${won(row.prepaidFreight)}(기본 배송비 편도 정액)`,
+    row.prepaidFreight > 0 && `운임 환급 ${won(row.prepaidFreight)}`,
     row.initialFeeRestored > 0 &&
       `최초 배송비 환원 ${won(row.initialFeeRestored)}`,
+    row.returnFeeRestored > 0 &&
+      `반품 배송비 환원 ${won(row.returnFeeRestored)}`,
     row.settledVia === "BANK_TRANSFER" &&
       "원래 결제액 초과분 · 운영자 계좌 송금",
   ]
@@ -311,9 +315,18 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
   if (isHold) {
     const fee = row.reshipFee;
     const storage = row.storage;
+    const paused = row.dispute?.deadlinePaused ?? false;
     blocks.push({
       key: "hold",
       title: "반려 보류",
+      // 이의가 끝날 때까지 결제 기한 · 고지 · 보관 기한이 멈춘다(12-20 N-4) — 같은 박스의 다른 건 이의로도 멈춘다
+      aside: paused ? (
+        <ClaimBadge tone="WARNING" hideDot>
+          {row.dispute?.filed
+            ? "이의 처리 중 · 기한 멈춤"
+            : "같은 박스의 이의로 기한 멈춤"}
+        </ClaimBadge>
+      ) : undefined,
       body: (
         <Grid2>
           <Frow label="재발송비">
@@ -321,7 +334,7 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
               <>
                 <Num>{won(fee.amount)}</Num> · {fee.statusLabel}
                 {fee.status === "PENDING" && fee.dueAt && (
-                  <Sub> · {dDay(fee.dueAt)}</Sub>
+                  <Sub> · {paused ? "기한 멈춤" : dDay(fee.dueAt)}</Sub>
                 )}
               </>
             ) : (
@@ -353,9 +366,11 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
                 <Num>{mdDue(storage.storageDueAt)}</Num>{" "}
                 <Sub>
                   ·{" "}
-                  {storage.phase === "EXPIRED"
-                    ? "기한 경과 · 약관 반영 후 처리"
-                    : "이후 처리는 약관 반영 후"}
+                  {paused
+                    ? "멈춤 · 이의가 끝나면 멈춘 날수만큼 늘어남"
+                    : storage.phase === "EXPIRED"
+                      ? "기한 경과 · 약관 반영 후 처리"
+                      : "이후 처리는 약관 반영 후"}
                 </Sub>
               </>
             ) : (
@@ -434,6 +449,21 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
               </RowEnd>
             )}
           </ItRow>
+          {claim.sameBoxClaims.map((item) => (
+            <ItRow key={item.claimId}>
+              <Sub>같은 박스</Sub>
+              <span>
+                <Num>{item.claimNumber}</Num> ·{" "}
+                {[item.productName, item.optionName]
+                  .filter(Boolean)
+                  .join(" · ")}{" "}
+                {item.quantity}개
+              </span>
+              <RowEnd className="text-[11px] text-sz-n-500">
+                {item.statusLabel}
+              </RowEnd>
+            </ItRow>
+          ))}
           {row.receivedAt && (
             <ItRow>
               <Sub>입고 확인</Sub>
@@ -537,17 +567,53 @@ export default function ClaimSections(props: { detail: ClaimDetail }) {
               </RowEnd>
             </ItRow>
           )}
-          <ItRow>
-            <Sub>최초 배송비 차감</Sub>
-            <Num>
-              {refund.requestDeduction > 0
-                ? minusWon(refund.requestDeduction)
-                : "없음"}
-            </Num>
-            <RowEnd className="text-[11px] text-sz-n-500">
-              {deductionNote(detail)}
-            </RowEnd>
-          </ItRow>
+          {/* 반품 배송비(고정 금액 · 12-22)와 최초 배송비를 나눠 적는다 — 근거 문장은 마지막 차감 줄에 한 번만 */}
+          {refund.returnFee > 0 && (
+            <ItRow>
+              <NoWrap>
+                <Sub>반품 배송비 차감</Sub>
+              </NoWrap>
+              <NoWrap>
+                <Num>{minusWon(refund.returnFee)}</Num>
+              </NoWrap>
+              {refund.initialDeliveryFee === 0 && (
+                <RowEnd className="text-[11px] text-sz-n-500">
+                  {deductionNote(detail)}
+                </RowEnd>
+              )}
+            </ItRow>
+          )}
+          {refund.initialDeliveryFee > 0 && (
+            <ItRow>
+              <NoWrap>
+                <Sub>최초 배송비 차감</Sub>
+              </NoWrap>
+              <NoWrap>
+                <Num>{minusWon(refund.initialDeliveryFee)}</Num>
+              </NoWrap>
+              <RowEnd className="text-[11px] text-sz-n-500">
+                {deductionNote(detail)}
+              </RowEnd>
+            </ItRow>
+          )}
+          {refund.requestDeduction === 0 && (
+            <ItRow>
+              <Sub>배송비 차감</Sub>
+              <Num>없음</Num>
+              <RowEnd className="text-[11px] text-sz-n-500">
+                {deductionNote(detail)}
+              </RowEnd>
+            </ItRow>
+          )}
+          {refund.paidDeliveryFeeRefund > 0 && (
+            <ItRow>
+              <Sub>최초 결제 배송비</Sub>
+              <Num>+ {won(refund.paidDeliveryFeeRefund)}</Num>
+              <RowEnd className="text-[11px] text-sz-n-500">
+                주문의 모든 상품이 취소 · 반품돼 함께 환불
+              </RowEnd>
+            </ItRow>
+          )}
           {deductedFee && (
             <ItRow>
               <Sub>반려분 재발송비</Sub>

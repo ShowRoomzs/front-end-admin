@@ -54,6 +54,23 @@ export const TERMINATE_WARN = (
   </>
 );
 
+/** 해지 요청 반려 경고(12-20 Y-8) — 요청만 닫고 계약은 그대로 · 결과는 양측 알림 + 인플루언서 운영팀 채널 */
+export const TERMINATION_REJECT_WARN = (
+  <>
+    반려하면 <b>해지 요청만 닫히고 계약은 그대로</b> 이어집니다. 결과는{" "}
+    <b>양측에 알림</b>으로 가고, 브랜드는 해지를 다시 요청할 수 있습니다.
+  </>
+);
+
+/** 레일 — 처리 대기 해지 요청이 있을 때 버튼 아래 힌트 */
+export const TERMINATION_REQUEST_HINT = (
+  <>
+    브랜드의 <b className="font-semibold">해지 요청</b>을 검토해 주세요 — 상대방
+    동의를 확인했으면 <b className="font-semibold">해지 처리</b>, 계약을
+    유지하면 <b className="font-semibold">요청 반려</b>입니다.
+  </>
+);
+
 /** B5 레일 — [해지 처리] 아래 힌트 */
 export const TERMINABLE_HINT = (
   <>

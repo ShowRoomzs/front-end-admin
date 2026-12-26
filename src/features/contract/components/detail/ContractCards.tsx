@@ -8,6 +8,7 @@ import { FieldRow, FLink } from "@/features/contract/components/detail/Rows";
 import type {
   AdminContractDetail,
   AdminContractDocument,
+  AdminContractProductNotice,
   ContractStatus,
 } from "@/features/contract/types";
 import {
@@ -161,6 +162,80 @@ export function ItemsCard(props: { detail: AdminContractDetail }) {
   );
 }
 
+/** 계약서 인쇄 문구와 같다 — 선택 칸을 비워 두면 계약서에 이렇게 찍힌다 */
+const UNSPECIFIED = "따로 정하지 않음";
+
+/** 12-22 배포 전에 작성한 계약은 게시 유지 · 샘플 칸이 비어 있다(기본값으로 채우지 않는다 · 백엔드 61 D14) */
+const NEW_FIELD_EMPTY_NOTE =
+  "12.22 이전에 작성된 계약이라 값이 없습니다 — 검토 대기 건이면 반려해 다시 받으세요";
+
+/** 고시를 상세페이지로 미룬 칸 — 검토 때 눈에 띄게 한다 */
+const REFERS_TO_PAGE = /상세\s*페이지\s*참조/;
+
+/**
+ * 상품 정보 제공 고시(12-20 AE) — 계약 상품에 **지금** 적힌 고시다. 운영자가 공구 전에 양식을 직접 바꾼 상품 ·
+ * 인증번호 · 「상세페이지 참조」를 확인한다. 시안이 없어 계약 상품 항목 카드와 같은 행 구조로 그린다.
+ */
+export function ProductNoticeCard(props: {
+  notices: Array<AdminContractProductNotice>;
+}) {
+  const { notices } = props;
+  if (notices.length === 0) {
+    return null;
+  }
+  return (
+    <DetailCard
+      title="상품 정보 제공 고시"
+      note="상품에 지금 적힌 값 · 양식 직접 변경 · 인증번호 · 「상세페이지 참조」를 확인하세요"
+    >
+      <div className="flex flex-col gap-3 pt-3">
+        {notices.map((notice) => (
+          <div key={notice.productId}>
+            <div className="mb-1.5 text-[12px] text-sz-n-900">
+              <b className="font-semibold">{notice.productName}</b>{" "}
+              <span className="text-[11px] text-sz-n-500">
+                {[
+                  notice.categoryPath.join(" › "),
+                  `양식 ${notice.noticeTypeLabel}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {notice.noticeTypeOverridden && (
+                <span className="text-[11px] text-sz-warning-text">
+                  {" "}
+                  · 브랜드가 양식을 직접 바꿈
+                </span>
+              )}
+            </div>
+            {notice.items.length > 0 ? (
+              <Terms>
+                {notice.items.map((item) => (
+                  <TermRow key={item.key} label={item.label} labelWidth={176}>
+                    <span
+                      className={
+                        REFERS_TO_PAGE.test(item.value)
+                          ? "whitespace-pre-wrap break-words text-sz-warning-text"
+                          : "whitespace-pre-wrap break-words"
+                      }
+                    >
+                      {item.value}
+                    </span>
+                  </TermRow>
+                ))}
+              </Terms>
+            ) : (
+              <p className="text-[11px] text-sz-warning-text">
+                적힌 고시가 없습니다.
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </DetailCard>
+  );
+}
+
 /** 시안 「콘텐츠 의무」 */
 export function ContentCard(props: { detail: AdminContractDetail }) {
   const { content } = props.detail;
@@ -185,13 +260,25 @@ export function ContentCard(props: { detail: AdminContractDetail }) {
           </span>
         </FieldRow>
         <FieldRow
-          label="2차 활용권"
+          label="게시 유지 기간"
           sub={
-            content.secondaryUseAllowed ? "허용 범위는 비고 참조" : undefined
+            content.postRetentionDays === null
+              ? NEW_FIELD_EMPTY_NOTE
+              : undefined
           }
         >
+          {content.postRetentionDays === null
+            ? "미입력"
+            : `${content.postRetentionDays}일`}
+        </FieldRow>
+        <FieldRow label="2차 활용권">
           {content.secondaryUseAllowed ? "허용" : "불허"}
         </FieldRow>
+        {content.secondaryUseAllowed && (
+          <FieldRow label="2차 활용 범위">
+            {content.secondaryUseScope || UNSPECIFIED}
+          </FieldRow>
+        )}
         {content.secondaryUseAllowed && (
           <FieldRow label="2차 활용 기간">
             {content.secondaryUsePeriodType === "UNLIMITED"
@@ -207,6 +294,23 @@ export function ContentCard(props: { detail: AdminContractDetail }) {
         >
           {content.brandPreReview ? "있음" : "없음"}
         </FieldRow>
+        <FieldRow
+          label="샘플 제공"
+          sub={
+            content.sampleProvided === null ? NEW_FIELD_EMPTY_NOTE : undefined
+          }
+        >
+          {content.sampleProvided === null
+            ? "미입력"
+            : content.sampleProvided
+              ? "제공"
+              : "제공 안 함"}
+        </FieldRow>
+        {content.sampleProvided && (
+          <FieldRow label="샘플 구성">
+            {content.sampleComposition || UNSPECIFIED}
+          </FieldRow>
+        )}
         {content.note && <FieldRow label="비고">{content.note}</FieldRow>}
       </div>
     </DetailCard>

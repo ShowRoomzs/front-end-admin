@@ -1,13 +1,15 @@
 import {
   StlBadge,
+  FLINK_CLASS,
   TDim,
 } from "@/features/settlement/components/shared/StlParts";
 import {
   BUSINESS_TYPE_LABEL,
   CLAWBACK_STATUS,
-  TAX_DOCUMENT_TONE,
+  taxDocumentTone,
 } from "@/features/settlement/constants/params";
 import type {
+  CashReceiptOverdueItem,
   ClawbackListItem,
   ClawbackRowStatus,
   EvidenceListItem,
@@ -286,10 +288,10 @@ export function EvidenceTable(props: {
       <EvidenceRowsTable rows={operatorRows} onRowClick={onRowClick} />
       {cashReceiptRows.length > 0 && (
         <>
-          <div className="mb-2 mt-5 text-[12px] font-semibold text-sz-n-700">
+          <div className="mb-2 mt-5 px-5 text-[12px] font-semibold text-sz-n-700">
             현금영수증 — 브랜드 확인{" "}
             <span className="font-normal text-sz-n-500">
-              · 조회만 · 제출 후 2영업일이 지나면 자동 확인
+              · 조회만 · 지급 뒤 제출 · 제출 후 2영업일이 지나면 자동 확인
             </span>
           </div>
           <EvidenceRowsTable rows={cashReceiptRows} onRowClick={onRowClick} />
@@ -352,19 +354,94 @@ function EvidenceRowsTable(props: {
                 {evidenceDate(row)}
               </td>
               <td className={cn(CELL, "text-center")}>
-                <StlBadge tone={TAX_DOCUMENT_TONE[row.status] ?? "NEUTRAL"}>
+                <StlBadge tone={taxDocumentTone(row)}>
                   {row.statusLabel}
                 </StlBadge>
               </td>
               <td className={cn(CELL, "text-center")}>
                 {row.payoutImpact === "BLOCKING" ? (
                   <span className="text-sz-warning-text">지급 보류</span>
-                ) : isCashReceipt(row) ? (
-                  // 서버 지급 게이트 — 현금영수증 확인 전에는 지급 예정으로 넘어가지 않는다(12-10 2-2)
-                  <span className="text-sz-warning-text">확인 후 지급</span>
                 ) : (
+                  // 현금영수증도 무관 — 지급이 끝난 뒤에 받는 문서다(12.20 S-1)
                   <TDim>무관</TDim>
                 )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      )}
+    </Table>
+  );
+}
+
+/**
+ * 현금영수증 미제출 표(12.22 S-4 ⑦) — 행 = 미제출 1건 · 오래 지난 순. 운영팀은 인플루언서에게 연락만 하므로
+ * 행은 정산 상세로, 쇼룸명 옆 링크는 연락처가 있는 인플루언서 상세로 간다.
+ */
+export function CashReceiptOverdueTable(props: {
+  rows: Array<CashReceiptOverdueItem>;
+  onRowClick: (row: CashReceiptOverdueItem) => void;
+  onOpenCreator: (row: CashReceiptOverdueItem) => void;
+}) {
+  const { rows, onRowClick, onOpenCreator } = props;
+  return (
+    <Table
+      minWidth={940}
+      cols={[116, null, 200, 116, 90, 100, 100]}
+      head={
+        <>
+          <th className={HEAD}>정산번호</th>
+          <th className={HEAD}>공구 · 브랜드</th>
+          <th className={HEAD}>인플루언서</th>
+          <th className={cn(HEAD, "text-right")}>현금영수증 금액</th>
+          <th className={cn(HEAD, "text-center")}>지급일</th>
+          <th className={cn(HEAD, "text-center")}>제출 기한</th>
+          <th className={cn(HEAD, "text-center")}>지난 일수</th>
+        </>
+      }
+    >
+      {rows.length > 0 && (
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row.documentId}
+              className={ROW}
+              {...rowNav(() => onRowClick(row))}
+            >
+              <td className={cn(CELL, "tabular-nums")}>
+                {row.settlementNumber}
+              </td>
+              <td className={CELL}>
+                <TitleCell title={row.groupBuyTitle} sub={row.brandName} />
+              </td>
+              <td className={CELL}>
+                <span className="block truncate">{row.showroomName}</span>
+                <button
+                  type="button"
+                  className={cn(FLINK_CLASS, "mt-[3px] block text-[11px]")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpenCreator(row);
+                  }}
+                  // 행의 Enter · Space 이동과 겹치지 않게 한다
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  연락처 보기 ↗
+                </button>
+              </td>
+              <td className={cn(CELL, "text-right tabular-nums")}>
+                {won(row.amount)}
+              </td>
+              <td className={cn(CELL, "text-center tabular-nums")}>
+                {mdDue(row.paidDate)}
+              </td>
+              <td className={cn(CELL, "text-center tabular-nums")}>
+                {mdDue(row.submitDueDate)}
+              </td>
+              <td className={cn(CELL, "text-center")}>
+                <StlBadge tone="WARNING" hideDot>
+                  {row.overdueDays}일 지남
+                </StlBadge>
               </td>
             </tr>
           ))}

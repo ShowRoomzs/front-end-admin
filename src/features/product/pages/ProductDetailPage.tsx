@@ -16,22 +16,17 @@ import { queryClient } from "@/common/lib/queryClient";
 import { formatDateTimeShort } from "@/common/utils/formatDate";
 import RelistModal from "@/features/product/components/RelistModal/RelistModal";
 import UnlistModal from "@/features/product/components/UnlistModal/UnlistModal";
-import {
-  PRODUCT_HIDE_REASON_LABELS,
-  PRODUCT_NOTICE_FIELDS,
-} from "@/features/product/constants/params";
+import { PRODUCT_HIDE_REASON_LABELS } from "@/features/product/constants/params";
 import {
   PRODUCT_DETAIL_QUERY_KEY,
   PRODUCT_LIST_QUERY_KEY,
 } from "@/features/product/constants/queryKey";
 import { useGetProductDetail } from "@/features/product/hooks/useGetProductDetail";
 import {
-  parseProductNotice,
   productService,
   type AdminProductDetail,
   type ProductHideReasonType,
   type ProductHistoryItem,
-  type ProductNotice,
   type ProductProcessingHistoryType,
 } from "@/features/product/services/productService";
 import {
@@ -146,11 +141,6 @@ export default function ProductDetailPage() {
     ].filter((url): url is string => !!url);
   }, [detail]);
 
-  const notice: ProductNotice = useMemo(
-    () => parseProductNotice(detail?.productNotice ?? null),
-    [detail]
-  );
-
   const historyItems = useMemo<Array<HistoryItem>>(() => {
     if (!detail) {
       return [];
@@ -161,7 +151,8 @@ export default function ProductDetailPage() {
       let tone: HistoryItem["tone"] = "accent";
       if (
         item.historyType === "HIDDEN" ||
-        item.historyType === "HIDE_REQUESTED"
+        item.historyType === "HIDE_REQUESTED" ||
+        item.historyType === "PRODUCT_DELETED"
       ) {
         tone = "muted";
       } else if (item.historyType === "PENDING_REVIEW") {
@@ -207,6 +198,10 @@ export default function ProductDetailPage() {
         refresh();
         setIsUnlistOpen(false);
         toast.success(`${detail.name}을(를) 미진열 처리했습니다.`);
+      } catch {
+        // 안내는 공용 토스트가 한다 — 그사이 브랜드가 삭제한 상품(409)이면 최신 상태로 다시 그린다
+        refresh();
+        setIsUnlistOpen(false);
       } finally {
         setIsSubmitting(false);
       }
@@ -226,6 +221,9 @@ export default function ProductDetailPage() {
       refresh();
       setIsRelistOpen(false);
       toast.success(`${detail.name}을(를) 다시 진열했습니다.`);
+    } catch {
+      refresh();
+      setIsRelistOpen(false);
     } finally {
       setIsSubmitting(false);
     }
@@ -235,7 +233,11 @@ export default function ProductDetailPage() {
     return null;
   }
 
-  const displayBadge = getDisplayStatusBadge(detail.displayStatus);
+  const isDeleted = detail.deletedAt !== null;
+  const displayBadge = getDisplayStatusBadge(
+    detail.displayStatus,
+    detail.deletedAt
+  );
   const groupBuyBadge = getGroupBuyStatusBadge(detail.groupBuyStatus);
   const isDisplayed = detail.displayStatus === "DISPLAY";
   const isHideRequest = detail.displayStatus === "HIDE_REQUEST";
@@ -281,7 +283,18 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-[1fr_320px] items-start gap-4">
         {/* 좌측 — 상품 내용(조회 전용, 어드민은 상품 정보를 수정할 수 없다) */}
         <div className="flex flex-col gap-4">
-          {detail.displayStatus !== "DISPLAY" && (
+          {isDeleted && (
+            <div className={cn(NOTE_CLASS, "flex gap-2")}>
+              <span>ⓘ</span>
+              <span>
+                <b>브랜드가 삭제</b>한 상품입니다
+                {joinMeta(detail.deletedAt, detail.marketName)}. 소비자 · 브랜드
+                화면에 보이지 않고 <b>진열 상태를 바꿀 수 없습니다.</b> 주문 ·
+                계약 기록에는 그대로 남습니다.
+              </span>
+            </div>
+          )}
+          {!isDeleted && detail.displayStatus !== "DISPLAY" && (
             <StatusBanner
               status={detail.displayStatus}
               hideReasonLabel={hideReasonLabel}
@@ -299,7 +312,14 @@ export default function ProductDetailPage() {
             <FieldRow label="정가">
               {detail.regularPrice.toLocaleString()}원
             </FieldRow>
-            <FieldRow label="카테고리">{detail.categoryName || "—"}</FieldRow>
+            <FieldRow label="카테고리">
+              {detail.categoryPath.join(" › ") || detail.categoryName || "—"}
+              {detail.categoryLegacy && (
+                <span className="ml-1.5 text-[11px] text-sz-warning-text">
+                  옛 카테고리 · 새 소분류로 옮겨야 합니다
+                </span>
+              )}
+            </FieldRow>
           </DetailCard>
 
           <DetailCard title="상품 이미지" note="클릭하여 확대">
@@ -441,17 +461,27 @@ export default function ProductDetailPage() {
 
           <DetailCard
             title="상품 정보 제공 고시"
-            note="전자상거래법 필수 표시 · 화장품"
+            note={`전자상거래법 필수 표시 · ${detail.noticeTypeLabel}${
+              detail.noticeTypeOverridden ? "(브랜드가 양식을 직접 바꿈)" : ""
+            }`}
           >
-            {/*
-              11필드는 등록 시 전부 필수라 "누락" 상태가 성립하지 않는다(rev.8).
-              값이 비면 결함 표시 없이 "—"로만 둔다.
-            */}
-            {PRODUCT_NOTICE_FIELDS.map((field) => (
-              <FieldRow key={field.key} label={field.label}>
-                {notice[field.key as keyof ProductNotice] || "—"}
+            {/* 양식 22종(12-22) — 칸 이름 · 순서는 서버가 내린다. 적은 칸만 온다 */}
+            {detail.productNoticeItems.length === 0 ? (
+              <p className="py-2 text-[12px] text-sz-n-500">
+                적힌 고시가 없습니다.
+              </p>
+            ) : (
+              detail.productNoticeItems.map((item) => (
+                <FieldRow key={item.key} label={item.label}>
+                  {item.value || "—"}
+                </FieldRow>
+              ))
+            )}
+            {detail.withdrawalRestrictionNotice && (
+              <FieldRow label="반품 제한 안내">
+                {detail.withdrawalRestrictionNotice}
               </FieldRow>
-            ))}
+            )}
           </DetailCard>
         </div>
 
@@ -475,7 +505,12 @@ export default function ProductDetailPage() {
               </StatusBadge>
             </div>
 
-            {isDisplayed ? (
+            {isDeleted ? (
+              <p className="mt-1 text-[11px] leading-relaxed text-sz-n-500">
+                삭제된 상품이라 <b>조치할 것이 없습니다</b>. 다시 팔려면
+                브랜드가 새 상품으로 등록해야 합니다.
+              </p>
+            ) : isDisplayed ? (
               <>
                 <button
                   type="button"

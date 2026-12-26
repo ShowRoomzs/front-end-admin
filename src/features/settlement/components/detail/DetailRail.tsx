@@ -196,6 +196,10 @@ function HoldConditions(props: { detail: Detail }) {
       case "PENDING_INPUT":
         lines.push("✕ 세금계산서 입력 대기 — 인플루언서 지급 보류");
         break;
+      case undefined:
+        // 간이과세자(발급 불가)는 확정 때 세금계산서 행이 생기지 않는다 — 현금영수증은 지급 뒤에 받아 지급을 막지 않는다
+        lines.push(<TDim>✓ 세금계산서 — 해당 없음(지급 뒤 현금영수증)</TDim>);
+        break;
       default:
         lines.push(<TDim>✓ 세금계산서 확인</TDim>);
     }
@@ -487,7 +491,8 @@ export function CurrentStateCard(props: {
           {detail.overview.creatorBusinessType === "BUSINESS" ? (
             <>
               사업자 건은 <b>원천징수영수증이 없습니다</b> — 증빙은 인플루언서가{" "}
-              <b>플랫폼 앞으로</b> 발행한 세금계산서
+              <b>브랜드 앞으로</b> 발행한{" "}
+              {invoice ? "세금계산서" : "현금영수증(지급 뒤 제출)"}
               {checkedAt && (
                 <>
                   (확인 <span className="tabular-nums">{checkedAt}</span>)

@@ -8,24 +8,15 @@ import type { BaseParams, PageInfo } from "@/common/types";
  * 실제 API는 별개 enum 값이므로 여기서는 API를 따른다).
  */
 export type ProductDisplayStatus =
-  | "DISPLAY"
-  | "HIDDEN"
-  | "PENDING_REVIEW"
-  | "HIDE_REQUEST";
+  "DISPLAY" | "HIDDEN" | "PENDING_REVIEW" | "HIDE_REQUEST";
 
 /** 공구 상태 — 백엔드 ProductGroupBuyStatus와 1:1 */
 export type ProductGroupBuyStatus =
-  | "PREPARING"
-  | "READY"
-  | "IN_PROGRESS"
-  | "NOT_CONNECTED";
+  "PREPARING" | "READY" | "IN_PROGRESS" | "NOT_CONNECTED";
 
 /** 미진열 사유 — 백엔드 ProductHideReasonType과 1:1 */
 export type ProductHideReasonType =
-  | "PRODUCT_NOTICE_ERROR"
-  | "AD_DISPLAY_VIOLATION"
-  | "BRAND_REQUEST"
-  | "OTHER";
+  "PRODUCT_NOTICE_ERROR" | "AD_DISPLAY_VIOLATION" | "BRAND_REQUEST" | "OTHER";
 
 /** 정렬 — 백엔드 ProductListSortType과 1:1 */
 export type ProductListSortType = "CREATED_AT" | "MODIFIED_AT" | "STOCK_ASC";
@@ -78,6 +69,8 @@ export interface AdminProductListItem {
   groupBuyStatus: ProductGroupBuyStatus;
   /** 옵션 재고 합계. 0이면 품절 배지 */
   stock: number | null;
+  /** 브랜드가 삭제한 시각(12-22) — 값이 있으면 「삭제됨」이고 진열 상태를 바꿀 수 없다 */
+  deletedAt: string | null;
 }
 
 export interface AdminProductListResponse {
@@ -94,7 +87,9 @@ export type ProductProcessingHistoryType =
   | "HIDDEN"
   | "REDISPLAYED"
   | "HIDE_REQUESTED"
-  | "PENDING_REVIEW";
+  | "PENDING_REVIEW"
+  /** 브랜드가 상품 삭제(12-22) */
+  | "PRODUCT_DELETED";
 
 /** 처리 이력의 미진열 사유(사유 + 상세 묶음) */
 export interface HideReason {
@@ -158,21 +153,13 @@ export interface ProductVariantInfo {
 }
 
 /**
- * 상품정보제공고시 11필드 — 백엔드는 `productNotice`를 **JSON 문자열**로 내려준다.
- * 파싱은 parseProductNotice()를 쓴다.
+ * 상품정보제공고시 한 줄 — 백엔드 `ProductNoticeDto.Item`과 1:1(12-22 고시 양식 22종).
+ * 적은 칸만 이름까지 붙어 양식 순서대로 온다 — 칸 이름을 화면에 박아 두지 않는다.
  */
-export interface ProductNotice {
-  capacityWeight?: string;
-  mainSpecs?: string;
-  expirationPeriod?: string;
-  usageMethod?: string;
-  manufacturerSeller?: string;
-  origin?: string;
-  ingredients?: string;
-  functionalCosmeticApproval?: string;
-  precautions?: string;
-  qualityAssurance?: string;
-  customerServicePhone?: string;
+export interface ProductNoticeItem {
+  key: string;
+  label: string;
+  value: string;
 }
 
 /**
@@ -186,6 +173,10 @@ export interface AdminProductDetail {
   marketName: string;
   categoryId: number;
   categoryName: string;
+  /** 대 › 중 › 소 */
+  categoryPath: Array<string>;
+  /** 옛 카테고리인가 — 새 소분류로 옮겨야 한다 */
+  categoryLegacy: boolean;
   name: string;
   sellerProductCode: string | null;
   representativeImageUrl: string | null;
@@ -195,11 +186,18 @@ export interface AdminProductDetail {
   groupBuyStatus: ProductGroupBuyStatus;
   latestHideInfo: LatestHideInfo | null;
   isRecommended: boolean;
-  /** JSON 문자열 — parseProductNotice()로 파싱한다 */
-  productNotice: string | null;
+  /** 고시 양식 이름 — 「화장품」 · 「의류」 … */
+  noticeTypeLabel: string;
+  /** 소분류 기본과 다른 양식을 브랜드가 직접 골랐는가 */
+  noticeTypeOverridden: boolean;
+  productNoticeItems: Array<ProductNoticeItem>;
+  /** 「개봉하거나 사용하면 단순 변심 반품이 안 돼요」 체크 때 상품 상세에 붙는 문구 — 꺼져 있으면 null */
+  withdrawalRestrictionNotice: string | null;
   /** HTML */
   description: string | null;
   createdAt: string;
+  /** 브랜드가 삭제한 시각 — 삭제 전이면 null */
+  deletedAt: string | null;
   optionGroups: Array<ProductOptionGroupInfo> | null;
   variants: Array<ProductVariantInfo> | null;
   processingHistory: Array<ProductHistoryItem> | null;
@@ -210,25 +208,6 @@ export interface UpdateDisplayStatusData {
   displayStatus: Extract<ProductDisplayStatus, "DISPLAY" | "HIDDEN">;
   hideReasonType?: ProductHideReasonType;
   hideDetail?: string;
-}
-
-/**
- * productNotice JSON 문자열을 객체로 판다.
- * 서버가 빈 값·깨진 JSON을 줄 수 있어 실패 시 빈 객체로 떨어뜨린다(화면은 필드별 "—"로 표시).
- */
-export function parseProductNotice(raw: string | null): ProductNotice {
-  if (!raw) {
-    return {};
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object") {
-      return parsed as ProductNotice;
-    }
-    return {};
-  } catch {
-    return {};
-  }
 }
 
 export const productService = {
@@ -247,7 +226,7 @@ export const productService = {
 
     return response;
   },
-  /** 미진열 처리(HIDDEN) / 다시 진열(DISPLAY) */
+  /** 미진열 처리(HIDDEN) / 다시 진열(DISPLAY) — 삭제된 상품이면 409 PRODUCT_ALREADY_DELETED */
   updateDisplayStatus: async (
     productId: number,
     data: UpdateDisplayStatusData

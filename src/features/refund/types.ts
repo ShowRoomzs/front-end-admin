@@ -337,7 +337,7 @@ export interface RefundFreightAdjustment {
   direction: "CHARGE_CONSUMER" | "REFUND_CONSUMER";
   /** 「소비자 환급」 · 「소비자 부담」 */
   directionLabel: string;
-  /** 금액 — 환급은 선불 운임 + (이의 인용이면) 최초 배송비 환원 · 부담은 착불 운임 */
+  /** 금액 — 환급은 소비자가 낸 운임 + (이의 인용이면) 최초 · 반품 배송비 환원 · 부담은 착불 운임 */
   amount: number;
   /** 원래 결제액을 넘어 계좌 송금으로 간 환불 행 id — 없으면 null */
   bankTransferRefundTaskId: number | null;
