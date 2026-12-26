@@ -1,5 +1,6 @@
 import logo from "@/common/assets/logo.svg";
 import type { MenuConfig, MenuItem } from "@/common/types";
+import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SIDEBAR_WIDTH } from "./config";
@@ -134,10 +135,18 @@ export default function Sidebar(props: SidebarProps) {
                 <span className="flex-1">{group.label}</span>
                 {group.badge !== undefined && (
                   <span
-                    className={`min-w-4 shrink-0 rounded-[8px] px-[5px] text-center text-[10px] font-semibold text-white ${
-                      // 파란 배경 위에 빨간 배지를 얹으면 둘 다 안 읽힌다
-                      isFilled ? "bg-white/25" : "bg-sz-danger-text"
-                    }`}
+                    className={cn(
+                      "min-w-4 shrink-0 rounded-[8px] px-[5px] text-center font-semibold",
+                      // 급한 메뉴(실패 · 기한 초과)만 빨강, 나머지는 바탕 없는 회색 숫자(DS 5장)
+                      group.urgent ? "text-[10px]" : "text-[11px]",
+                      group.urgent &&
+                        (isFilled
+                          ? // 파란 배경 위에 빨간 배지를 얹으면 둘 다 안 읽힌다
+                            "bg-white text-sz-accent-600"
+                          : "bg-sz-danger-text text-white"),
+                      !group.urgent &&
+                        (isFilled ? "text-white" : "text-sz-n-600")
+                    )}
                   >
                     {group.badge.toLocaleString()}
                   </span>
