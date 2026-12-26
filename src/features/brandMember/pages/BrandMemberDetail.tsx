@@ -1,438 +1,168 @@
 import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle";
-import { usePaginationInfo } from "@/common/hooks/usePaginationInfo";
+import { HistorySection } from "@/common/components/Panel/HistorySection";
+import { MemoSection } from "@/common/components/Panel/MemoSection";
+import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
 import {
-  BrandConnectedCreatorsCard,
-  BrandInfoCards,
-  BrandOperationsCard,
-  BrandRecentInquiryCard,
-} from "@/features/brandMember/components/BrandCards";
+  PanelFooterRow,
+  PanelSide,
+  PanelSideBody,
+} from "@/common/components/Panel/PanelSide";
+import { PANEL_BTN } from "@/common/components/Panel/panelStyle";
+import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import {
-  BrandPendingCard,
-  BrandStatusCard,
-  BrandWithdrawalReviewCard,
-} from "@/features/brandMember/components/BrandRail";
+  BrandActionModals,
+  type BrandModalKind,
+} from "@/features/brandMember/components/BrandActionModals";
+import { BrandHandling } from "@/features/brandMember/components/BrandHandling";
+import { BrandInfo } from "@/features/brandMember/components/BrandInfo";
+import { BrandStats } from "@/features/brandMember/components/BrandStats";
+import { BRAND_MEMO_PLACEHOLDER } from "@/features/brandMember/constants/copy";
+import { BRAND_MEMBER_LIST_PATH } from "@/features/brandMember/constants/params";
 import {
-  BRAND_APPROVE_WARNING,
-  BRAND_MEMO_HELP,
-  BRAND_REJECT_INFO,
-  BRAND_SUSPEND_WARNING,
-} from "@/features/brandMember/constants/copy";
-import {
-  BRAND_CHIP_PATHS,
-  BRAND_MEMBER_LIST_PATH,
-  CHANGE_REQUEST_PATH,
-  CONTRACT_PATH,
-  INFLUENCER_DETAIL_PATH,
-  INQUIRY_PATH,
-  PRODUCT_PATH,
-} from "@/features/brandMember/constants/params";
-import {
+  useBrandHistories,
   useBrandMemberActions,
-  useGetBrandConnectedCreators,
-  useGetBrandHistories,
+  useBrandMemos,
   useGetBrandMemberDetail,
-  useGetBrandMemos,
-  useGetBrandReasonOptions,
-  useGetBrandRecentInquiries,
 } from "@/features/brandMember/hooks/useBrandMember";
-import type {
-  AdminBrandHistoryItem,
-  AdminBrandPendingChip,
-} from "@/features/brandMember/types";
+import type { AdminBrandDetail } from "@/features/brandMember/types";
 import {
-  DetailError,
-  DetailHeader,
-  DetailLoading,
-} from "@/features/memberShared/components/detail/DetailHeader";
+  brandHistoryEntry,
+  brandStatus,
+} from "@/features/brandMember/utils/view";
+import { MemberStatusText } from "@/features/memberShared/components/panel/memberCells";
+import { MemberDetailPlaceholder } from "@/features/memberShared/components/panel/MemberDetailPlaceholder";
 import {
-  HistoryCard,
-  HistoryModal,
-} from "@/features/memberShared/components/detail/HistoryCard";
-import { MemoCard } from "@/features/memberShared/components/detail/MemoCard";
-import {
-  ReleaseModal,
-  WithdrawalApproveModal,
-  WithdrawalRejectModal,
-} from "@/features/memberShared/components/modals/ActionModals";
-import { SuspendModal } from "@/features/memberShared/components/modals/SuspendModal";
-import {
-  HISTORY_PAGE_SIZE,
-  THREAD_PATH,
-} from "@/features/memberShared/constants/params";
-import type { MemberHistoryEntry } from "@/features/memberShared/types";
-import {
-  MEMBER_STALE_CODES,
-  readMemberApiError,
-} from "@/features/memberShared/utils/apiError";
-import { eventDateTime } from "@/features/memberShared/utils/format";
-import { cn } from "@/lib/utils";
-import { useCallback, useState } from "react";
-import toast from "react-hot-toast";
-import {
-  useLocation,
-  useNavigate,
-  useParams as useRouteParams,
-} from "react-router-dom";
+  ChannelRow,
+  ContactSection,
+} from "@/features/memberShared/components/panel/MemberSections";
+import { threadPath } from "@/features/memberShared/constants/params";
+import { eventDate } from "@/features/memberShared/utils/format";
+import { useState } from "react";
+import { useParams } from "react-router-dom";
 
-type ModalKind = "suspend" | "release" | "approve" | "reject" | null;
+/** 오른쪽 칸 — 처리 → 담당자 → 메모 → 처리 이력, 맨 아래 계정 관리 */
+function BrandSide(props: {
+  detail: AdminBrandDetail;
+  onOpen: (kind: BrandModalKind) => void;
+}) {
+  const { detail, onOpen } = props;
+  const { basicInfo, operatorThread, rail } = detail;
+  const isWithdrawn = detail.memberStatus === "WITHDRAWN";
+  const { memos, total } = useBrandMemos(detail);
+  const histories = useBrandHistories(detail);
+  const { createMemo, updateMemo, deleteMemo } = useBrandMemberActions(
+    detail.marketId
+  );
 
-function toEntry(
-  item: AdminBrandHistoryItem,
-  index: number
-): MemberHistoryEntry {
-  return {
-    key: `${item.type}-${item.occurredAt}-${index}`,
-    label: item.label,
-    tone: item.tone,
-    // 시안 「브랜드 본인」 — 브랜드가 한 일은 담당자 이름 대신 주체로 적는다
-    actorText:
-      item.actorType === "BRAND"
-        ? "브랜드 본인"
-        : item.actorType === "SYSTEM"
-          ? "시스템"
-          : item.actorName,
-    detail: item.detail,
-    occurredAt: item.occurredAt,
-  };
-}
-
-/** 조건 건수 한 칸 — 0이 아니면 경고색(승인하면 서버가 409로 막는다) */
-function ConditionCount(props: { label: string; value: number | undefined }) {
-  const { label, value } = props;
   return (
-    <span className={cn(value ? "font-semibold text-sz-warning-text" : "")}>
-      {label} {value ?? 0}건
-    </span>
+    <PanelSide>
+      <PanelSideBody>
+        <BrandHandling detail={detail} isFull onOpen={onOpen} />
+        {!isWithdrawn && (
+          <ContactSection
+            title="담당자"
+            name={basicInfo.managerName}
+            lastLoginAt={rail.currentStatus.lastLoginAt}
+            phone={basicInfo.managerContact}
+            email={basicInfo.email}
+          >
+            {operatorThread && (
+              <ChannelRow
+                to={threadPath(operatorThread.threadId)}
+                lastMessageAt={operatorThread.lastMessageAt}
+                unread={operatorThread.unreadByOperator}
+              />
+            )}
+          </ContactSection>
+        )}
+        {(!isWithdrawn || total > 0) && (
+          <MemoSection
+            memos={memos}
+            total={total}
+            placeholder={BRAND_MEMO_PLACEHOLDER}
+            onCreate={isWithdrawn ? undefined : createMemo.mutateAsync}
+            onUpdate={(memoId, content) =>
+              updateMemo.mutateAsync({ memoId, content })
+            }
+            onDelete={deleteMemo.mutateAsync}
+          />
+        )}
+        <HistorySection
+          items={histories.items.map(brandHistoryEntry)}
+          total={histories.total}
+          onLoadMore={histories.onLoadMore}
+        />
+      </PanelSideBody>
+      {rail.currentStatus.actions.canSuspend && (
+        <PanelFooterRow label="계정 관리">
+          <button
+            type="button"
+            className={PANEL_BTN}
+            onClick={() => onOpen("suspend")}
+          >
+            이용 정지
+          </button>
+        </PanelFooterRow>
+      )}
+    </PanelSide>
   );
 }
 
-/**
- * 15 브랜드 상세(rev.7) — 좌측 사실 조회 · 우측 sticky 레일(판단과 조치).
- * A1 활성 · A2 탈퇴 승인 대기 · A3 정지 · A4 탈퇴(파기 표시)와 M1 정지 · M2 승인 · M3 반려.
- * 시안의 상단/하단 2장은 한 페이지를 스크롤한 두 장면이다.
- */
+/** 브랜드 상세(시안 15 rev.11) — 왼쪽 숫자 5개와 목록 · 정보, 오른쪽 처리 · 담당자 · 메모 · 이력 */
 export default function BrandMemberDetail() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { marketId: rawId } = useRouteParams<{ marketId: string }>();
-  const marketId = Number(rawId);
-
+  const marketId = Number(useParams().marketId);
   const {
     data: detail,
     isLoading,
-    isError,
+    refetch,
   } = useGetBrandMemberDetail(marketId);
-  const { data: reasons } = useGetBrandReasonOptions();
-  const inquiries = useGetBrandRecentInquiries(marketId);
-  const actions = useBrandMemberActions(marketId);
+  const [modal, setModal] = useState<BrandModalKind | null>(null);
+  usePageSubtitle(detail ? `브랜드 / ${detail.brandName}` : "브랜드");
 
-  const [modal, setModal] = useState<ModalKind>(null);
-  const [historyPage, setHistoryPage] = useState<number | null>(null);
-  const [showAllMemos, setShowAllMemos] = useState(false);
-  const [showAllCreators, setShowAllCreators] = useState(false);
-
-  const histories = useGetBrandHistories(
-    marketId,
-    historyPage ?? 1,
-    HISTORY_PAGE_SIZE,
-    historyPage !== null
-  );
-  const memos = useGetBrandMemos(marketId, showAllMemos);
-  const creators = useGetBrandConnectedCreators(marketId, showAllCreators);
-  const historyPageInfo = usePaginationInfo({
-    data: histories.data?.pageInfo,
-    onPageChange: setHistoryPage,
-  });
-
-  usePageSubtitle(detail ? `브랜드 / ${detail.brandName}` : null);
-
-  const goToList = useCallback(
-    () =>
-      navigate({ pathname: BRAND_MEMBER_LIST_PATH, search: location.search }),
-    [navigate, location.search]
-  );
-  const goToBrand = (id: number) => {
-    // 다른 회원으로 가면 펼친 목록은 접는다
-    setShowAllMemos(false);
-    setShowAllCreators(false);
-    navigate({
-      pathname: `${BRAND_MEMBER_LIST_PATH}/${id}`,
-      search: location.search,
-    });
-  };
-  const openThread = (threadId: number) =>
-    navigate(`${THREAD_PATH}?threadId=${threadId}`);
-
-  /** 409(상태가 이미 바뀜)면 모달을 닫는다 — 상세는 onSettled에서 다시 읽고, 서버 문구는 공용 토스트가 띄운다 */
-  const handleError = (cause: unknown) => {
-    const { code } = readMemberApiError(cause);
-    if (code && MEMBER_STALE_CODES.includes(code)) setModal(null);
-  };
-
-  if (isLoading) return <DetailLoading />;
-  if (isError || !detail) {
-    return <DetailError title="브랜드를 찾을 수 없습니다" onList={goToList} />;
+  if (!detail) {
+    return (
+      <MemberDetailPlaceholder
+        noun="브랜드"
+        listPath={BRAND_MEMBER_LIST_PATH}
+        isLoading={isLoading}
+        onRetry={refetch}
+      />
+    );
   }
 
-  const rail = detail.rail;
-  const review = rail.withdrawalReview;
-  const withdrawn = rail.currentStatus.memberStatus === "WITHDRAWN";
-  const headerBadge = withdrawn
-    ? { tone: "NEUTRAL", text: "탈퇴" }
-    : detail.withdrawalPending
-      ? { tone: "WARNING", text: "탈퇴 승인 대기" }
-      : rail.currentStatus.memberStatus === "SUSPENDED"
-        ? { tone: "DANGER", text: "정지" }
-        : null;
-
-  const openChip = (chip: AdminBrandPendingChip) => {
-    switch (chip.target) {
-      case "THREAD":
-        if (chip.threadId !== null) openThread(chip.threadId);
-        return;
-      // 주문 · 상품 문의 · 정산 · 클레임 목록은 브랜드 id로 거른다(상품 문의 · 정산은 백엔드 58 5-31)
-      case "ORDERS":
-      case "PRODUCT_INQUIRIES":
-      case "SETTLEMENTS":
-      case "CLAIMS":
-        navigate(
-          `${BRAND_CHIP_PATHS[chip.target]}?marketId=${detail.marketId}`
-        );
-        return;
-    }
-  };
-
-  const conditions = review?.conditions;
-  const memoItems =
-    showAllMemos && memos.data ? memos.data.content : detail.memos.items;
+  const { joinedAt, approvedAt } = detail.basicInfo;
 
   return (
-    // 시안 본문 행간 1.6 · 글자색 --n-900
-    <div className="leading-[1.6] text-sz-n-900">
-      <DetailHeader
+    <>
+      <DetailTitleBar
         title={detail.brandName}
-        memberNo={detail.brandNo}
-        badge={headerBadge}
-        onList={goToList}
-        onPrev={
-          detail.navigation?.previousMarketId
-            ? () => goToBrand(detail.navigation?.previousMarketId as number)
-            : undefined
-        }
-        onNext={
-          detail.navigation?.nextMarketId
-            ? () => goToBrand(detail.navigation?.nextMarketId as number)
-            : undefined
+        listPath={BRAND_MEMBER_LIST_PATH}
+        backLabel="브랜드 목록으로"
+        meta={
+          <>
+            <MemberStatusText status={brandStatus(detail)} isStrong />
+            {[
+              detail.brandNo,
+              joinedAt && `${eventDate(joinedAt)} 가입`,
+              approvedAt && `${eventDate(approvedAt)} 입점 승인`,
+            ]
+              .filter(Boolean)
+              .map((text) => ` · ${text}`)}
+          </>
         }
       />
-
-      <div className="grid grid-cols-[1fr_320px] items-start gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
-          <BrandInfoCards
-            detail={detail}
-            onOpenChangeRequest={(requestId) =>
-              navigate(`${CHANGE_REQUEST_PATH}/${requestId}`)
-            }
-          />
-          <BrandOperationsCard
-            detail={detail}
-            onOpenContracts={() =>
-              navigate(
-                `${CONTRACT_PATH}?keyword=${encodeURIComponent(detail.brandName)}`
-              )
-            }
-            onOpenProducts={() => navigate(PRODUCT_PATH)}
-          />
-          <BrandConnectedCreatorsCard
-            detail={detail}
-            allItems={showAllCreators ? creators.data?.content : undefined}
-            onShowAll={() => setShowAllCreators(true)}
-            onOpenCreator={(creatorId) =>
-              navigate(`${INFLUENCER_DETAIL_PATH}/${creatorId}`)
-            }
-          />
-          <BrandRecentInquiryCard
-            data={inquiries.data}
-            isError={inquiries.isError}
-            withdrawn={withdrawn}
-            onOpenThread={
-              detail.operatorThread
-                ? () =>
-                    detail.operatorThread &&
-                    openThread(detail.operatorThread.threadId)
-                : undefined
-            }
-            onOpenInquiries={() => navigate(INQUIRY_PATH)}
-          />
-          <MemoCard
-            audience="브랜드"
-            help={BRAND_MEMO_HELP}
-            items={memoItems}
-            total={detail.memos.total}
-            showingAll={showAllMemos}
-            onToggleAll={() => setShowAllMemos((value) => !value)}
-            readOnly={withdrawn}
-            isSaving={
-              actions.createMemo.isPending ||
-              actions.updateMemo.isPending ||
-              actions.deleteMemo.isPending
-            }
-            onCreate={(content) => actions.createMemo.mutateAsync(content)}
-            onUpdate={(memoId, content) =>
-              actions.updateMemo.mutateAsync({ memoId, content })
-            }
-            onDelete={(memoId) => actions.deleteMemo.mutateAsync(memoId)}
-          />
-        </div>
-
-        {/* sticky 레일 — 좌측을 길게 내려도 조치와 그 근거(처리 이력)가 따라온다 */}
-        <div className="sticky top-0 flex flex-col gap-4">
-          <BrandStatusCard
-            detail={detail}
-            onSuspend={() => setModal("suspend")}
-            onRelease={() => setModal("release")}
-            onOpenThread={openThread}
-          />
-          <BrandWithdrawalReviewCard
-            detail={detail}
-            onApprove={() => setModal("approve")}
-            onReject={() => setModal("reject")}
-          />
-          {!(review && rail.pendingChips.length === 0) && (
-            <BrandPendingCard chips={rail.pendingChips} onOpen={openChip} />
-          )}
-          <HistoryCard
-            entries={rail.histories.items.map(toEntry)}
-            total={rail.histories.total}
-            withdrawn={withdrawn}
-            onShowAll={() => setHistoryPage(1)}
-          />
-        </div>
-      </div>
-
-      <HistoryModal
-        isOpen={historyPage !== null}
-        onClose={() => setHistoryPage(null)}
-        entries={(histories.data?.content ?? []).map(toEntry)}
-        isLoading={histories.isLoading}
-        pageInfo={historyPageInfo}
+      <SplitPanel key={detail.marketId} sideWidth={380}>
+        <PanelMain>
+          <BrandStats detail={detail} />
+          <BrandInfo detail={detail} />
+        </PanelMain>
+        <BrandSide detail={detail} onOpen={setModal} />
+      </SplitPanel>
+      <BrandActionModals
+        detail={detail}
+        modal={modal}
+        onClose={() => setModal(null)}
       />
-
-      {modal === "suspend" && (
-        <SuspendModal
-          onClose={() => setModal(null)}
-          reasons={reasons?.suspensionReasons ?? []}
-          term={reasons?.suspensionTerm ?? undefined}
-          payoutLabel="브랜드 몫 지급"
-          warning={BRAND_SUSPEND_WARNING}
-          isPending={actions.suspend.isPending}
-          onSubmit={(payload) =>
-            actions.suspend.mutate(payload, {
-              onSuccess: () => {
-                setModal(null);
-                toast.success("계정 이용을 정지했습니다.");
-              },
-              onError: handleError,
-            })
-          }
-        />
-      )}
-
-      {modal === "release" && (
-        <ReleaseModal
-          onClose={() => setModal(null)}
-          name={detail.brandName}
-          reasons={reasons?.releaseReasons ?? []}
-          isPending={actions.release.isPending}
-          onSubmit={(payload) =>
-            actions.release.mutate(payload, {
-              onSuccess: () => {
-                setModal(null);
-                toast.success("계정 이용 정지를 해제했습니다.");
-              },
-              onError: handleError,
-            })
-          }
-        />
-      )}
-
-      {modal === "approve" && review && (
-        <WithdrawalApproveModal
-          onClose={() => setModal(null)}
-          intro={
-            <>
-              <b>{detail.brandName}</b>의 탈퇴를 승인합니다.
-            </>
-          }
-          summary={
-            <>
-              신청{" "}
-              <span className="tabular-nums">
-                {eventDateTime(review.requestedAt)}
-              </span>{" "}
-              · 경과 <b className="tabular-nums">{review.elapsedDays}일</b>
-              <br />
-              <ConditionCount
-                label="진행 중 공구"
-                value={conditions?.activeGroupBuys}
-              />
-              {" · "}
-              <ConditionCount
-                label="체결 전 계약"
-                value={conditions?.contractsBeforeConclusion}
-              />
-              {" · "}
-              <ConditionCount
-                label="미종결 주문"
-                value={conditions?.unclosedOrders}
-              />
-              {" · "}
-              <ConditionCount
-                label="진행 중 정산"
-                value={conditions?.unsettled}
-              />
-            </>
-          }
-          warning={BRAND_APPROVE_WARNING}
-          isPending={actions.approve.isPending}
-          onConfirm={() =>
-            actions.approve.mutate(review.requestId, {
-              onSuccess: () => {
-                setModal(null);
-                toast.success("탈퇴를 승인했습니다.");
-              },
-              onError: handleError,
-            })
-          }
-        />
-      )}
-
-      {modal === "reject" && review && (
-        <WithdrawalRejectModal
-          onClose={() => setModal(null)}
-          intro={
-            <>
-              <b>{detail.brandName}</b>의 탈퇴 신청을 반려합니다.
-            </>
-          }
-          reasons={reasons?.withdrawalRejectReasons ?? []}
-          noteLabel="브랜드에 전달할 안내"
-          info={BRAND_REJECT_INFO}
-          isPending={actions.reject.isPending}
-          onSubmit={(payload) =>
-            actions.reject.mutate(
-              { requestId: review.requestId, payload },
-              {
-                onSuccess: () => {
-                  setModal(null);
-                  toast.success("탈퇴 신청을 반려했습니다.");
-                },
-                onError: handleError,
-              }
-            )
-          }
-        />
-      )}
-    </div>
+    </>
   );
 }

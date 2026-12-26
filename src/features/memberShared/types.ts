@@ -8,8 +8,17 @@
 export type MemberListTab =
   "ALL" | "ACTIVE" | "SUSPENDED" | "WITHDRAWAL_PENDING" | "WITHDRAWN";
 
-/** 정렬 — 화면에 정렬 선택이 없어 기본(가입 최신순)만 쓴다 */
-export type MemberListSort = "RECENT_JOINED" | "MEMBER_NO";
+/**
+ * 정렬 — 서버에는 아직 `RECENT_JOINED`만 있다. 나머지는 화면에서 고를 수 없게 두고(AF-31 · 40),
+ * 서버에 생기면 이름을 서버 값으로 맞춘다.
+ */
+export type MemberListSort =
+  | "TASK_FIRST"
+  | "GROUP_BUY_DESC"
+  | "AMOUNT_DESC"
+  | "LAST_LOGIN_ASC"
+  | "RECENT_JOINED"
+  | "NAME_ASC";
 
 /** 서버 배지 톤 — 상태 · 이력 점 색이 이 값 하나를 읽는다 */
 export type MemberTone = "SUCCESS" | "INFO" | "WARNING" | "DANGER" | "NEUTRAL";
@@ -27,6 +36,13 @@ export interface MemberListSummary {
   withdrawn: number;
   /** 탈퇴 승인 대기 탭에서만 — 「최장 대기 N일」. 다른 탭 · 대기 0건이면 null */
   longestPendingDays: number | null;
+}
+
+/** 목록 줄의 「확인할 일」 — 가장 급한 일 하나와 나머지 건수. 서버가 아직 내리지 않는다(AF-30 · 39 · 48) */
+export interface MemberTopTask {
+  label: string;
+  dueAt: string | null;
+  otherCount: number;
 }
 
 /** 목록 요청 — `useParams`가 주소창과 맞춰 둔다 */

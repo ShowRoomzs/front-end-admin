@@ -30,7 +30,9 @@ export function StatTabs<T extends string>(props: {
     <div
       role="tablist"
       className="grid shrink-0 border-b border-sz-n-200 bg-sz-n-50"
-      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      style={{
+        gridTemplateColumns: `repeat(${tabs.length}, minmax(max-content, 1fr))`,
+      }}
     >
       {tabs.map((tab) => {
         const isOn = tab.value === value;
