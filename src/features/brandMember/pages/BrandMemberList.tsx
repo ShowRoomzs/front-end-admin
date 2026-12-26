@@ -20,7 +20,7 @@ import {
   MemberSummaryEmpty,
 } from "@/features/memberShared/components/panel/MemberListLayout";
 import { memberTabs } from "@/features/memberShared/utils/memberTabs";
-import { openNextWithdrawal } from "@/features/memberShared/utils/openNextWithdrawal";
+import { openNextTarget } from "@/features/memberShared/utils/openNextTarget";
 import { useState } from "react";
 
 const NO_ROWS: Array<AdminBrandListItem> = [];
@@ -42,14 +42,16 @@ export default function BrandMemberList() {
   const handleDone = (kind: BrandModalKind) => {
     if (!detail) return;
     if (kind === "approve" || kind === "reject") {
-      openNextWithdrawal({
+      openNextTarget({
+        tab: "WITHDRAWAL_PENDING",
         doneId: detail.marketId,
         rows,
         rowKey,
-        fetchPending: () =>
+        isTarget: (row) => row.listStatus === "WITHDRAWAL_PENDING",
+        fetchTab: (tab) =>
           adminBrandService.getList({
             ...BRAND_LIST_DEFAULTS,
-            tab: "WITHDRAWAL_PENDING",
+            tab,
           }),
         select,
         setParams,

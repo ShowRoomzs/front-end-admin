@@ -13,9 +13,8 @@ import { formatEventTime } from "@/common/utils/dueText";
 import { DueDayText } from "@/features/memberShared/components/panel/MemberTasks";
 import type { SanctionTerm } from "@/features/memberShared/types";
 import {
-  eventDate,
   eventDateTime,
-  wallDate,
+  suspensionPeriod,
   wallMonthDay,
 } from "@/features/memberShared/utils/format";
 import type { ReactNode } from "react";
@@ -40,17 +39,6 @@ export function Sub(props: { children: ReactNode }) {
 /** 시안 `.bb` — 같은 폭으로 나눈 버튼 줄 */
 function ButtonRow(props: { children: ReactNode }) {
   return <div className="mt-3 flex gap-2 [&>*]:flex-1">{props.children}</div>;
-}
-
-/** 정지 기간 — 「2026.07.30 ~ 08.29 · 08.30 0시 자동 해제」 */
-function suspensionPeriod(
-  suspendedAt: string,
-  term: Pick<SanctionTerm, "endsOn" | "autoReleaseAt"> | null
-) {
-  const start = eventDate(suspendedAt);
-  if (!term?.endsOn) return `${start}부터 · 끝나는 날 없음`;
-  const isSameYear = start.slice(0, 4) === wallDate(term.endsOn).slice(0, 4);
-  return `${start} ~ ${isSameYear ? wallMonthDay(term.endsOn) : wallDate(term.endsOn)}`;
 }
 
 /** 이용 정지 칸 — 사유와 기간을 보고 여기서 바로 해제한다 */

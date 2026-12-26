@@ -95,8 +95,9 @@ function ModalNote(props: {
   isRequired?: boolean;
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 }) {
-  const { label, isRequired = false, value, onChange } = props;
+  const { label, isRequired = false, value, onChange, placeholder } = props;
 
   return (
     <div className="mt-4">
@@ -111,7 +112,8 @@ function ModalNote(props: {
         maxLength={REASON_DETAIL_MAX_LENGTH}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`block min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[13px] leading-[1.6] text-sz-n-900 ${DS_FOCUS}`}
+        placeholder={placeholder}
+        className={`block min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[13px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-500 ${DS_FOCUS}`}
       />
     </div>
   );
@@ -176,6 +178,7 @@ export function MemberSuspendModal(
     reasons: Array<AdminReasonOption>;
     /** 「브랜드에 보일 상세 사유」 */
     detailLabel: string;
+    detailPlaceholder?: string;
     /** 판단에 필요한 숫자 한 줄(소비자) */
     summary?: ReactNode;
     blocked: string;
@@ -195,6 +198,7 @@ export function MemberSuspendModal(
     onClose,
     reasons,
     detailLabel,
+    detailPlaceholder,
     summary,
     blocked,
     continued,
@@ -271,6 +275,7 @@ export function MemberSuspendModal(
         isRequired={isDetailRequired}
         value={detail}
         onChange={setDetail}
+        placeholder={detailPlaceholder}
       />
       <div className="mt-4">
         <ModalLabel required>정지 기간</ModalLabel>

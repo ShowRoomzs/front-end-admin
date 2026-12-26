@@ -104,9 +104,11 @@ export function InfoArea(props: { children: ReactNode }) {
 export function InfoGroup(props: {
   title: string;
   action?: ReactNode;
+  /** 이름이 길면(약관 동의) 이름 290px · 값 한 쌍만 한 줄에 */
+  isWideLabel?: boolean;
   children: ReactNode;
 }) {
-  const { title, action, children } = props;
+  const { title, action, isWideLabel = false, children } = props;
 
   return (
     <section className="border-t border-sz-n-200 pb-2.5 first:border-t-0">
@@ -114,7 +116,14 @@ export function InfoGroup(props: {
         {title}
         {action && <span className="text-[12px] font-normal">{action}</span>}
       </h3>
-      <dl className="grid grid-cols-[104px_minmax(0,1fr)_104px_minmax(0,1fr)] gap-x-3 text-[13px] leading-5">
+      <dl
+        className={cn(
+          "grid gap-x-3 text-[13px] leading-5",
+          isWideLabel
+            ? "grid-cols-[290px_minmax(0,1fr)]"
+            : "grid-cols-[104px_minmax(0,1fr)_104px_minmax(0,1fr)]"
+        )}
+      >
         {children}
       </dl>
     </section>

@@ -1,4 +1,5 @@
-import type { BaseParams, PageInfo } from "@/common/types";
+import type { PageInfo } from "@/common/types";
+import type { MemberTopTask } from "@/features/memberShared/types";
 
 /**
  * 계정 상태 3종 (§25-3).
@@ -12,16 +13,18 @@ export type ConsumerStatus = "NORMAL" | "DORMANT" | "WITHDRAWN" | "SUSPENDED";
 /** 목록 상태 탭 — 서버 `AdminUserTab`과 1:1 */
 export type ConsumerTab = "ALL" | "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
 
-/** 정렬 3종 — 서버 `AdminUserSort`와 1:1 */
-export type ConsumerSort = "RECENT_JOINED" | "ORDER_COUNT_DESC" | "MEMBER_NO";
-
 /**
- * 가입 수단.
- *
- * 서버 `ProviderType`은 6종(GOOGLE·FACEBOOK·NAVER·KAKAO·APPLE·LOCAL)이지만 시안이 정한
- * 소비자 가입 수단은 4종이다. 그래서 필터 셀렉트에는 4종만 올리되, 목록 표기는 서버가
- * 어떤 값을 주든 깨지지 않게 fallback을 둔다.
+ * 정렬 — 서버 `AdminUserSort`에는 `RECENT_JOINED` · `ORDER_COUNT_DESC`(와 쓰지 않는 회원번호순)만 있다.
+ * 나머지는 화면에서 고를 수 없게 두고(AF-48), 서버에 생기면 이름을 서버 값으로 맞춘다.
  */
+export type ConsumerSort =
+  | "TASK_FIRST"
+  | "ORDER_COUNT_DESC"
+  | "CLAIM_COUNT_DESC"
+  | "LAST_ORDER_DESC"
+  | "RECENT_JOINED";
+
+/** 가입 수단 — 서버 `ProviderType`. 소비자 앱에는 카카오 · 네이버 · Apple · Google만 있다 */
 export type ConsumerProvider =
   "KAKAO" | "NAVER" | "APPLE" | "GOOGLE" | "FACEBOOK" | "LOCAL";
 
@@ -42,12 +45,14 @@ export interface ConsumerListItem {
   maskedPhone: string;
   providerType: ConsumerProvider;
   joinedAt: string;
-  /** 취소만 남은 주문은 세지 않는다. 0건은 화면에서 회색으로 강등한다 */
+  /** 모두 취소된 주문은 세지 않는다 */
   orderCount: number;
   status: ConsumerStatus;
+  /** 서버가 내리기 전에는 값이 없다(AF-48) */
+  topTask?: MemberTopTask | null;
 }
 
-/** 탭 건수 — 상태 조건만 빼고 검색어·가입 수단은 반영한 값 */
+/** 탭 건수 — 검색어 범위로 센다 */
 export interface ConsumerListSummary {
   total: number;
   active: number;
@@ -68,11 +73,11 @@ export interface ConsumerListResponse {
   summary: ConsumerListSummary;
 }
 
-export interface ConsumerListParams extends BaseParams {
+export interface ConsumerListParams {
   tab: ConsumerTab;
   /** 회원번호(CST-) · 닉네임 · 휴대폰 뒤 4자리 — 축을 서버가 판별한다 */
   keyword: string;
-  /** null = 전체 수단 */
-  providerType: ConsumerProvider | null;
   sort: ConsumerSort;
+  page: number;
+  size: number;
 }
