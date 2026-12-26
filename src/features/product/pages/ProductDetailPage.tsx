@@ -14,6 +14,7 @@ import {
 } from "@/common/constants/dsStyle";
 import { queryClient } from "@/common/lib/queryClient";
 import { formatDateTimeShort } from "@/common/utils/formatDate";
+import { sanitizeRichHtml } from "@/common/utils/sanitizeRichHtml";
 import RelistModal from "@/features/product/components/RelistModal/RelistModal";
 import UnlistModal from "@/features/product/components/UnlistModal/UnlistModal";
 import { PRODUCT_HIDE_REASON_LABELS } from "@/features/product/constants/params";
@@ -140,6 +141,11 @@ export default function ProductDetailPage() {
       ...(detail.coverImageUrls ?? []),
     ].filter((url): url is string => !!url);
   }, [detail]);
+
+  const description = useMemo(
+    () => sanitizeRichHtml(detail?.description ?? ""),
+    [detail?.description]
+  );
 
   const historyItems = useMemo<Array<HistoryItem>>(() => {
     if (!detail) {
@@ -446,11 +452,11 @@ export default function ProductDetailPage() {
           </DetailCard>
 
           <DetailCard title="상품 설명">
-            {detail.description ? (
+            {description ? (
               <div
                 className="py-1 pb-3 text-[12px] leading-relaxed text-sz-n-700 [&_img]:max-w-full"
-                // 브랜드가 리치텍스트 에디터로 입력한 HTML을 그대로 보여준다
-                dangerouslySetInnerHTML={{ __html: detail.description }}
+                // 브랜드가 에디터로 쓴 HTML — 허용한 태그만 남긴다(AF-57)
+                dangerouslySetInnerHTML={{ __html: description }}
               />
             ) : (
               <p className="py-2 text-[12px] text-sz-n-500">
