@@ -1,6 +1,7 @@
 export const HOME_QUERY_KEYS = {
   HOME: "admin-home",
   BADGES: "admin-badges",
+  ON_SALE: "admin-home-on-sale",
 } as const;
 
 /** 홈 폴링 간격 — 백엔드 Docs 「FE 가 5분마다 다시 부릅니다」(1017 설계서 6-3 ⓔ) */
