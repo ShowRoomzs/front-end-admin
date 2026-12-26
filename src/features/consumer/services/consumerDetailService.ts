@@ -77,11 +77,15 @@ export const consumerDetailService = {
     return data;
   },
 
-  /** GET /v1/admin/users/{userId}/histories — 상세의 최신 5건을 넘을 때만 부른다 */
-  getHistories: async (userId: number): Promise<ConsumerHistoryPage> => {
+  /** GET /v1/admin/users/{userId}/histories */
+  getHistories: async (
+    userId: number,
+    page: number,
+    size: number
+  ): Promise<ConsumerHistoryPage> => {
     const { data } = await apiInstance.get<ConsumerHistoryPage>(
       `${BASE}/${userId}/histories`,
-      { params: { page: 1, size: 100 } }
+      { params: { page, size } }
     );
     return data;
   },
