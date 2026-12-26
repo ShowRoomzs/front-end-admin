@@ -1,4 +1,7 @@
+import type { PanelSelectOption } from "@/common/components/Panel/PanelToolbar";
+import { SELECTED_PARAM } from "@/common/hooks/useListUrlState";
 import type {
+  AdminProductParams,
   ProductDisplayStatus,
   ProductGroupBuyStatus,
   ProductHideReasonType,
@@ -34,19 +37,40 @@ export const PRODUCT_HIDE_REASONS: Array<{
   { value: "OTHER", label: "기타(직접 입력)" },
 ];
 
-/** 상세 화면에서 사유 코드를 한글로 표시하기 위한 맵 */
-export const PRODUCT_HIDE_REASON_LABELS: Record<string, string> = {
-  PRODUCT_NOTICE_ERROR: "상품 정보 제공 고시 오류",
-  AD_DISPLAY_VIOLATION: "표시·광고 위반 의심",
-  BRAND_REQUEST: "브랜드 요청",
-  OTHER: "기타",
+/** 재검토 대기 → 미진열 유지에서 사유 · 상세 사유 글자 수 */
+export const HIDE_DETAIL_MAX_LENGTH = 500;
+
+export const PRODUCT_LIST_DEFAULTS: AdminProductParams = {
+  displayStatus: "",
+  groupBuyStatus: "",
+  sortType: "CREATED_AT",
+  keyword: "",
+  page: 1,
+  size: 20,
 };
 
-export const PRODUCT_SORT_OPTIONS: Array<{
-  value: ProductListSortType;
-  label: string;
-}> = [
-  { value: "CREATED_AT", label: "등록일순" },
-  { value: "MODIFIED_AT", label: "수정일순" },
-  { value: "STOCK_ASC", label: "재고 적은순" },
+export const PRODUCT_GROUP_BUY_OPTIONS: Array<
+  PanelSelectOption<ProductGroupBuyStatus | "">
+> = [
+  { value: "", label: "공구 전체" },
+  { value: "IN_PROGRESS", label: "공구 진행중" },
+  { value: "READY", label: "공구 준비완료" },
+  { value: "PREPARING", label: "공구 준비중" },
+  { value: "NOT_CONNECTED", label: "공구 연결 없음" },
 ];
+
+/** 시안의 기본값 「확인할 일 먼저」는 서버 정렬이 생기면(AF-56) 맨 앞에 넣고 기본값으로 바꾼다 */
+export const PRODUCT_SORT_OPTIONS: Array<
+  PanelSelectOption<ProductListSortType>
+> = [
+  { value: "STOCK_ASC", label: "재고 적은 순" },
+  { value: "MODIFIED_AT", label: "최근 수정 순" },
+  { value: "CREATED_AT", label: "최근 등록 순" },
+];
+
+export const PRODUCT_LIST_PATH = "/product/list";
+export const CATEGORY_NOTICE_PATH = "/product/list/categories";
+
+/** 다른 화면에서 상품을 열 때 — 목록이 열리고 그 상품이 골라져 있다 */
+export const productPath = (productId: number) =>
+  `${PRODUCT_LIST_PATH}?${SELECTED_PARAM}=${productId}`;

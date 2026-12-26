@@ -20,8 +20,9 @@ import NoticeFormPage from "@/features/notice/pages/NoticeFormPage";
 import FaqManagement from "@/features/faq/pages/FaqManagement";
 import CreatorApplicationManagement from "@/features/creator/pages/CreatorApplicationManagement";
 import CreatorApplicationDetail from "@/features/creator/pages/CreatorApplicationDetail";
-import ProductListManagement from "@/features/product/pages/ProductListManagement";
-import ProductDetailPage from "@/features/product/pages/ProductDetailPage";
+import CategoryNotice from "@/features/product/pages/CategoryNotice";
+import ProductLinkRedirect from "@/features/product/pages/ProductLinkRedirect";
+import ProductManagement from "@/features/product/pages/ProductManagement";
 import ChangeRequestManagement from "@/features/changeRequest/pages/ChangeRequestManagement";
 import ChangeRequestDetail from "@/features/changeRequest/pages/ChangeRequestDetail";
 import InquiryManagement from "@/features/inquiry/pages/InquiryManagement";
@@ -113,11 +114,15 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "list",
-            element: <ProductListManagement />,
+            element: <ProductManagement />,
+          },
+          {
+            path: "list/categories",
+            element: <CategoryNotice />,
           },
           {
             path: "list/:productId",
-            element: <ProductDetailPage />,
+            element: <ProductLinkRedirect />,
           },
           {
             path: "category",

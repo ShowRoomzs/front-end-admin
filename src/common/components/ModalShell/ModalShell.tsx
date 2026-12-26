@@ -10,7 +10,8 @@ interface ModalShellProps {
   width?: number;
   onClose: () => void;
   children: ReactNode;
-  footer: ReactNode;
+  /** 비우면 버튼 줄이 없다(보기만 하는 창 — 닫기는 X · Esc) */
+  footer?: ReactNode;
   /** 본문 최대 높이를 넘기면 본문만 스크롤된다(시안 C5 표준 조항 전문) */
   bodyClassName?: string;
 }
@@ -65,6 +66,9 @@ export function ModalShell(props: ModalShellProps) {
     // 닫는 경로는 헤더 X · [취소] 버튼 · Esc 세 가지로 충분하다.
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className="max-h-[90vh] overflow-hidden rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]"
         style={{ width }}
       >
@@ -84,9 +88,11 @@ export function ModalShell(props: ModalShellProps) {
         >
           {children}
         </div>
-        <div className="flex justify-end gap-2 border-t border-sz-n-200 px-[22px] py-3.5">
-          {footer}
-        </div>
+        {footer && (
+          <div className="flex justify-end gap-2 border-t border-sz-n-200 px-[22px] py-3.5">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

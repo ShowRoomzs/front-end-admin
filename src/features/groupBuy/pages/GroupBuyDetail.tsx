@@ -20,6 +20,7 @@ import {
   OrderClosureCard,
   SettlementPreviewCard,
 } from "@/features/groupBuy/components/detail/AdminRail";
+import { productPath } from "@/features/product/constants/params";
 import { GbBadge } from "@/features/groupBuy/components/shared/GbParts";
 import {
   ApproveOpenModal,
@@ -172,7 +173,7 @@ export default function GroupBuyDetail() {
   const openThread = (threadId: number) =>
     navigate(`${THREAD_PATH}?threadId=${threadId}`);
   const openProduct = (productId: number) =>
-    window.open(`/product/list/${productId}`, "_blank");
+    window.open(productPath(productId), "_blank");
   const goSales = () => navigate("/order/list");
   // 시안 B5a [정산 상세 보기 ↗] — 정산 행이 생겼으면 그 상세로, 아직이면 정산 관리 목록으로
   const settlementId = detail.afterEnd?.settlement?.settlementId ?? null;
