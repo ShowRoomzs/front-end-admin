@@ -1,135 +1,116 @@
-import StatusBadge from "@/common/components/StatusBadge/StatusBadge";
-import type { Columns } from "@/common/components/Table/types";
-import { formatDateOnly } from "@/common/utils/formatDate";
-import type { AdminProductListItem } from "@/features/product/services/productService";
 import {
-  getDisplayStatusBadge,
-  getGroupBuyStatusBadge,
-} from "@/features/product/utils/statusBadge";
+  PanelRowName,
+  type PanelColumn,
+} from "@/common/components/Panel/PanelTable";
+import {
+  TEXT_FAINT,
+  TEXT_OVER,
+  TEXT_QUIET,
+} from "@/common/components/Panel/panelStyle";
+import { formatDue } from "@/common/utils/dueText";
+import { formatDateOnly } from "@/common/utils/formatDate";
+import { PRODUCT_GROUP_BUY_STATUS } from "@/features/product/constants/params";
+import type {
+  AdminProductListItem,
+  ProductListSortType,
+} from "@/features/product/services/productService";
+import { displayStatusText } from "@/features/product/utils/displayStatus";
 
-/**
- * 등록/수정일은 **1열로 통합**한다 — 최신 날짜 + "(등록)"/"(수정)" 표기(§12-1).
- * 수정된 적이 없으면 등록일만 뜬다.
- */
-function renderTimestamp(record: AdminProductListItem) {
-  const isModified =
-    !!record.modifiedAt && record.modifiedAt !== record.createdAt;
-  const date = isModified ? record.modifiedAt : record.createdAt;
+type Column = PanelColumn<AdminProductListItem>;
 
-  return (
-    <span className="text-[11px] text-sz-n-500">
-      {formatDateOnly(date)} {isModified ? "(수정)" : "(등록)"}
-    </span>
-  );
+/** 맨 오른쪽 열 — 정렬에 따라 재고 · 수정일 · 등록일로 바뀐다 */
+const LAST_COLUMN: Record<
+  ProductListSortType,
+  Pick<Column, "header" | "render">
+> = {
+  STOCK_ASC: {
+    header: "재고",
+    render: ({ stock }) =>
+      stock ? stock.toLocaleString() : <span className={TEXT_FAINT}>품절</span>,
+  },
+  MODIFIED_AT: {
+    header: "수정일",
+    render: (row) => formatDateOnly(row.modifiedAt),
+  },
+  CREATED_AT: {
+    header: "등록일",
+    render: (row) => formatDateOnly(row.createdAt),
+  },
+};
+
+/** 재검토 대기만 기한이 있다 */
+function renderDue(row: AdminProductListItem) {
+  if (row.displayStatus !== "PENDING_REVIEW" || row.deletedAt) return null;
+  if (!row.reviewDueAt) return <span className={TEXT_FAINT}>준비 중</span>;
+  const due = formatDue(row.reviewDueAt);
+  return <span className={due.isOver ? TEXT_OVER : undefined}>{due.text}</span>;
 }
 
-export const PRODUCT_LIST_COLUMNS: Columns<AdminProductListItem> = [
-  {
-    key: "thumbnailUrl",
-    label: "",
-    width: 56,
-    render: (value) => {
-      const url = value as string | null;
-      return (
-        <div className="h-9 w-9 overflow-hidden rounded-[6px] bg-sz-n-200">
-          {url && (
+export function productColumns(sortType: ProductListSortType): Array<Column> {
+  return [
+    {
+      key: "name",
+      header: "상품",
+      render: (row, isSelected) => (
+        <div className="flex min-w-0 items-center gap-2.5">
+          {row.thumbnailUrl ? (
             <img
-              src={url}
+              src={row.thumbnailUrl}
               alt=""
-              className="h-full w-full object-cover"
               loading="lazy"
+              className="size-8 shrink-0 rounded-[4px] bg-sz-n-200 object-cover"
             />
+          ) : (
+            <span className="size-8 shrink-0 rounded-[4px] bg-sz-n-200" />
           )}
+          <PanelRowName name={row.name} isSelected={isSelected} />
         </div>
-      );
+      ),
     },
-  },
-  {
-    key: "name",
-    label: "상품명",
-    width: 170,
-    render: (value, record) => (
-      // 폭을 지정하지 않으면 상품명이 남는 공간을 다 먹어 브랜드 열이 밀린다(§4-7)
-      <div className="min-w-0">
-        <span
-          className="block max-w-[170px] truncate text-[13px] font-medium text-sz-n-900"
-          title={value as string}
-        >
-          {value as string}
-        </span>
-        {record.sellerProductCode && (
-          <span className="text-[11px] text-sz-n-500">
-            {record.sellerProductCode}
-          </span>
-        )}
-      </div>
-    ),
-  },
-  {
-    key: "marketName",
-    label: "브랜드",
-    width: 120,
-  },
-  {
-    key: "regularPrice",
-    label: "정가",
-    width: 90,
-    render: (value) => `${(value as number).toLocaleString()}원`,
-  },
-  {
-    key: "stock",
-    label: "재고(SKU)",
-    align: "center",
-    width: 90,
-    // 재고 0이면 숫자 없이 품절 배지만 표시한다(§3-4 · rev.4에서 숫자 제거로 확정)
-    render: (value) => {
-      const stock = value as number | null | undefined;
-      // == 로 null·undefined를 함께 걸러야 한다 — 조합이 없는 상품은 서버가 값을 안 준다
-      if (stock == null) {
-        return "—";
-      }
-      if (stock === 0) {
+    {
+      key: "marketName",
+      header: "브랜드",
+      width: 98,
+      render: (row) => <span title={row.marketName}>{row.marketName}</span>,
+    },
+    {
+      key: "displayStatus",
+      header: "진열 상태",
+      width: 92,
+      render: (row) => {
+        const isQuiet =
+          row.deletedAt !== null ||
+          row.displayStatus === "DISPLAY" ||
+          row.displayStatus === "HIDE_REQUEST";
         return (
-          <StatusBadge variant="neutral" hideDot>
-            품절
-          </StatusBadge>
+          <span className={isQuiet ? TEXT_QUIET : undefined}>
+            {displayStatusText(row.displayStatus, row.deletedAt)}
+          </span>
         );
-      }
-      return stock.toLocaleString();
+      },
     },
-  },
-  {
-    key: "displayStatus",
-    label: "진열 상태",
-    align: "center",
-    width: 110,
-    render: (_value, record) => {
-      const { variant, label } = getDisplayStatusBadge(
-        record.displayStatus,
-        record.deletedAt
-      );
-      return <StatusBadge variant={variant}>{label}</StatusBadge>;
+    {
+      key: "due",
+      header: "기한",
+      width: 82,
+      render: renderDue,
     },
-  },
-  {
-    key: "groupBuyStatus",
-    label: "공구 상태",
-    align: "center",
-    width: 100,
-    render: (_value, record) => {
-      const { variant, label } = getGroupBuyStatusBadge(record.groupBuyStatus);
-      return (
-        <StatusBadge variant={variant} hideDot>
-          {label}
-        </StatusBadge>
-      );
+    {
+      key: "groupBuy",
+      header: "공구",
+      width: 68,
+      render: (row) =>
+        row.groupBuyStatus === "NOT_CONNECTED" ? (
+          <span className={TEXT_QUIET}>없음</span>
+        ) : (
+          PRODUCT_GROUP_BUY_STATUS[row.groupBuyStatus]
+        ),
     },
-  },
-  {
-    key: "createdAt",
-    label: "등록/수정일",
-    align: "center",
-    width: 130,
-    render: (_value, record) => renderTimestamp(record),
-  },
-];
+    {
+      key: "last",
+      width: 106,
+      align: "right",
+      ...LAST_COLUMN[sortType],
+    },
+  ];
+}

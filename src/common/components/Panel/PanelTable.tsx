@@ -1,0 +1,248 @@
+import { FOCUS_RING_INSET } from "@/common/components/Panel/panelStyle";
+import { cn } from "@/lib/utils";
+import { useEffect, useRef } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+
+export interface PanelColumn<R> {
+  key: string;
+  header: ReactNode;
+  /** px. 비우면 남는 폭을 모두 쓴다(이름 열 하나만 비운다) */
+  width?: number;
+  align?: "right";
+  render: (row: R, isSelected: boolean) => ReactNode;
+}
+
+interface PanelTableProps<R> {
+  columns: Array<PanelColumn<R>>;
+  rows: Array<R>;
+  rowKey: (row: R) => number;
+  selectedKey: number | null;
+  onSelect: (key: number) => void;
+  /** 줄이 없을 때(불러오는 중 · 빈 목록 · 오류) 표 대신 그린다 */
+  placeholder: ReactNode;
+  /** 값이 바뀌면 맨 위로 되돌린다 — 탭 · 검색 · 정렬 · 쪽을 이어 붙인 문자열 */
+  scrollKey: string;
+}
+
+/**
+ * 시안 `.mt.m2` — 줄 52px · 머리 36px 고정 · 표 안에서만 스크롤.
+ * 줄을 누르거나 위 · 아래 화살표로 옮기면 오른쪽 요약이 바뀐다.
+ */
+export function PanelTable<R>(props: PanelTableProps<R>) {
+  const {
+    columns,
+    rows,
+    rowKey,
+    selectedKey,
+    onSelect,
+    placeholder,
+    scrollKey,
+  } = props;
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [scrollKey]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: R) => {
+    // 줄 안의 링크 · 버튼에서 누른 키는 그 요소의 것이다
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSelect(rowKey(row));
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const next = (
+      event.key === "ArrowDown"
+        ? event.currentTarget.nextElementSibling
+        : event.currentTarget.previousElementSibling
+    ) as HTMLTableRowElement | null;
+    if (!next) return;
+    next.focus();
+    onSelect(Number(next.dataset.key));
+  };
+
+  if (rows.length === 0) {
+    return <div className="flex min-h-0 flex-1 flex-col">{placeholder}</div>;
+  }
+
+  return (
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
+        <colgroup>
+          {columns.map((column) => (
+            <col
+              key={column.key}
+              style={column.width ? { width: column.width } : undefined}
+            />
+          ))}
+        </colgroup>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th
+                key={column.key}
+                scope="col"
+                className={cn(
+                  "sticky top-0 z-[1] h-9 whitespace-nowrap border-b border-sz-n-200 bg-sz-n-50 px-2.5 text-left text-[12px] font-medium text-sz-n-600 first:pl-5 last:pr-5",
+                  column.align === "right" && "text-right"
+                )}
+              >
+                {column.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const key = rowKey(row);
+            const isSelected = key === selectedKey;
+            return (
+              <tr
+                key={key}
+                data-key={key}
+                tabIndex={0}
+                aria-selected={isSelected}
+                onClick={() => onSelect(key)}
+                onKeyDown={(event) => handleKeyDown(event, row)}
+                className={cn(
+                  "cursor-pointer scroll-mt-9",
+                  FOCUS_RING_INSET,
+                  isSelected ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
+                )}
+              >
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={cn(
+                      "h-[52px] overflow-hidden text-ellipsis whitespace-nowrap border-b border-sz-n-100 px-2.5 tabular-nums text-sz-n-900 first:pl-5 last:pr-5",
+                      column.align === "right" && "text-right"
+                    )}
+                  >
+                    {column.render(row, isSelected)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** 이름 열 글자 — 600 · 고른 줄은 파랑. 길면 …로 줄이고 마우스를 올리면 전체가 보인다 */
+export function PanelRowName(props: { name: string; isSelected: boolean }) {
+  const { name, isSelected } = props;
+
+  return (
+    <b
+      title={name}
+      className={cn(
+        "min-w-0 truncate font-semibold",
+        isSelected && "text-sz-accent-600"
+      )}
+    >
+      {name}
+    </b>
+  );
+}
+
+const PAGE_BTN = `h-7 min-w-7 rounded-[6px] px-1.5 text-[13px] tabular-nums ${FOCUS_RING_INSET}`;
+
+/** 처음 · 끝 · 지금 쪽 앞뒤 2쪽 — 사이가 비면 null(…) */
+function pageItems(current: number, last: number) {
+  const items: Array<number | null> = [];
+  for (let page = 1; page <= last; page += 1) {
+    if (page === 1 || page === last || Math.abs(page - current) <= 2) {
+      items.push(page);
+    } else if (items[items.length - 1] !== null) {
+      items.push(null);
+    }
+  }
+  return items;
+}
+
+/** 시안 `.pg` — 표 아래 쪽 번호(48px · 가운데). 한 쪽뿐이어도 1을 그린다 */
+export function PanelPager(props: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) {
+  const { page, onChange } = props;
+  const last = Math.max(1, props.totalPages);
+
+  return (
+    <div className="flex h-12 shrink-0 items-center justify-center border-t border-sz-n-200 px-5">
+      <nav aria-label="쪽" className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="이전 쪽"
+          disabled={page <= 1}
+          onClick={() => onChange(page - 1)}
+          className={cn(
+            PAGE_BTN,
+            "cursor-pointer text-sz-n-900 hover:bg-sz-n-100 disabled:cursor-default disabled:bg-transparent disabled:text-sz-n-400"
+          )}
+        >
+          ‹
+        </button>
+        {pageItems(page, last).map((item, index) =>
+          item === null ? (
+            <span key={`gap-${index}`} className="px-1 text-sz-n-400">
+              …
+            </span>
+          ) : (
+            <button
+              key={item}
+              type="button"
+              aria-current={item === page ? "page" : undefined}
+              onClick={() => item !== page && onChange(item)}
+              className={cn(
+                PAGE_BTN,
+                item === page
+                  ? "cursor-default bg-sz-accent-50 font-semibold text-sz-accent-600"
+                  : "cursor-pointer text-sz-n-900 hover:bg-sz-n-100"
+              )}
+            >
+              {item}
+            </button>
+          )
+        )}
+        <button
+          type="button"
+          aria-label="다음 쪽"
+          disabled={page >= last}
+          onClick={() => onChange(page + 1)}
+          className={cn(
+            PAGE_BTN,
+            "cursor-pointer text-sz-n-900 hover:bg-sz-n-100 disabled:cursor-default disabled:bg-transparent disabled:text-sz-n-400"
+          )}
+        >
+          ›
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+/** 시안 `.em0` — 표나 요약 자리 가운데의 빈 상태 · 오류 */
+export function PanelEmpty(props: {
+  title?: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  const { title, children, action } = props;
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-10 pb-[60px] text-center text-[13px] leading-[1.6] text-sz-n-600">
+      {title && (
+        <b className="text-[15px] font-semibold text-sz-n-900">{title}</b>
+      )}
+      {children && <span>{children}</span>}
+      {action}
+    </div>
+  );
+}

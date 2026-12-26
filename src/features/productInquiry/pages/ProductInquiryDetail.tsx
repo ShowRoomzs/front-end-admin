@@ -8,6 +8,7 @@ import RecordNav from "@/common/components/RecordNav/RecordNav";
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge";
 import ThreadMessage from "@/common/components/ThreadMessage/ThreadMessage";
 import { formatDateTimeShort } from "@/common/utils/formatDate";
+import { productPath } from "@/features/product/constants/params";
 import DecisionModal from "@/features/productInquiry/components/DecisionModal/DecisionModal";
 import {
   PRODUCT_INQUIRY_DELETE_REASONS,
@@ -211,7 +212,7 @@ export default function ProductInquiryDetail() {
             <FieldRow label="상품">
               {detail.productName}{" "}
               <InlineLink
-                onClick={() => navigate(`/product/list/${detail.productId}`)}
+                onClick={() => navigate(productPath(detail.productId))}
               >
                 상품 상세 보기
               </InlineLink>
