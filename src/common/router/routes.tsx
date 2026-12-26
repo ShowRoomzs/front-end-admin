@@ -20,8 +20,7 @@ import FaqManagement from "@/features/faq/pages/FaqManagement";
 import CreatorApplicationReviewPage from "@/features/creator/pages/CreatorApplicationReviewPage";
 import ProductListManagement from "@/features/product/pages/ProductListManagement";
 import ProductDetailPage from "@/features/product/pages/ProductDetailPage";
-import ChangeRequestManagement from "@/features/changeRequest/pages/ChangeRequestManagement";
-import ChangeRequestDetail from "@/features/changeRequest/pages/ChangeRequestDetail";
+import ChangeRequestReviewPage from "@/features/changeRequest/pages/ChangeRequestReviewPage";
 import InquiryManagement from "@/features/inquiry/pages/InquiryManagement";
 import InquiryDetail from "@/features/inquiry/pages/InquiryDetail";
 import ProductInquiryManagement from "@/features/productInquiry/pages/ProductInquiryManagement";
@@ -97,11 +96,11 @@ export const mainRoutes: Array<RouteObject> = [
           // 입점 관리(변경 요청) — 브랜드가 요청한 사업자 정보·정산 계좌 변경 검토
           {
             path: "change-requests",
-            element: <ChangeRequestManagement />,
+            element: <ChangeRequestReviewPage />,
           },
           {
             path: "change-requests/:id",
-            element: <ChangeRequestDetail />,
+            element: <ChangeRequestReviewPage />,
           },
         ],
       },

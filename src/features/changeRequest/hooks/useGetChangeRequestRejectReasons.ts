@@ -13,13 +13,11 @@ import { useQuery } from "@tanstack/react-query";
  * 세션 내내 캐시한다.
  */
 export function useGetChangeRequestRejectReasons(
-  type: ChangeRequestType | undefined,
-  enabled: boolean
+  type: ChangeRequestType
 ) {
   return useQuery({
     queryKey: [CHANGE_REQUEST_REJECT_REASONS_QUERY_KEY, type],
-    queryFn: () => changeRequestService.getChangeRequestRejectReasons(type!),
-    enabled: enabled && Boolean(type),
+    queryFn: () => changeRequestService.getChangeRequestRejectReasons(type),
     staleTime: Infinity,
   });
 }
