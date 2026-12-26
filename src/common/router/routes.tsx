@@ -5,8 +5,7 @@ import PlaceholderPage from "@/common/components/PlaceholderPage";
 import CategoryManagement from "@/features/category/pages/CategoryManagement";
 import ConsumerManagement from "@/features/consumer/pages/ConsumerManagement";
 import ConsumerDetail from "@/features/consumer/pages/ConsumerDetail";
-import SellerRegistrationManagement from "@/features/seller/pages/SellerRegistrationManagement";
-import SellerRegistrationDetail from "@/features/seller/pages/SellerRegistrationDetail";
+import SellerRegistrationReview from "@/features/seller/pages/SellerRegistrationReview";
 import BrandMemberList from "@/features/brandMember/pages/BrandMemberList";
 import BrandMemberDetail from "@/features/brandMember/pages/BrandMemberDetail";
 import InfluencerMemberList from "@/features/influencerMember/pages/InfluencerMemberList";
@@ -81,11 +80,11 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "registration",
-            element: <SellerRegistrationManagement />,
+            element: <SellerRegistrationReview />,
           },
           {
             path: "registration/:id",
-            element: <SellerRegistrationDetail />,
+            element: <SellerRegistrationReview />,
           },
           // 브랜드 회원 목록 · 상세(ui-admin-14 · 15 rev.7)
           {

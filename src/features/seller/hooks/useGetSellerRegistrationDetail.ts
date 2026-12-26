@@ -2,9 +2,10 @@ import { SELLER_REGISTRATION_DETAIL_QUERY_KEY } from "@/features/seller/constant
 import { sellerService } from "@/features/seller/services/sellerService";
 import { useQuery } from "@tanstack/react-query";
 
-export function useGetSellerRegistrationDetail(sellerId: number) {
+export function useGetSellerRegistrationDetail(applicationId: number | null) {
   return useQuery({
-    queryKey: [SELLER_REGISTRATION_DETAIL_QUERY_KEY, sellerId],
-    queryFn: () => sellerService.getSellerRegistrationDetail(sellerId),
+    queryKey: [SELLER_REGISTRATION_DETAIL_QUERY_KEY, applicationId],
+    queryFn: () => sellerService.getSellerRegistrationDetail(applicationId!),
+    enabled: applicationId !== null,
   });
 }
