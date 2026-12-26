@@ -55,7 +55,6 @@ export interface SellerRegistrationListResponse {
 
 /**
  * 반려 사유 유형 — 백엔드 RejectionReasonType enum과 일치해야 한다.
- * 백엔드는 6종을 정의하지만 UI에는 4종만 노출한다(기능요구사항 v0.8 §5).
  */
 export type RejectionReason =
   | "BUSINESS_REG_NUMBER_MISMATCH"
@@ -192,7 +191,9 @@ export const sellerService = {
   ) => {
     const { data: response } = await apiInstance.patch(
       `/admin/sellers/${sellerId}/status`,
-      data
+      data,
+      // 실패 알림은 심사 화면이 한 번만 띄운다(이미 처리된 신청이면 문구가 다르다)
+      { suppressErrorToast: true }
     );
 
     return response;
