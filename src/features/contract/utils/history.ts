@@ -254,6 +254,15 @@ function toServerHistoryItems(
         processorName: detail ? `${actor} · 사유: ${detail}` : actor,
       };
     }
+    // 해지 요청 반려 — 반려 사유(note)를 해지 · 취소와 같은 자리(메타 줄)에 붙인다
+    if (entry.eventType === "TERMINATION_REQUEST_REJECTED") {
+      return {
+        label,
+        processedAt: entry.occurredAt,
+        tone: HISTORY_TONE[entry.eventType] ?? "muted",
+        processorName: detail ? `${actor} · 사유: ${detail}` : actor,
+      };
+    }
     // 시안 B7 「해지 요청 · 운영팀 채널 / 무드코스메틱 · 상대방 동의 확인」 — 사유는 레일에 있다.
     // 동의 확인은 해지 처리 때 운영자가 체크한 사실이라 해지된 계약에서만 붙인다
     if (entry.eventType === "TERMINATION_REQUESTED") {

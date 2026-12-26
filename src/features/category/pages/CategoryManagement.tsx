@@ -3,10 +3,12 @@ import {
   useGetCategory,
 } from "@/features/category/hooks/useGetCategory";
 import CategoryCollapse from "@/features/category/components/CategoryCollapse/CategoryCollapse";
+import MoveProductsModal from "@/features/category/components/MoveProductsModal/MoveProductsModal";
 import { useCallback, useState, useEffect } from "react";
-import type {
-  Category,
-  CategoryFilter,
+import {
+  categoryService,
+  type Category,
+  type CategoryFilter,
 } from "@/features/category/services/categoryService";
 import { Button } from "@/components/ui/button";
 import { PlusIcon } from "lucide-react";
@@ -30,6 +32,9 @@ export default function CategoryManagement() {
 
   const [lastIdMapping, setLastIdMapping] =
     useState<Map<number | string, number | string>>();
+
+  const [moveSource, setMoveSource] = useState<Category | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
 
   useEffect(() => {
     if (categories) {
@@ -159,6 +164,42 @@ export default function CategoryManagement() {
     [addCategory, localCategories]
   );
 
+  // 옛 카테고리 상품 옮기기(12-22) — [저장] 대기열과 달리 바로 반영된다. 옮긴 뒤 목록을 다시 읽으면 저장하지 않은 변경이
+  // 화면에서 사라지므로 대기열이 비어 있을 때만 연다
+  const handleClickMoveProducts = useCallback(
+    (category: Category) => {
+      if (queue.length > 0) {
+        toast.error("저장하지 않은 변경이 있습니다. 먼저 저장해 주세요.");
+        return;
+      }
+      setMoveSource(category);
+    },
+    [queue.length]
+  );
+
+  const handleMoveProducts = useCallback(
+    async (targetCategoryId: number) => {
+      if (!moveSource) {
+        return;
+      }
+      setIsMoving(true);
+      try {
+        const { movedCount } = await categoryService.moveProducts(
+          Number(moveSource.categoryId),
+          targetCategoryId
+        );
+        toast.success(`상품 ${movedCount}개를 옮겼습니다.`);
+        setMoveSource(null);
+        queryClient.invalidateQueries({ queryKey: CATEGORY_QUERY_KEY });
+      } catch {
+        // 안내는 공용 토스트가 한다 — 창은 열어 두고 다시 고르게 한다
+      } finally {
+        setIsMoving(false);
+      }
+    },
+    [moveSource]
+  );
+
   if (!categories) {
     return <div>Loading...</div>;
   }
@@ -188,9 +229,19 @@ export default function CategoryManagement() {
         onRemove={handleRemove}
         onChange={handleChange}
         onAddChild={handleAddChildCategory}
+        onMoveProducts={handleClickMoveProducts}
         items={localCategories}
         idMapping={lastIdMapping}
       />
+      {moveSource && (
+        <MoveProductsModal
+          source={moveSource}
+          categories={categories}
+          isPending={isMoving}
+          onClose={() => setMoveSource(null)}
+          onConfirm={handleMoveProducts}
+        />
+      )}
     </div>
   );
 }

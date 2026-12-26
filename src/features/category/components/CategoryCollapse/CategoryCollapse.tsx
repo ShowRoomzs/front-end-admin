@@ -20,11 +20,14 @@ interface CategoryCollapseProps {
   ) => void;
   onRemove: (category: Category) => void;
   onAddChild: (category: Category, depth: number) => void;
+  /** 옛 카테고리의 [상품 옮기기](12-22) */
+  onMoveProducts: (category: Category) => void;
   idMapping?: Map<number | string, number | string>;
 }
 
 export default function CategoryCollapse(props: CategoryCollapseProps) {
-  const { items, onChange, onRemove, onAddChild, idMapping } = props;
+  const { items, onChange, onRemove, onAddChild, onMoveProducts, idMapping } =
+    props;
   const [filterModalConfig, setFilterModalConfig] = useState<{
     isOpen: boolean;
     categoryId: number | string | null;
@@ -390,6 +393,7 @@ export default function CategoryCollapse(props: CategoryCollapseProps) {
             onChange={handleChangeName}
             onRemoveCategory={handleRemoveCategory}
             onClickAddFilter={handleClickAddFilter}
+            onClickMoveProducts={onMoveProducts}
             isLeaf
           />
         )}
@@ -401,6 +405,7 @@ export default function CategoryCollapse(props: CategoryCollapseProps) {
             onAddCategory={handleAddCategory}
             onRemoveCategory={handleRemoveCategory}
             onClickAddFilter={handleClickAddFilter}
+            onClickMoveProducts={onMoveProducts}
             onClickAddImage={handleClickAddImage}
           />
         )}

@@ -19,10 +19,16 @@ interface StatusBadgeDescriptor {
  * 미진열이 danger(빨강)인 것은 §9 상태색 4원칙의 **공식 예외**다 —
  * "종료·취소"가 아니라 "소비자 노출이 실제로 막힌, 운영자가 즉시 인지해야 할 문제 상태"로 본다.
  * 반면 미진열(요청)은 브랜드가 스스로 요청한 것이라 문제 상황이 아니므로 neutral을 쓴다.
+ *
+ * 브랜드가 삭제한 상품(12-22)은 서버 상태가 HIDDEN이지만 되돌릴 수 없는 종결이라 「삭제됨」 neutral로 덮는다.
  */
 export function getDisplayStatusBadge(
-  status: ProductDisplayStatus
+  status: ProductDisplayStatus,
+  deletedAt?: string | null
 ): StatusBadgeDescriptor {
+  if (deletedAt) {
+    return { variant: "neutral", label: "삭제됨" };
+  }
   const label = PRODUCT_DISPLAY_STATUS[status];
 
   switch (status) {

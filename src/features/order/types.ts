@@ -347,6 +347,8 @@ export interface AdminOrderAdditionalPayment {
 export interface AdminOrderShipping {
   shipDueAt: string | null;
   shipDueBusinessDays: number;
+  /** 발송 기한 멈춤 — 취소 요청 검토 중(12-20 L-1). 그동안 `shipDueAt`은 멈추기 전 값이고 기한 경과로 세지 않는다 */
+  shipDuePaused: boolean;
   shipOverdue: boolean;
   overdueNoticeCount: number;
   /** 마지막 자동 알림 시각 — 알림 전이면 null */

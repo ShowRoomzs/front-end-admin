@@ -14,6 +14,7 @@ import type {
   AdminContractSignatureRequest,
   AdminContractSummary,
   AdminContractTerminateRequest,
+  AdminContractTerminationRejectRequest,
   ContractDocumentType,
 } from "@/features/contract/types";
 
@@ -114,6 +115,18 @@ export const adminContractService = {
   ) => {
     const { data } = await apiInstance.post<AdminContractProcessResponse>(
       `${BASE}/${contractId}/terminate`,
+      body
+    );
+    return data;
+  },
+
+  /** 해지 요청 반려(12-20 Y-8) — 이미 닫힌 요청이면 409 CONTRACT_TERMINATION_REQUEST_NOT_PENDING */
+  rejectTerminationRequest: async (
+    contractId: number,
+    body: AdminContractTerminationRejectRequest
+  ) => {
+    const { data } = await apiInstance.post<AdminContractProcessResponse>(
+      `${BASE}/${contractId}/termination-request/reject`,
       body
     );
     return data;

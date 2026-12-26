@@ -3,10 +3,11 @@ import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
 import { fileNameFromDisposition } from "@/features/settlement/utils/apiError";
 import {
   LEGACY_RESIDENT_NUMBER_MISSING,
-  SETTLEMENT_ROW_TABS,
+  PARTY_FILTER_TABS,
 } from "@/features/settlement/constants/params";
 import type {
   BrandInvoicePayload,
+  CashReceiptOverdueItem,
   ClawbackListItem,
   EvidenceListItem,
   RedistributePayload,
@@ -21,7 +22,8 @@ import type {
 /**
  * 어드민 정산 관리 — `/v1/admin/settlements`(백엔드 AdminSettlementController · 44 어드민 설계서 7절).
  *
- * - 목록은 탭 하나의 엔드포인트다 — 정산 탭은 정산 행, `EVIDENCE`는 증빙 문서 행, `CLAWBACK`은 차감 행.
+ * - 목록은 탭 하나의 엔드포인트다 — 정산 탭은 정산 행, `EVIDENCE`는 증빙 문서 행,
+ *   `CASH_RECEIPT_OVERDUE`는 현금영수증 미제출 행, `CLAWBACK`은 차감 행.
  * - 쓰기 3종(M3 · M4 · M5)은 갱신된 상세를 돌려준다. 실패 문구는 화면이 에러 코드로 직접 그리므로
  *   공용 토스트를 끈다(`suppressErrorToast`).
  * - 공구 쪽 `POST /admin/group-buys/{id}/settlement/confirm`은 폐기된 「운영자 확정」 흐름이라 쓰지 않는다.
@@ -63,16 +65,15 @@ function withoutLegacyEvidence(
 /**
  * 고정 정렬 탭은 sort를 보내지 않는다(서버도 무시한다) — 증빙 탭은 「항목별」(EVIDENCE_TYPE)만 보낸다 ·
  * 증빙 탭은 검색을 받지 않는다 ·
- * 브랜드 · 인플루언서 필터(`marketId` · `creatorId`)는 서버가 정산 탭에만 건다(58 계획 5-31 · 2026-11-15)
- * — 증빙 · 차감 탭에는 보내지 않는다.
+ * 브랜드 · 인플루언서 필터(`marketId` · `creatorId`)는 서버가 정산 탭 · 현금영수증 미제출 탭에만 건다 — 증빙 · 차감 탭에는 보내지 않는다.
  */
 function listQuery(params: SettlementListParams): URLSearchParams {
-  const rowTab = SETTLEMENT_ROW_TABS.includes(params.tab);
+  const partyFilter = PARTY_FILTER_TABS.includes(params.tab);
   return paramsToSearchParams({
     tab: params.tab,
     keyword: params.tab === "EVIDENCE" ? "" : params.keyword.trim(),
-    marketId: rowTab ? params.marketId : "",
-    creatorId: rowTab ? params.creatorId : "",
+    marketId: partyFilter ? params.marketId : "",
+    creatorId: partyFilter ? params.creatorId : "",
     sort:
       params.tab === "ALL" ||
       (params.tab === "EVIDENCE" && params.sort === "EVIDENCE_TYPE")
@@ -104,6 +105,16 @@ export const adminSettlementService = {
       SettlementListResponse<EvidenceListItem>
     >(BASE, { params: listQuery({ ...params, tab: "EVIDENCE" }) });
     return withoutLegacyEvidence(data);
+  },
+
+  /** 현금영수증 미제출(12.22 S-4 ⑦) — 검색 · 브랜드 · 인플루언서 필터를 모두 받는다 · 오래 지난 순 고정 */
+  getCashReceiptOverdueList: async (params: SettlementListParams) => {
+    const { data } = await apiInstance.get<
+      SettlementListResponse<CashReceiptOverdueItem>
+    >(BASE, {
+      params: listQuery({ ...params, tab: "CASH_RECEIPT_OVERDUE" }),
+    });
+    return data;
   },
 
   getClawbackList: async (params: SettlementListParams) => {

@@ -120,7 +120,7 @@ function statusRows(
       label: "재발송비",
       value: `${row.reshipFee.statusLabel}${
         row.reshipFee.status === "PENDING" && row.reshipFee.dueAt
-          ? ` · ${dDay(row.reshipFee.dueAt)}`
+          ? ` · ${row.dispute?.deadlinePaused ? "기한 멈춤" : dDay(row.reshipFee.dueAt)}`
           : ""
       }`,
     });
@@ -199,9 +199,10 @@ function statusRows(
 }
 
 /**
- * B2 인용 안내(06b rev.7 기-93) — 선불(소비자 귀책)로 신청한 반품을 인용하면 귀책이 브랜드로 바뀌어
- * 최초 배송비 차감이 취소되고 선불 반품 운임(기본 배송비 편도 정액)을 돌려준다. 원래 결제액을 넘는 부분은
- * 06c 운영자 계좌 송금이다. 착불(브랜드 귀책)로 신청한 건은 운임 정산이 없다.
+ * B2 인용 안내(06b rev.7 기-93 · 12-22 배송비 고정) — 소비자 귀책 반품을 인용하면 귀책이 브랜드로 바뀌어
+ * 통과분 환불에서 뺐던 배송비(반품 배송비 · 최초 배송비)와 소비자가 낸 운임을 돌려준다. 금액은 서버 예정액
+ * (`disputePreview`)만 적는다 — 전체 반려라 뺀 것이 없으면 전부 0이다. 원래 결제액을 넘는 부분은 06c 운영자
+ * 계좌 송금이다. 이미 브랜드 귀책인 건은 운임 정산이 없다.
  */
 function DisputeFreightNote(props: { detail: ClaimDetail }) {
   const { detail } = props;
@@ -209,30 +210,46 @@ function DisputeFreightNote(props: { detail: ClaimDetail }) {
     return <>인용하면 차감 없이 환불합니다 — 차감했던 재발송비는 환원합니다.</>;
   }
   const preview = detail.disputePreview;
+  const lines = preview
+    ? [
+        {
+          label: "반품 배송비 환원",
+          amount: preview.returnFeeRestored,
+          note: "통과분 환불에서 뺐던 금액",
+        },
+        {
+          label: "최초 배송비 환원",
+          amount: preview.initialFeeRestored,
+          note: "통과분 환불에서 뺐던 금액",
+        },
+        {
+          label: "소비자가 낸 운임 환급",
+          amount: preview.prepaidFreightRefund,
+          note: "브랜드 부담 · 다음 정산 「− 운임 정산」",
+        },
+      ].filter((line) => line.amount > 0)
+    : [];
+  if (lines.length === 0) {
+    return (
+      <>
+        인용하면 귀책이 <b>브랜드</b>로 바뀝니다 — 소비자에게서 뺀 배송비가 없어
+        따로 돌려줄 금액은 없습니다.
+      </>
+    );
+  }
   return (
     <>
-      인용하면 귀책이 <b>브랜드</b>로 바뀌어 최초 배송비 차감이 취소되고,
-      소비자가 낸 <b>선불 반품 운임</b>을 돌려줍니다(아래 운임 정산).
+      인용하면 귀책이 <b>브랜드</b>로 바뀌어 소비자가 부담한 배송비를 따로
+      돌려줍니다(아래 운임 정산).
       <span className="mt-1.5 block rounded-[4px] border border-sz-n-200 bg-white px-2 py-1.5 text-sz-n-700">
         <b className="block text-sz-n-900">운임 정산 · 소비자 → 브랜드 귀책</b>
-        최초 배송비 차감 취소 — 무료배송 주문이면 상품 금액 전액 환불
-        {preview && preview.initialFeeRestored > 0 && (
-          <>
-            {" "}
-            · 차감했던{" "}
-            <b className="tabular-nums">
-              {won(preview.initialFeeRestored)}
-            </b>{" "}
-            환원
-          </>
-        )}
-        <br />
-        선불 반품 운임{" "}
-        {preview && preview.prepaidFreightRefund > 0 ? (
-          <b className="tabular-nums">{won(preview.prepaidFreightRefund)}</b>
-        ) : null}{" "}
-        환급(기본 배송비 편도 정액) — 원래 결제액 초과분은 운영자 계좌 송금 ·
-        브랜드 부담 · 다음 정산 「− 운임 정산」
+        {lines.map((line) => (
+          <span key={line.label} className="block">
+            {line.label} <b className="tabular-nums">{won(line.amount)}</b> —{" "}
+            {line.note}
+          </span>
+        ))}
+        원래 결제액 초과분은 운영자 계좌 송금
       </span>
     </>
   );

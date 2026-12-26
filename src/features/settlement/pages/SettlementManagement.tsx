@@ -15,6 +15,7 @@ import {
 import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
 import Btn from "@/features/contract/components/shared/Btn";
 import {
+  CashReceiptOverdueTable,
   ClawbackTable,
   EvidenceTable,
   SettlementTable,
@@ -25,7 +26,9 @@ import {
   ALL_SORT_OPTIONS,
   EVIDENCE_SORT_OPTIONS,
   FIXED_SORT_LABEL,
+  INFLUENCER_DETAIL_PATH,
   PAGE_SIZES,
+  PARTY_FILTER_TABS,
   SETTLEMENT_INITIAL_PARAMS,
   SETTLEMENT_LIST_PATH,
   SETTLEMENT_NO_PREFIX,
@@ -34,6 +37,7 @@ import {
   PAYEE_LABEL,
 } from "@/features/settlement/constants/params";
 import {
+  useGetAdminCashReceiptOverdueList,
   useGetAdminClawbackList,
   useGetAdminEvidenceList,
   useGetAdminSettlementList,
@@ -83,6 +87,10 @@ const emptyText = (
   EVIDENCE: {
     title: "처리할 증빙이 없습니다",
     desc: "세금계산서 확인 · 브랜드 세금계산서 발행 건이 이 탭에 모입니다.",
+  },
+  CASH_RECEIPT_OVERDUE: {
+    title: "제출 기한이 지난 현금영수증이 없습니다",
+    desc: "지급 뒤 기한 안에 현금영수증을 올리지 않은 간이과세자 인플루언서가 이 탭에 모입니다.",
   },
   CLAWBACK: {
     title: "차감 건이 없습니다",
@@ -149,6 +157,18 @@ function toolbarLine(input: {
             {evidenceActionSplit(toolbar)}· 지급 보류{" "}
             {toolbar?.payoutBlockedCount ?? 0}건
           </TSub>
+        </>
+      );
+    case "CASH_RECEIPT_OVERDUE":
+      return (
+        <>
+          현금영수증 미제출 {b(toolbar?.count ?? total)}건{" "}
+          <TSub>
+            · 인플루언서에게 연락해 제출을 요청하세요 — 파일을 올리면 목록에서
+            빠집니다
+          </TSub>
+          {brandFilterName && <TSub> · 브랜드 {brandFilterName}</TSub>}
+          {creatorFilterName && <TSub> · 인플루언서 {creatorFilterName}</TSub>}
         </>
       );
     case "CLAWBACK": {
@@ -257,6 +277,10 @@ export default function SettlementManagement() {
   const { data: summary } = useGetAdminSettlementSummary();
   const settlementQuery = useGetAdminSettlementList(params, isSettlementRowTab);
   const evidenceQuery = useGetAdminEvidenceList(params, tab === "EVIDENCE");
+  const cashReceiptQuery = useGetAdminCashReceiptOverdueList(
+    params,
+    tab === "CASH_RECEIPT_OVERDUE"
+  );
   const clawbackQuery = useGetAdminClawbackList(params, tab === "CLAWBACK");
 
   const active: {
@@ -266,9 +290,11 @@ export default function SettlementManagement() {
   } =
     tab === "EVIDENCE"
       ? evidenceQuery
-      : tab === "CLAWBACK"
-        ? clawbackQuery
-        : settlementQuery;
+      : tab === "CASH_RECEIPT_OVERDUE"
+        ? cashReceiptQuery
+        : tab === "CLAWBACK"
+          ? clawbackQuery
+          : settlementQuery;
   const pageData: PageInfo | undefined = active.data?.pageInfo;
   const rowCount = active.data?.content.length ?? 0;
   const pageInfo = usePaginationInfo({
@@ -302,6 +328,12 @@ export default function SettlementManagement() {
   const showPager =
     rowCount > 0 && (tab === "ALL" || (pageData?.totalPages ?? 0) > 1);
   const showSizeSelect = isSettlementRowTab;
+  // 브랜드 · 인플루언서로 걸러지는 탭이면 이름을 첫 행에서 읽는다(증빙 · 차감 탭은 서버가 전체를 준다)
+  const partyRow = PARTY_FILTER_TABS.includes(tab)
+    ? tab === "CASH_RECEIPT_OVERDUE"
+      ? cashReceiptQuery.data?.content[0]
+      : settlementQuery.data?.content[0]
+    : undefined;
 
   return (
     <ListViewWrapper>
@@ -375,15 +407,12 @@ export default function SettlementManagement() {
               toolbar: active.data?.toolbar,
               summary,
               hasKeyword: keyword !== "",
-              // 정산 탭만 브랜드 · 인플루언서로 걸러진다(증빙 · 차감 탭은 서버가 전체를 준다)
-              brandFilterName:
-                isSettlementRowTab && params.marketId
-                  ? (settlementQuery.data?.content[0]?.brandName ?? null)
-                  : null,
-              creatorFilterName:
-                isSettlementRowTab && params.creatorId
-                  ? (settlementQuery.data?.content[0]?.showroomName ?? null)
-                  : null,
+              brandFilterName: params.marketId
+                ? (partyRow?.brandName ?? null)
+                : null,
+              creatorFilterName: params.creatorId
+                ? (partyRow?.showroomName ?? null)
+                : null,
             })}
           </span>
           <div className="flex items-center gap-2">
@@ -445,6 +474,14 @@ export default function SettlementManagement() {
             rows={evidenceQuery.data?.content ?? []}
             onRowClick={(row) => goDetail(row.settlementId)}
           />
+        ) : tab === "CASH_RECEIPT_OVERDUE" ? (
+          <CashReceiptOverdueTable
+            rows={cashReceiptQuery.data?.content ?? []}
+            onRowClick={(row) => goDetail(row.settlementId)}
+            onOpenCreator={(row) =>
+              navigate(`${INFLUENCER_DETAIL_PATH}/${row.creatorId}`)
+            }
+          />
         ) : tab === "CLAWBACK" ? (
           <ClawbackTable
             rows={clawbackQuery.data?.content ?? []}
@@ -485,7 +522,11 @@ export default function SettlementManagement() {
                 >
                   {keyword}
                 </span>{" "}
-                {tab === "CLAWBACK" ? "차감 건이 없습니다" : "정산이 없습니다"}
+                {tab === "CLAWBACK"
+                  ? "차감 건이 없습니다"
+                  : tab === "CASH_RECEIPT_OVERDUE"
+                    ? "미제출 건이 없습니다"
+                    : "정산이 없습니다"}
               </div>
               <div className="mt-[5px] text-[12px] text-sz-n-500">
                 {tab === "CLAWBACK"

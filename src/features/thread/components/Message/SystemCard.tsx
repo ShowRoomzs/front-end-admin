@@ -8,6 +8,7 @@ import {
   CONTRACT_DETAIL_PATH,
   GROUP_BUY_DETAIL_PATH,
   PARTY_LABEL,
+  SETTLEMENT_DETAIL_PATH,
 } from "@/features/thread/constants/params";
 import {
   BTN_SECONDARY,
@@ -19,6 +20,7 @@ import type {
   MessageCard,
   MessageItem,
   SettlementParty,
+  ThreadEventDetail,
 } from "@/features/thread/types";
 import {
   dayKey,
@@ -281,10 +283,44 @@ function ConsentRequestCard(props: { card: MessageCard }) {
           {reason && `(사유: ${reason})`}.
         </>
       )}
+      {notice.groupBuyStatusLabel &&
+        ` 공구 상태 ${notice.groupBuyStatusLabel}.`}
       <br />
       {kind && `${CARD_COPY.consentGuide[kind]} `}
       <ContractLink contractId={card.contractId} />
     </SysCard>
+  );
+}
+
+const EVENT_LINK: Record<
+  NonNullable<ThreadEventDetail["linkType"]>,
+  { path: string; label: string }
+> = {
+  CONTRACT: { path: CONTRACT_DETAIL_PATH, label: "계약 상세 ↗" },
+  GROUP_BUY: { path: GROUP_BUY_DETAIL_PATH, label: "공구 상세 ↗" },
+  SETTLEMENT: { path: SETTLEMENT_DETAIL_PATH, label: "정산 상세 ↗" },
+};
+
+/**
+ * 스레드 자동 안내(12-10 2-4) — 계약 · 공구 · 정산 · 변경 요청이 남기는 한 줄. 서버가 제목 · 본문에 같은 문장을 실어
+ * 한 번만 그린다. 할 일 표시(경고색)는 당사자의 일이라 운영팀 화면에서는 색을 쓰지 않는다.
+ */
+function ThreadEventLine(props: { card: MessageCard }) {
+  const { card } = props;
+  const event = card.event;
+  const link = event?.linkType ? EVENT_LINK[event.linkType] : null;
+  return (
+    <SysLine>
+      {event?.text ?? card.title}
+      {link && event?.linkId && (
+        <>
+          {" "}
+          <Link to={`${link.path}/${event.linkId}`} className={FLINK_CLASS}>
+            {link.label}
+          </Link>
+        </>
+      )}
+    </SysLine>
   );
 }
 
@@ -714,6 +750,15 @@ export default function SystemCard(props: {
         </SysCard>
       );
     }
+    case "THREAD_EVENT":
+      return <ThreadEventLine card={card} />;
+    case "CONNECTION_REQUEST_ACCEPTED":
+    case "PROPOSAL_SENT":
+    case "PROPOSAL_ACCEPTED":
+    case "PROPOSAL_REJECTED":
+    case "PROPOSAL_CANCELED":
+      // 어드민에는 제목만 내려온다 — 본문(content)이 제목과 같아 한 줄로만 그린다
+      return <SysLine>{card.title}</SysLine>;
     case "CONTRACT_CLOSE_CONSENT_REQUEST":
       return <ConsentRequestCard card={card} />;
     case "CONTRACT_TERMINATED":

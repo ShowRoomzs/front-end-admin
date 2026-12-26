@@ -48,6 +48,18 @@ export function useGetAdminEvidenceList(
   });
 }
 
+export function useGetAdminCashReceiptOverdueList(
+  params: SettlementListParams,
+  enabled: boolean
+) {
+  return useQuery({
+    queryKey: [SETTLEMENT_QUERY_KEYS.LIST, "CASH_RECEIPT_OVERDUE", params],
+    queryFn: () => adminSettlementService.getCashReceiptOverdueList(params),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 export function useGetAdminClawbackList(
   params: SettlementListParams,
   enabled: boolean
@@ -132,7 +144,7 @@ export function useIssueBrandInvoice(settlementId: number) {
   return { ...mutation, refresh: cache.refresh };
 }
 
-/** 목록 한 페이지의 정산 id 순서 — 증빙 · 차감 탭은 행이 문서 · 차감이라 정산 id로 모은다(중복 제거) */
+/** 목록 한 페이지의 정산 id 순서 — 증빙 · 미제출 · 차감 탭은 행이 문서 · 차감이라 정산 id로 모은다(중복 제거) */
 async function fetchSettlementIds(params: SettlementListParams) {
   const pick = <T>(
     response: SettlementListResponse<T>,
@@ -144,6 +156,12 @@ async function fetchSettlementIds(params: SettlementListParams) {
   if (params.tab === "EVIDENCE") {
     return pick(
       await adminSettlementService.getEvidenceList(params),
+      (row) => row.settlementId
+    );
+  }
+  if (params.tab === "CASH_RECEIPT_OVERDUE") {
+    return pick(
+      await adminSettlementService.getCashReceiptOverdueList(params),
       (row) => row.settlementId
     );
   }

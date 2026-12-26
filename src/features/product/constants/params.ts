@@ -50,21 +50,3 @@ export const PRODUCT_SORT_OPTIONS: Array<{
   { value: "MODIFIED_AT", label: "수정일순" },
   { value: "STOCK_ASC", label: "재고 적은순" },
 ];
-
-/** 상품정보제공고시 11필드 — 화장품 카테고리 고정, 표기 순서도 시안 그대로 */
-export const PRODUCT_NOTICE_FIELDS: Array<{ key: string; label: string }> = [
-  { key: "capacityWeight", label: "용량·중량" },
-  { key: "mainSpecs", label: "제품 주요 사양" },
-  { key: "expirationPeriod", label: "사용기한·개봉 후 사용기간" },
-  { key: "usageMethod", label: "사용방법" },
-  { key: "manufacturerSeller", label: "화장품제조업자·책임판매업자" },
-  { key: "origin", label: "제조국" },
-  { key: "ingredients", label: "전성분" },
-  {
-    key: "functionalCosmeticApproval",
-    label: "기능성 화장품 심사필 여부",
-  },
-  { key: "precautions", label: "사용 시 주의사항" },
-  { key: "qualityAssurance", label: "품질보증기준" },
-  { key: "customerServicePhone", label: "소비자상담 전화번호" },
-];

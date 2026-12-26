@@ -530,8 +530,15 @@ export function ShippingBlock(props: BlockProps) {
                 {s.shipDueAt ? (
                   <>
                     <span className={TNUM}>{formatDueFull(s.shipDueAt)}</span>
-                    {s.shipOverdue && (
-                      <b> · {shipOverdueDays(s.shipDueAt)}일 초과</b>
+                    {s.shipDuePaused ? (
+                      <span className="text-sz-warning-text">
+                        {" "}
+                        · 멈춤(취소 요청 검토 중)
+                      </span>
+                    ) : (
+                      s.shipOverdue && (
+                        <b> · {shipOverdueDays(s.shipDueAt)}일 초과</b>
+                      )
                     )}
                   </>
                 ) : (

@@ -28,7 +28,7 @@ import {
   BUSINESS_TYPE_LABEL,
   FREIGHT_DIRECTION_NOTE,
   ITEM_STATUS_TONE,
-  TAX_DOCUMENT_TONE,
+  taxDocumentTone,
 } from "@/features/settlement/constants/params";
 import { THREAD_PAGE_PATH } from "@/features/thread/constants/params";
 import type {
@@ -44,6 +44,7 @@ import type {
 } from "@/features/settlement/types";
 import {
   md,
+  mdDue,
   mdhmDue,
   minus,
   periodFull,
@@ -243,7 +244,7 @@ function breakdownFormula(detail: Detail): string {
     parts.push("+ 배송비 · 재발송비(소비자 결제분)");
   }
   if (brand.returnDeductionFee.amount > 0) {
-    parts.push("+ 반품 시 차감한 최초 배송비");
+    parts.push("+ 반품 시 차감한 배송비");
   }
   if (brand.freightAdjustment.amount !== 0) {
     parts.push("± 운임 정산(귀책 변경)");
@@ -372,7 +373,7 @@ export function BreakdownCard(props: { detail: Detail }) {
                   kind="sub"
                   label={
                     <>
-                      + 반품 시 차감한 최초 배송비{" "}
+                      + 반품 시 차감한 배송비{" "}
                       <Pb>
                         {BREAKDOWN_NOTE.returnDeductionFee}
                         {returnDeductionFee.count > 0 &&
@@ -946,8 +947,20 @@ function documentMeta(doc: TaxDocument): string | null {
     case "REJECTED":
       return `${doc.rejectReasonLabel ?? "반려"}${isCashReceipt ? "(브랜드 반려)" : ""} · 재제출 대기`;
     case "PENDING_INPUT":
-      return "인플루언서 입력 대기";
+      // 현금영수증은 지급 뒤 5일 안에 낸다(12.22 S-4) — 기한이 지나면 서버가 라벨을 「미제출」로 바꾼다
+      if (isCashReceipt && doc.dueDate) {
+        return doc.submitOverdue
+          ? `제출 기한 ${mdDue(doc.dueDate)} 지남`
+          : `인플루언서 제출 대기 · ${mdDue(doc.dueDate)}까지`;
+      }
+      return isCashReceipt ? "인플루언서 제출 대기" : "인플루언서 입력 대기";
     case "VERIFIED":
+      // 현금영수증 — 어드민 응답에는 confirmedBy(BRAND · AUTO)가 없다. 서버는 브랜드가 확인하면 verifiedBy에
+      // 판매자 id를, 자동 확인이면 null을 남기고 id가 있으면 이름을 늘 채운다(AdminOperatorResolver.namesOf) —
+      // 이름이 있으면 브랜드 확인, 없으면 자동 확인이다. 이름 자체는 운영자가 아니라서 적지 않는다
+      if (isCashReceipt) {
+        return `${md(doc.verifiedAt)} ${doc.verifiedByName ? "브랜드 확인" : "자동 확인"}`;
+      }
       // 시안 「09.05 · 김운영 등록」 — 확인 처리자(verifiedByName · 어-23)가 있으면 이름까지
       return doc.verifiedByName
         ? `${md(doc.verifiedAt)} · ${doc.verifiedByName} 확인`
@@ -1031,7 +1044,7 @@ function documentRow(doc: TaxDocument, detail: Detail): EvidenceRow {
     key: String(doc.documentId),
     ...documentTitle(doc, detail),
     amounts,
-    badge: { label: doc.statusLabel, tone: TAX_DOCUMENT_TONE[doc.status] },
+    badge: { label: doc.statusLabel, tone: taxDocumentTone(doc) },
     meta: documentMeta(doc),
     action: doc.actions.canVerify
       ? "verify"
@@ -1063,6 +1076,16 @@ function evidenceHint(detail: Detail): ReactNode {
             발행합니다 — 등록하면 파트너센터 [다운로드]가 열립니다.
           </>
         )}
+      </>
+    );
+  }
+  // 간이과세자(세금계산서 발급 불가) — 인플루언서 세금계산서 대신 지급 뒤 현금영수증을 받는다(12.20 S-1)
+  if (detail.taxDocuments.some((doc) => doc.type === "CREATOR_CASH_RECEIPT")) {
+    return (
+      <>
+        현금영수증은 <b>지급이 끝난 뒤</b> 인플루언서가 올리고{" "}
+        <b>브랜드가 확인</b>합니다 — 운영팀은 상태만 봅니다. 브랜드 세금계산서는
+        운영팀이 <b>홈택스에서 발행해 등록</b>합니다.
       </>
     );
   }

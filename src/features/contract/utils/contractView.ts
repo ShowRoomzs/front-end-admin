@@ -268,8 +268,8 @@ export function buildStepper(detail: AdminContractDetail): Array<StepChip> {
 }
 
 /**
- * C1 서명 기한 기본값(기-07) — 공구 시작일(KST) N일 전 23:55. 운영자가 확인한 뒤 모두싸인에 같은 값을 넣는다.
- * 서버 `signature.deadlineSuggestedAt`(「KST 날짜 − N일 23:55 KST」를 UTC로 · 백엔드 58 계획 1-7)을 그대로 쓴다.
+ * C1 서명 기한 기본값(기-07) — 공구 시작일(KST) N일 전 23:59. 운영자가 확인한 뒤 모두싸인에 같은 값을 넣는다.
+ * 서버 `signature.deadlineSuggestedAt`(「KST 날짜 − N일 23:59:59 KST」를 UTC로 · 12-20 K-3)을 그대로 쓴다.
  * 서버가 null이면(공구 시작 없음 · 제안값이 이미 지남) 비워 둔다.
  */
 export function suggestedDeadlineParts(

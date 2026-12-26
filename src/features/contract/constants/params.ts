@@ -109,12 +109,15 @@ export const GROUP_BUY_STATUS_LABEL: Record<string, string> = {
 };
 
 /**
- * 서명 기한 기본값(기-07) — 공구 시작 N일 전 그날 23:55. 시안 C1 「기본값 = 공구 시작 3일 전 23:55」.
+ * 서명 기한 기본값(기-07) — 공구 시작 N일 전 그날 23:59(12-20 K-3 · 이전 23:55).
  * 【잠정】 · [정책값 미정] 표기가 없는 확정값이고 서버 설정키(`contract.signature-deadline-days-before-start`
  * · `-suggest-time`)와 같은 값이다.
  */
 export const SIGNATURE_DEADLINE_DAYS_BEFORE_START = 3;
-export const SIGNATURE_DEADLINE_SUGGEST_TIME = { hour: "23", minute: "55" };
+export const SIGNATURE_DEADLINE_SUGGEST_TIME = { hour: "23", minute: "59" };
 
 /** 해지 설명 최대 길이 — 서버 `TerminateRequest.explanation` @Size(max = 1000) */
 export const TERMINATE_EXPLANATION_MAX = 1000;
+
+/** 해지 요청 반려 사유 최대 길이 — 서버 `TerminationRejectRequest.note` @Size(max = 500) */
+export const TERMINATION_REJECT_NOTE_MAX = 500;

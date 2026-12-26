@@ -5,6 +5,7 @@ import {
   DocumentsCard,
   FileSlot,
   ItemsCard,
+  ProductNoticeCard,
   TermsCard,
 } from "@/features/contract/components/detail/ContractCards";
 import ProgressCard, {
@@ -18,6 +19,7 @@ import ExpireModal from "@/features/contract/components/modals/ExpireModal";
 import RejectModal from "@/features/contract/components/modals/RejectModal";
 import SignatureSaveModal from "@/features/contract/components/modals/SignatureSaveModal";
 import TerminateModal from "@/features/contract/components/modals/TerminateModal";
+import TerminationRejectModal from "@/features/contract/components/modals/TerminationRejectModal";
 import Btn from "@/features/contract/components/shared/Btn";
 import {
   CONTRACT_LIST_PATH,
@@ -29,6 +31,7 @@ import {
   useCreateGroupBuy,
   useExpireContract,
   useRejectContract,
+  useRejectTerminationRequest,
   useTerminateContract,
   useUpdateSignatures,
   useUploadDocument,
@@ -71,6 +74,7 @@ type ModalKind =
   | "expire"
   | "cancel"
   | "terminate"
+  | "rejectTermination"
   | null;
 
 type UploadType = "SIGNED_PDF" | "AUDIT_TRAIL";
@@ -197,6 +201,7 @@ export default function ContractDetail() {
   const expire = useExpireContract();
   const cancel = useCancelContract();
   const terminate = useTerminateContract();
+  const rejectTermination = useRejectTerminationRequest();
   const upload = useUploadDocument();
 
   const goToList = useCallback(
@@ -327,11 +332,14 @@ export default function ContractDetail() {
           name={
             draftDoc?.fileName ?? `계약서_${contract.contractNumber ?? ""}.pdf`
           }
-          meta={
-            draftDoc?.sourceReviewRequestedAt
-              ? `아래 조건으로 생성 · ${formatMonthDayTime(draftDoc.sourceReviewRequestedAt)} 제출본 기준`
-              : "아래 조건으로 생성"
-          }
+          meta={[
+            "아래 조건으로 생성",
+            draftDoc?.sourceReviewRequestedAt &&
+              `${formatMonthDayTime(draftDoc.sourceReviewRequestedAt)} 제출본 기준`,
+            draftDoc?.templateVersion && `양식 ${draftDoc.templateVersion}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           action={
             <Btn variant="secondary" onClick={openDraft}>
               계약서 다운로드
@@ -408,6 +416,7 @@ export default function ContractDetail() {
           />
           <ItemsCard detail={detail} />
           <ContentCard detail={detail} />
+          <ProductNoticeCard notices={detail.productNotices} />
         </div>
 
         <StatusRail
@@ -419,6 +428,7 @@ export default function ContractDetail() {
             onExpire: () => setModal("expire"),
             onCancel: () => setModal("cancel"),
             onTerminate: () => setModal("terminate"),
+            onRejectTermination: () => setModal("rejectTermination"),
             onOpenMember: openMember,
             onOpenDraft: openDraft,
             onOpenSigned: () => openDocument("SIGNED_PDF"),
@@ -533,6 +543,41 @@ export default function ContractDetail() {
                 onSuccess: () => {
                   closeModal();
                   toast.success("직권 취소했습니다 — 양측에 통지됩니다.");
+                },
+              }
+            )
+          }
+        />
+      )}
+      {modal === "rejectTermination" && detail.terminationRequest && (
+        <TerminationRejectModal
+          detail={detail}
+          request={detail.terminationRequest}
+          isPending={rejectTermination.isPending}
+          onClose={closeModal}
+          onOpenThread={openThread}
+          onConfirm={(note) =>
+            detail.terminationRequest &&
+            rejectTermination.mutate(
+              {
+                contractId,
+                body: { requestId: detail.terminationRequest.requestId, note },
+              },
+              {
+                onSuccess: () => {
+                  closeModal();
+                  toast.success(
+                    "해지 요청을 반려했습니다 — 계약은 그대로 이어지고 양측에 알림이 갑니다."
+                  );
+                },
+                onError: (error) => {
+                  // 브랜드가 요청을 거뒀거나 다른 운영자가 먼저 처리했다 — 안내는 공용 토스트가 하고 최신 상세를 다시 읽는다
+                  if (
+                    getApiErrorCode(error) ===
+                    "CONTRACT_TERMINATION_REQUEST_NOT_PENDING"
+                  ) {
+                    closeModal();
+                  }
                 },
               }
             )

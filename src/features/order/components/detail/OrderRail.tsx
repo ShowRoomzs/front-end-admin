@@ -164,6 +164,13 @@ function statusRows(detail: AdminOrderDetail) {
       });
       rows.push({ label: "미응답 시", value: "자동 승인 · PG 환불" });
     }
+    // 취소 요청을 검토하는 동안 발송 기한이 멈춘다 — 거부 · 철회되면 남은 시간부터 다시 센다(12-20 L-1)
+    if (group.shipping.shipDuePaused) {
+      rows.push({
+        label: `발송기한${suffix}`,
+        value: "멈춤 · 취소 요청 검토 중",
+      });
+    }
     if (group.shipping.shipOverdue && group.shipping.shipDueAt) {
       rows.push({
         label: `발송기한${suffix}`,

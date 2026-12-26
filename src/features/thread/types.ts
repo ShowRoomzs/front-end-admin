@@ -45,7 +45,15 @@ export type MessageCardType =
   | "SETTLEMENT_ADJUSTMENT_WITHDRAWN"
   /** 계정 이용 정지(20a A7) — 그 아래 답글이 곧 소명이다 */
   | "ACCOUNT_SUSPENDED"
-  | "ACCOUNT_SUSPENSION_RELEASED";
+  | "ACCOUNT_SUSPENSION_RELEASED"
+  /** 연결 요청 수락 첫 카드 · 제안서 카드(12-20 5-6) — 어드민은 제목만 읽기 전용(내용은 내려오지 않는다) */
+  | "CONNECTION_REQUEST_ACCEPTED"
+  | "PROPOSAL_SENT"
+  | "PROPOSAL_ACCEPTED"
+  | "PROPOSAL_REJECTED"
+  | "PROPOSAL_CANCELED"
+  /** 스레드 자동 안내(12-10 2-4 · 12-20 E2 ~ E16) — 문장은 `event.text` */
+  | "THREAD_EVENT";
 
 export type MessageCardTone = "WARNING" | "NEUTRAL";
 
@@ -415,6 +423,8 @@ export interface NoticeDetail {
   /** [직권 중단] 이 채널의 상대 당사자 — 옛 카드 · 상대 없음이면 없다 */
   counterpartyType?: SettlementParty;
   counterpartyName?: string;
+  /** [해지 동의] 공구의 지금 상태 이름 — 공구가 아직 만들어지지 않았으면 없다(12-20 Z-6) */
+  groupBuyStatusLabel?: string;
 }
 
 /** 값이 있는 필드만 내려온다(카드 종류마다 키가 다르다) */
@@ -447,6 +457,19 @@ export interface CardAction {
   respondable: boolean;
 }
 
+/** `ThreadEventDetail` — 스레드 자동 안내 한 줄(어드민은 양쪽 공통 문장) */
+export interface ThreadEventDetail {
+  /** 「CONTRACT_SIGNED」 · 「CONTRACT_TERMINATION_REJECTED」 … — 화면은 가르지 않고 문장만 쓴다 */
+  eventCode: string;
+  /** 어느 쪽이든 할 일이 남은 안내인가 */
+  actionable: boolean;
+  text: string | null;
+  /** 운영팀 채널 안내는 null */
+  linkType: "CONTRACT" | "GROUP_BUY" | "SETTLEMENT" | null;
+  linkId: number | null;
+  linkNumber: string | null;
+}
+
 export interface MessageCard {
   cardType: MessageCardType;
   title: string;
@@ -456,6 +479,8 @@ export interface MessageCard {
   groupBuyTitle: string | null;
   detail: CardDetail | null;
   action: CardAction | null;
+  /** [스레드 자동 안내]만 — 그 밖의 카드는 null */
+  event: ThreadEventDetail | null;
 }
 
 export interface MessageItem {

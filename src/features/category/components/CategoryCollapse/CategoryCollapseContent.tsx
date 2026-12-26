@@ -1,5 +1,7 @@
 import Image from "@/common/components/Image/Image";
 import ChevronIcon from "@/common/components/Sidebar/ChevronIcon";
+import StatusBadge from "@/common/components/StatusBadge/StatusBadge";
+import { BTN_SM_SECONDARY } from "@/common/constants/buttonStyle";
 import type { CollapseAPI, CollapseItem } from "@/components/ui/collapse";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,6 +36,7 @@ interface CategoryCollapseContentProps {
   onAddCategory?: (category: Category, depth: number) => void;
   onRemoveCategory: (category: Category) => void;
   onClickAddFilter: (categoryId: number | string) => void;
+  onClickMoveProducts: (category: Category) => void;
   onClickAddImage?: (category: Category, file: File) => Promise<string>; // file url 반환
   isLeaf?: boolean;
 }
@@ -51,6 +54,7 @@ export default function CategoryCollapseContent(
     api,
     depth,
     onClickAddFilter,
+    onClickMoveProducts,
     isLeaf = false,
     onClickAddImage,
   } = props;
@@ -161,6 +165,24 @@ export default function CategoryCollapseContent(
         )}
       </div>
       <div className="flex flex-row items-center gap-2">
+        {/* 옛 카테고리(12-22) — 상품을 새 소분류로 다 옮기면 목록에서 저절로 사라진다 */}
+        {category.legacy && (
+          <>
+            <StatusBadge variant="warning" hideDot>
+              옛 카테고리
+            </StatusBadge>
+            <button
+              type="button"
+              className={BTN_SM_SECONDARY}
+              onClick={(e) => {
+                e.stopPropagation();
+                onClickMoveProducts(category);
+              }}
+            >
+              상품 옮기기
+            </button>
+          </>
+        )}
         {/* 2depth 카테고리에만 이미지 추가 버튼 표시 */}
         {hasImageDepth && (
           <Tooltip>
