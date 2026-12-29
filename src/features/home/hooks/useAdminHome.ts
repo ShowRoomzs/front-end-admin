@@ -1,3 +1,4 @@
+import { adminGroupBuyService } from "@/features/groupBuy/services/adminGroupBuyService";
 import {
   BADGES_POLL_INTERVAL,
   HOME_POLL_INTERVAL,
@@ -11,6 +12,23 @@ export function useGetAdminHome() {
   return useQuery({
     queryKey: [HOME_QUERY_KEYS.HOME],
     queryFn: adminHomeService.getHome,
+    refetchInterval: HOME_POLL_INTERVAL,
+    staleTime: 30_000,
+  });
+}
+
+/** 판매 중인 공구 — 공구 목록의 진행중 탭에서 끝나는 날이 가까운 5건 */
+export function useGetOnSaleGroupBuys() {
+  return useQuery({
+    queryKey: [HOME_QUERY_KEYS.ON_SALE],
+    queryFn: () =>
+      adminGroupBuyService.getList({
+        tab: "IN_PROGRESS",
+        keyword: "",
+        sort: "END_AT_ASC",
+        page: 1,
+        size: 5,
+      }),
     refetchInterval: HOME_POLL_INTERVAL,
     staleTime: 30_000,
   });

@@ -1,4 +1,8 @@
-import type { AdminHomeTodoRow } from "@/features/home/types";
+import type {
+  AdminHomeScheduleItem,
+  AdminHomeTarget,
+  AdminHomeTodoRow,
+} from "@/features/home/types";
 
 /*
   할 일 행 → 어드민 화면 경로.
@@ -54,30 +58,42 @@ function queuePath(row: AdminHomeTodoRow) {
     // 계약 조치 큐 4종(재발송 요청은 할 일에서 빠졌다 · 58 5-33) — CONTRACT_REVIEW → `/contract?queue=REVIEW`
     return `/contract?queue=${row.queue.slice(CONTRACT_QUEUE_PREFIX.length)}`;
   }
-  return QUEUE_PATH[row.queue] ?? MENU_PATH[row.menu] ?? null;
+  return QUEUE_PATH[row.queue] ?? MENU_PATH[row.menu] ?? "/";
 }
 
-/**
- * 행 클릭 이동 경로. 건별 행(id 있음)은 상세로, 큐 행은 필터를 건 목록으로 간다.
- * 환불은 상세 라우트가 없어 해당 탭 목록으로 보낸다.
- */
-export function todoRowPath(row: AdminHomeTodoRow): string | null {
-  const { type, id } = row.target;
-  if (id != null) {
-    switch (type) {
-      case "GROUP_BUY":
-        return `/group-buy/${id}`;
-      case "SETTLEMENT":
-        return `/settlement/group-buy/${id}`;
-      case "INQUIRY":
-        return `/support/inquiry/${id}`;
-      case "SELLER_APPLICATION":
-        return `/market/registration/${id}`;
-      case "CREATOR_APPLICATION":
-        return `/showroom/registration/${id}`;
-      default:
-        break;
-    }
+/** 한 건을 가리키는 대상의 상세 경로 — 환불은 상세 화면이 없어 null */
+function targetPath({ type, id }: AdminHomeTarget): string | null {
+  if (id == null) return null;
+  switch (type) {
+    case "GROUP_BUY":
+      return `/group-buy/${id}`;
+    case "SETTLEMENT":
+      return `/settlement/group-buy/${id}`;
+    case "INQUIRY":
+      return `/support/inquiry/${id}`;
+    case "SELLER_APPLICATION":
+      return `/market/registration/${id}`;
+    case "CREATOR_APPLICATION":
+      return `/showroom/registration/${id}`;
+    default:
+      return null;
   }
-  return queuePath(row);
+}
+
+/** 할 일 한 줄 — 건별 행은 상세로, 큐 행은 그 업무만 거른 목록으로 */
+export function todoRowPath(row: AdminHomeTodoRow): string {
+  return targetPath(row.target) ?? queuePath(row);
+}
+
+/** 일정 한 줄 — 한 건이면 상세로, 하루 한 줄로 묶은 정산 지급 · 세금계산서는 정산 목록으로 */
+export function schedulePath(item: AdminHomeScheduleItem): string {
+  const path = targetPath(item.target);
+  if (path) return path;
+  if (item.kind === "CONTRACT_SIGN_DUE") {
+    return item.target.id == null ? "/contract" : `/contract/${item.target.id}`;
+  }
+  if (item.kind === "TAX_INVOICE_DUE") {
+    return "/settlement/group-buy?tab=EVIDENCE";
+  }
+  return "/settlement/group-buy";
 }

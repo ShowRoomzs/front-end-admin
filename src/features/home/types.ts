@@ -91,13 +91,22 @@ export interface AdminHomeTodo {
   rows: Array<AdminHomeTodoRow>;
 }
 
+/** 일정 옆 상태 글자(AI-19) — 서버가 아직 내려 주지 않는다 */
+export interface ScheduleStatus {
+  text: string;
+  tone?: "warn" | "danger";
+}
+
 export type ScheduleKind =
   | "GROUP_BUY_OPEN"
   | "GROUP_BUY_END"
   | "SETTLEMENT_PAYOUT"
   | "SETTLEMENT_REVIEW_DUE"
   | "ADJUSTMENT_DEADLINE"
-  | "ADMIN_SUSPENSION_EXECUTE";
+  | "ADMIN_SUSPENSION_EXECUTE"
+  // 아래 둘은 AI-18에서 더해진다
+  | "CONTRACT_SIGN_DUE"
+  | "TAX_INVOICE_DUE";
 
 export interface AdminHomeScheduleItem {
   /** UTC 순간(`…Z`) — 한국 시각으로 계산한 일정 · 기한 */
@@ -106,7 +115,28 @@ export interface AdminHomeScheduleItem {
   title: string;
   detail: string | null;
   target: AdminHomeTarget;
+  /** AI-19 — 서버가 내려 주기 전에는 없다 */
+  status?: ScheduleStatus;
 }
+
+/** 이번 달 거래액과 최근 14일(AI-20) — 서버가 아직 내려 주지 않는다 */
+export interface HomeSales {
+  /** 이번 달 1일부터 지금까지 */
+  monthTotal: number;
+  /** 최근 14일 · 오래된 날부터. 마지막이 오늘(지금까지) */
+  days: Array<{ date: string; amount: number }>;
+}
+
+/** 판매 중인 공구의 판매 숫자(AI-21) — 서버가 아직 내려 주지 않는다 */
+export interface OnSaleCounts {
+  soldQuantity: number;
+  minQuantity: number;
+  todayOrders: number;
+}
+
+/** 할 일 칸(화면에서만 쓰는 구분) — `TODO_QUEUES`가 큐를 칸으로 나눈다 */
+export type TodoStage =
+  "CONTRACT" | "OPEN" | "SELLING" | "DELIVERY" | "SETTLEMENT" | "MEMBER";
 
 export type TodayMetricKey = "ORDERS" | "PAID_AMOUNT" | "SIGNUPS" | "CLAIMS";
 
