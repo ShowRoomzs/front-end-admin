@@ -9,6 +9,7 @@ import type {
   MemberListStatus,
   MemberListSummary,
   MemberMemo,
+  MemberTopTask,
   SanctionTerm,
   SuspensionTermPreview,
 } from "@/features/memberShared/types";
@@ -48,6 +49,8 @@ export interface AdminCreatorListItem {
   listStatusTone: string;
   withdrawalPending: boolean;
   withdrawalRequestedAt: string | null;
+  /** 서버가 내리기 전에는 값이 없다(AF-39) */
+  topTask?: MemberTopTask | null;
 }
 
 export interface AdminCreatorListResponse {

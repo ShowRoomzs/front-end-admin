@@ -72,7 +72,7 @@ export const adminCreatorService = {
   getContracts: async (creatorId: number) => {
     const { data } = await apiInstance.get<AdminCreatorContractPage>(
       `${BASE}/${creatorId}/contracts`,
-      { params: { page: 1, size: 20 } }
+      { params: { page: 1, size: 50 } }
     );
     return data;
   },
