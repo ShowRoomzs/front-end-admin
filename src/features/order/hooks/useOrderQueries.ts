@@ -4,16 +4,18 @@ import type {
   AdminOrderListQuery,
   AdminOrderSummaryQuery,
 } from "@/features/order/types";
+import { searchOrders } from "@/features/order/utils/searchOrders";
 import { sellerService } from "@/features/seller/services/sellerService";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 /** 상세 조건 셀렉트는 한 번에 받는 목록이다 — 서버 페이지 크기 상한(100) 안에서 받는다 */
 const OPTION_PAGE_SIZE = 100;
 
-export function useGetOrderList(query: AdminOrderListQuery) {
+export function useGetOrderList(query: AdminOrderListQuery, enabled = true) {
   return useQuery({
     queryKey: [ORDER_QUERY_KEYS.LIST, query],
     queryFn: () => orderService.getList(query),
+    enabled,
     // 필터를 바꿔도 표가 깜빡이며 비지 않게 이전 결과를 들고 있는다
     placeholderData: keepPreviousData,
     retry: false,
@@ -30,12 +32,12 @@ export function useGetOrderSummary(query: AdminOrderSummaryQuery) {
   });
 }
 
-/** 툴바 「처리 지연 N건」 — 06d 요약(필터 무관) */
-export function useGetOrderDelayCount(enabled: boolean) {
+/** 검색 — 기간과 조건을 쓰지 않고 전체에서 찾는다 */
+export function useGetOrderSearch(keyword: string, page: number, size: number) {
   return useQuery({
-    queryKey: [ORDER_QUERY_KEYS.DELAY_COUNT],
-    queryFn: orderService.getDelayCount,
-    enabled,
+    queryKey: [ORDER_QUERY_KEYS.LIST, "search", keyword, page, size],
+    queryFn: () => searchOrders(keyword, page, size),
+    enabled: keyword !== "",
     retry: false,
   });
 }

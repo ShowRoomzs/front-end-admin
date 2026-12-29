@@ -1,22 +1,31 @@
 import { ADMIN_CLAIM_QUERY_KEYS } from "@/features/claim/constants/queryKeys";
 import { adminClaimService } from "@/features/claim/services/adminClaimService";
-import type { ClaimListQuery, ClaimListView } from "@/features/claim/types";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type {
+  ClaimListQuery,
+  ClaimListState,
+  ClaimTab,
+} from "@/features/claim/types";
+import { hasPeriod, toClaimQuery } from "@/features/claim/utils/params";
+import { searchClaims } from "@/features/claim/utils/searchClaims";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 
-export function useGetClaimList(query: ClaimListQuery) {
+export function useGetClaimList(query: ClaimListQuery, enabled: boolean) {
   return useQuery({
     queryKey: [ADMIN_CLAIM_QUERY_KEYS.LIST, query],
-    queryFn: async (): Promise<ClaimListView> => ({
-      ...(await adminClaimService.getList(query)),
-      tab: query.tab,
-    }),
-    // 탭을 옮길 때 표가 깜빡이며 접히지 않게 직전 결과를 붙잡는다 —
-    // 붙잡은 동안엔 행이 직전 탭 것이라, 결과에 실은 tab으로 열 구성을 맞춘다(ClaimTable)
-    placeholderData: keepPreviousData,
+    queryFn: () => adminClaimService.getList(query),
+    enabled,
   });
 }
 
-/** 탭 건수 · 상단 줄 · 사이드바 배지(`disputeCount`) */
+export function useGetClaimSearch(keyword: string, page: number, size: number) {
+  return useQuery({
+    queryKey: [ADMIN_CLAIM_QUERY_KEYS.LIST, "search", keyword, page, size],
+    queryFn: () => searchClaims(keyword, page, size),
+    enabled: keyword !== "",
+  });
+}
+
+/** 단계별 건수 · 이의 건수(왼쪽 메뉴 숫자) */
 export function useGetClaimSummary() {
   return useQuery({
     queryKey: [ADMIN_CLAIM_QUERY_KEYS.SUMMARY],
@@ -25,10 +34,51 @@ export function useGetClaimSummary() {
   });
 }
 
+const SERVER_TABS: Array<ClaimTab> = [
+  "COLLECT_WAIT",
+  "COLLECTING",
+  "INSPECTION",
+  "RESHIP",
+  "REJECT_HOLD",
+  "DONE",
+  "ALL",
+];
+
+/** 칸마다의 건수 — 요약은 조건을 받지 않아, 조건이나 신청일이 걸린 칸은 목록에서 건수만 읽는다 */
+export function useClaimCounts(state: ClaimListState) {
+  const { data: summary } = useGetClaimSummary();
+  const hasFilter =
+    !!(state.type || state.reason || state.marketId || state.userId) ||
+    state.openOnly;
+  const listed = SERVER_TABS.filter((tab) => hasFilter || hasPeriod(tab));
+  const results = useQueries({
+    queries: listed.map((tab) => {
+      const query = { ...toClaimQuery(state, tab), page: 1, size: 1 };
+      return {
+        queryKey: [ADMIN_CLAIM_QUERY_KEYS.LIST, query],
+        queryFn: () => adminClaimService.getList(query),
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
+  return Object.fromEntries(
+    SERVER_TABS.map((tab) => {
+      const index = listed.indexOf(tab);
+      return [
+        tab,
+        index >= 0
+          ? results[index].data?.pageInfo.totalResults
+          : summary?.tabCounts[tab],
+      ];
+    })
+  ) as Record<ClaimTab, number | undefined>;
+}
+
 export function useGetClaimDetail(claimId: number | null) {
   return useQuery({
     queryKey: [ADMIN_CLAIM_QUERY_KEYS.DETAIL, claimId],
     queryFn: () => adminClaimService.getDetail(claimId as number),
     enabled: claimId !== null,
+    retry: false,
   });
 }

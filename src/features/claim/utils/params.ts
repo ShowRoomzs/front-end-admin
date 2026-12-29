@@ -1,71 +1,72 @@
+import { todayInKst } from "@/common/utils/dueText";
 import {
-  CLAIM_INITIAL_PARAMS,
-  CLAIM_LIST_RANGE_DAYS,
-  CLAIM_PAGE_SIZES,
-  CLAIM_SEARCH_FIELDS,
+  CLAIM_ISSUE_KIND,
+  CLAIM_MAX_DAYS,
+  CLAIM_PERIODS,
+  CLAIM_REASON_OPTIONS,
   CLAIM_SORT_OPTIONS,
   CLAIM_TABS,
   CLAIM_TYPE_OPTIONS,
 } from "@/features/claim/constants/params";
-import type { ClaimListParams, ClaimListQuery } from "@/features/claim/types";
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
+import type {
+  ClaimListParams,
+  ClaimListQuery,
+  ClaimListState,
+  ClaimTab,
+} from "@/features/claim/types";
 
-dayjs.extend(utc);
+const toId = (value: string) => (/^[1-9]\d*$/.test(value) ? value : "");
+const pick = <T extends string>(
+  value: string,
+  options: Array<{ value: T }>,
+  fallback: T
+) => options.find((option) => option.value === value)?.value ?? fallback;
 
-/**
- * 주소창에서 읽은 값은 전부 문자열이고 손으로 고칠 수도 있다 —
- * 조회·화면에 쓰기 전에 숫자로 바꾸고, 모르는 값은 기본값으로 되돌린다.
- * (`?tab=FOO`면 켜진 탭이 없어지고, page "1"과 1이 서로 다른 캐시 키가 된다)
- */
-export function normalizeClaimParams(params: ClaimListParams) {
-  const page = Number(params.page);
-  const size = Number(params.size);
-  const initial = CLAIM_INITIAL_PARAMS;
-  const next: ClaimListParams = {
-    tab: CLAIM_TABS.some((item) => item.value === params.tab)
-      ? params.tab
-      : initial.tab,
-    type: CLAIM_TYPE_OPTIONS.some((item) => item.value === params.type)
-      ? params.type
-      : initial.type,
-    searchField: CLAIM_SEARCH_FIELDS.some(
-      (item) => item.value === params.searchField
-    )
-      ? params.searchField
-      : initial.searchField,
-    keyword: params.keyword ?? "",
-    sort: CLAIM_SORT_OPTIONS.some((item) => item.value === params.sort)
-      ? params.sort
-      : initial.sort,
-    userId: /^\d+$/.test(params.userId ?? "") ? params.userId : "",
-    openOnly: params.openOnly === "true" ? "true" : "",
-    marketId: /^\d+$/.test(params.marketId ?? "") ? params.marketId : "",
-    page: Number.isInteger(page) && page > 0 ? page : initial.page,
-    size: CLAIM_PAGE_SIZES.includes(size) ? size : initial.size,
-  };
-  return next;
-}
+/** 신청일로 좁히는 칸 — 진행 중인 단계는 신청일과 상관없이 모두 보인다 */
+export const hasPeriod = (tab: string) => tab === "DONE" || tab === "ALL";
 
-/**
- * 화면 조건 → 서버 조건. 검색어는 고른 기준 하나에만 싣는다.
- * `from`은 운영자 기준(KST) 오늘에서 상한만큼 — 서버 `to` 기본값(서버 오늘)과의 간격이 상한을 넘지 않는다.
- */
-export function toClaimListQuery(params: ClaimListParams): ClaimListQuery {
-  const keyword = params.keyword.trim();
+/** 주소에서 읽은 값을 바로잡고 빈 값을 채운다 — 모르는 값을 서버에 보내면 400이다 */
+export function resolveClaimParams(params: ClaimListParams): ClaimListState {
+  const marketId = toId(params.marketId);
+  const userId = toId(params.userId);
   return {
-    tab: params.tab,
-    types: params.type ? [params.type] : undefined,
-    from: dayjs()
-      .utcOffset(9)
-      .subtract(CLAIM_LIST_RANGE_DAYS, "day")
-      .format("YYYY-MM-DD"),
-    [params.searchField]: keyword || undefined,
-    sort: params.sort || undefined,
-    userId: params.userId ? Number(params.userId) : undefined,
-    openOnly: params.openOnly === "true" || undefined,
-    marketId: params.marketId ? Number(params.marketId) : undefined,
+    tab:
+      CLAIM_TABS.find((tab) => tab === params.tab) ??
+      // 다른 화면에서 조건을 달고 왔으면 그 조건의 신청을 모두 보여 준다
+      (marketId || userId ? "ALL" : "TASK"),
+    type: pick(params.type, CLAIM_TYPE_OPTIONS, ""),
+    reason: pick(params.reason, CLAIM_REASON_OPTIONS, ""),
+    marketId,
+    period: pick(params.period, CLAIM_PERIODS, userId ? "YEAR" : "MONTH"),
+    sort: pick(params.sort, CLAIM_SORT_OPTIONS, "REQUESTED_DESC"),
+    keyword: params.keyword.trim(),
+    userId,
+    openOnly: params.openOnly === "true",
+    overdue: params.overdue === "true" && params.tab in CLAIM_ISSUE_KIND,
     page: params.page,
     size: params.size,
+  };
+}
+
+export const claimFrom = (days = CLAIM_MAX_DAYS) =>
+  todayInKst().subtract(days, "day").format("YYYY-MM-DD");
+
+/** 화면 조건 → `GET /v1/admin/claims` */
+export function toClaimQuery(
+  state: ClaimListState,
+  tab: ClaimTab
+): ClaimListQuery {
+  const days = CLAIM_PERIODS.find((item) => item.value === state.period)?.days;
+  return {
+    tab,
+    types: state.type ? [state.type] : undefined,
+    reason: state.reason || undefined,
+    from: claimFrom(hasPeriod(tab) ? days : undefined),
+    sort: state.sort,
+    marketId: state.marketId ? Number(state.marketId) : undefined,
+    userId: state.userId ? Number(state.userId) : undefined,
+    openOnly: state.openOnly || undefined,
+    page: state.page,
+    size: state.size,
   };
 }
