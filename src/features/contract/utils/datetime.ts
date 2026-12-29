@@ -1,75 +1,77 @@
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
 import utc from "dayjs/plugin/utc";
 
 dayjs.extend(utc);
+dayjs.extend(customParseFormat);
 
-/** 날짜 + 시 + 분 입력(시안 `.dt`)의 값 — date는 `YYYY-MM-DD` */
-export interface DateTimeParts {
+const SERVER_FORMAT = "YYYY-MM-DDTHH:mm:ss";
+
+/** 날짜 칸 · 시각 칸에 적힌 글자 그대로 — 「2026.08.14」 「10:05」 */
+export interface DateTimeText {
   date: string;
-  hour: string;
-  minute: string;
+  time: string;
+}
+
+export const EMPTY_DATE_TIME: DateTimeText = { date: "", time: "" };
+
+export function toDateTimeText(serverValue: string | null): DateTimeText {
+  if (!serverValue) return EMPTY_DATE_TIME;
+  const at = parseServerDateTime(serverValue);
+  return { date: at.format("YYYY.MM.DD"), time: at.format("HH:mm") };
+}
+
+export const nowText = (): DateTimeText => ({
+  date: dayjs().format("YYYY.MM.DD"),
+  time: dayjs().format("HH:mm"),
+});
+
+/** 「2026.8.4」 「20260804」 → 「2026.08.04」. 날짜가 아니면 그대로 둔다 */
+export function normalizeDate(raw: string): string {
+  const parts = /^(\d{4})\D?(\d{1,2})\D?(\d{1,2})$/.exec(raw.trim());
+  if (!parts) return raw;
+  return `${parts[1]}.${parts[2].padStart(2, "0")}.${parts[3].padStart(2, "0")}`;
+}
+
+/** 「905」 「9:05」 → 「09:05」. 시각이 아니면 그대로 둔다 */
+export function normalizeTime(raw: string): string {
+  const parts = /^(\d{1,2}):?(\d{2})$/.exec(raw.trim());
+  return parts ? `${parts[1].padStart(2, "0")}:${parts[2]}` : raw;
 }
 
 /**
- * 서버 시각 → 입력칸 값. 비어 있으면 현재 시각을 기본값으로 쓴다.
- * 분 선택지가 1분 단위라 내림하지 않는다 — 내리면 발송 직후 서명 기본값이 발송보다 일러 저장이 막힌다.
+ * 칸에 적힌 글자 → 서버로 보낼 값(UTC · 시간대 표기 없음). 날짜나 시각이 틀리면 null.
  */
-export function toParts(serverValue: string | null): DateTimeParts {
-  const base = serverValue ? parseServerDateTime(serverValue) : dayjs();
-  return {
-    date: base.format("YYYY-MM-DD"),
-    hour: String(base.hour()).padStart(2, "0"),
-    minute: String(base.minute()).padStart(2, "0"),
-  };
+export function toServerDateTime(text: DateTimeText): string | null {
+  const local = dayjs(
+    `${normalizeDate(text.date)} ${normalizeTime(text.time)}`,
+    "YYYY.MM.DD HH:mm",
+    true
+  );
+  return local.isValid() ? local.utc().format(SERVER_FORMAT) : null;
 }
 
-/**
- * 입력칸 값 → 서버 전송값. 서버는 시간대 없는 LocalDateTime을 UTC 벽시계로 저장하므로
- * 로컬 시각을 UTC로 바꿔 시간대 표기 없이 보낸다(표시 쪽 `parseServerDateTime`과 대칭).
- */
-export function toServerDateTime(parts: DateTimeParts): string | null {
-  if (!parts.date) {
-    return null;
-  }
-  const local = dayjs(`${parts.date} ${parts.hour}:${parts.minute}`);
-  if (!local.isValid()) {
-    return null;
-  }
-  return local.utc().format("YYYY-MM-DDTHH:mm:ss");
-}
-
-/** 서버 시각을 `toServerDateTime`과 같은 형식(UTC · 초 단위)으로 — 문자열 비교로 순서를 본다 */
+/** 서버 시각을 `toServerDateTime`과 같은 형식으로 — 문자열로 앞뒤를 견준다 */
 export function toServerComparable(value: string | null) {
-  return value
-    ? parseServerDateTime(value).utc().format("YYYY-MM-DDTHH:mm:ss")
-    : null;
+  return value ? parseServerDateTime(value).utc().format(SERVER_FORMAT) : null;
 }
 
-/** 같은 분인지 — 서명 현황 저장 전 변경 여부 판단용 */
+export const nowForServer = () => dayjs.utc().format(SERVER_FORMAT);
+
 export function sameMinute(a: string | null, b: string | null) {
-  if (!a || !b) {
-    return a === b;
-  }
+  if (!a || !b) return a === b;
   return parseServerDateTime(a).isSame(parseServerDateTime(b), "minute");
 }
 
-export function formatMonthDayTime(value: string | null) {
-  return value ? parseServerDateTime(value).format("MM.DD HH:mm") : "—";
+/** 「08.18 10:00」 — 없으면 「–」 */
+export function monthDayTime(value: string | null) {
+  return value ? parseServerDateTime(value).format("MM.DD HH:mm") : "–";
 }
 
-export function formatTime(value: string | null) {
-  return value ? parseServerDateTime(value).format("HH:mm") : "—";
+/** 「08.22 ~ 09.05」 */
+export function monthDayRange(startAt: string | null, endAt: string | null) {
+  if (!startAt || !endAt) return "–";
+  const format = (value: string) => parseServerDateTime(value).format("MM.DD");
+  return `${format(startAt)} ~ ${format(endAt)}`;
 }
-
-export function formatMonthDay(value: string | null) {
-  return value ? parseServerDateTime(value).format("MM.DD") : "—";
-}
-
-export const HOUR_OPTIONS = Array.from({ length: 24 }, (_, index) =>
-  String(index).padStart(2, "0")
-);
-
-export const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, index) =>
-  String(index).padStart(2, "0")
-);
