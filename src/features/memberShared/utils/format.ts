@@ -1,5 +1,5 @@
-import type { StatusBadgeVariant } from "@/common/components/StatusBadge/StatusBadge";
 import { parseServerDateTime } from "@/common/utils/formatDate";
+import type { SanctionTerm } from "@/features/memberShared/types";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 
@@ -27,16 +27,6 @@ export function eventDateTime(value: string | null | undefined): string {
   return value ? kst(value).format("YYYY.MM.DD HH:mm") : "—";
 }
 
-/** 이벤트 시각 짧게 — 08.29 14:02 */
-export function eventMonthDayTime(value: string | null | undefined): string {
-  return value ? kst(value).format("MM.DD HH:mm") : "—";
-}
-
-/** 이벤트 시각(시:분만) — 마스킹 해제 「해제됨 · 김운영 · 14:22」 */
-export function eventTime(value: string | null | undefined): string {
-  return value ? kst(value).format("HH:mm") : "—";
-}
-
 /** 이벤트 날짜 짧게 — 08.16 */
 export function eventMonthDay(value: string | null | undefined): string {
   return value ? kst(value).format("MM.DD") : "—";
@@ -50,6 +40,27 @@ export function wallDate(value: string | null | undefined): string {
 /** 기한 짧게(KST 달력) — 09.17 */
 export function wallMonthDay(value: string | null | undefined): string {
   return value ? kst(value).format("MM.DD") : "—";
+}
+
+/** 정지 기간 — 「2026.07.30 ~ 08.29」 */
+export function suspensionPeriod(
+  suspendedAt: string,
+  term: Pick<SanctionTerm, "endsOn"> | null
+): string {
+  const start = eventDate(suspendedAt);
+  if (!term?.endsOn) return `${start}부터 · 끝나는 날 없음`;
+  const isSameYear = start.slice(0, 4) === wallDate(term.endsOn).slice(0, 4);
+  return `${start} ~ ${isSameYear ? wallMonthDay(term.endsOn) : wallDate(term.endsOn)}`;
+}
+
+/** 탈퇴한 뒤 기록을 지우는 날 — 「2031.07.02까지」, 탈퇴일을 모르면 「5년 동안」 */
+export function retentionText(
+  withdrawnAt: string | null | undefined,
+  years: number
+): string {
+  return withdrawnAt
+    ? `${kst(withdrawnAt).add(years, "year").format("YYYY.MM.DD")}까지`
+    : `${years}년 동안`;
 }
 
 /** 오늘(KST) — `<input type="date">` 값 형식 YYYY-MM-DD */
@@ -74,40 +85,6 @@ export function count(value: number | null | undefined): string {
   return value === null || value === undefined
     ? "—"
     : value.toLocaleString("ko-KR");
-}
-
-/** 서버 톤 → 공용 배지 변형 */
-export function toneVariant(
-  tone: string | null | undefined
-): StatusBadgeVariant {
-  switch (tone) {
-    case "SUCCESS":
-      return "success";
-    case "INFO":
-      return "info";
-    case "WARNING":
-      return "warning";
-    case "DANGER":
-      return "danger";
-    default:
-      return "neutral";
-  }
-}
-
-/** 서버 톤 → 처리 이력 점 색(시안 `.hdot.h-*`) */
-export function toneDotClass(tone: string | null | undefined): string {
-  switch (tone) {
-    case "SUCCESS":
-      return "bg-sz-success-text";
-    case "INFO":
-      return "bg-sz-info-text";
-    case "WARNING":
-      return "bg-sz-warning-text";
-    case "DANGER":
-      return "bg-sz-danger-text";
-    default:
-      return "bg-sz-n-400";
-  }
 }
 
 /** 외부 링크 표기 — 프로토콜을 떼어 시안처럼 `glowlab.co.kr`로 */

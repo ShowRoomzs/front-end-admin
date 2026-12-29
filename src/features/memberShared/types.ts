@@ -20,9 +20,6 @@ export type MemberListSort =
   | "RECENT_JOINED"
   | "NAME_ASC";
 
-/** 서버 배지 톤 — 상태 · 이력 점 색이 이 값 하나를 읽는다 */
-export type MemberTone = "SUCCESS" | "INFO" | "WARNING" | "DANGER" | "NEUTRAL";
-
 /** 목록 표시 상태 — 회원 상태에 탈퇴 승인 대기를 얹은 값 */
 export type MemberListStatus =
   "ACTIVE" | "SUSPENDED" | "WITHDRAWAL_PENDING" | "WITHDRAWN";
@@ -102,17 +99,6 @@ export interface MemberMemo {
   editable: boolean;
   /** 내가 쓴 메모(작성자 = 요청 운영자 · 백엔드 58 5-27) — editable과 별개. 잠긴 이유 문구를 고른다 */
   mine: boolean;
-}
-
-/** 레일 · 전체 이력 모달이 그리는 한 줄 — 브랜드 · 인플루언서 이력을 이 모양으로 맞춘다 */
-export interface MemberHistoryEntry {
-  key: string;
-  label: string;
-  tone: string;
-  /** 「김운영」 · 「브랜드 본인」 · 「인플루언서 본인」 */
-  actorText: string | null;
-  detail: string | null;
-  occurredAt: string | null;
 }
 
 /** 정지 요청 — 세 회원 유형이 같은 모양(`SuspendRequest`) */

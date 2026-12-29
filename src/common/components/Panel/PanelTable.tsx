@@ -6,11 +6,14 @@ import type { KeyboardEvent, ReactNode } from "react";
 export interface PanelColumn<R> {
   key: string;
   header: ReactNode;
-  /** px. 비우면 남는 폭을 모두 쓴다(이름 열 하나만 비운다) */
+  /** px. 비우면 남는 폭을 모두 쓴다(열 하나만 비운다) */
   width?: number;
   align?: "right";
   render: (row: R, isSelected: boolean) => ReactNode;
 }
+
+/** 폭을 비운 열의 최소 폭 — 창이 좁아 이보다 줄어들면 표만 가로로 스크롤한다 */
+const FLEX_MIN_WIDTH = 100;
 
 interface PanelTableProps<R> {
   columns: Array<PanelColumn<R>>;
@@ -68,9 +71,17 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     return <div className="flex min-h-0 flex-1 flex-col">{placeholder}</div>;
   }
 
+  const minWidth = columns.reduce(
+    (sum, column) => sum + (column.width ?? FLEX_MIN_WIDTH),
+    0
+  );
+
   return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-      <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
+      <table
+        style={{ minWidth }}
+        className="w-full table-fixed border-separate border-spacing-0 text-[13px]"
+      >
         <colgroup>
           {columns.map((column) => (
             <col

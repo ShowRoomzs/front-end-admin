@@ -257,6 +257,7 @@ const SELF_TITLED_PATHS = [
   "/showroom/registration",
   "/market/list",
   "/showroom/list",
+  "/member/list",
 ];
 
 /** 상세 화면(`/market/registration/12`)도 해당 메뉴에 속한 것으로 본다 */

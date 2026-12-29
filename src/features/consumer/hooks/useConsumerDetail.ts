@@ -1,4 +1,7 @@
+import { adminClaimService } from "@/features/claim/services/adminClaimService";
+import { RECENT_CLAIM_COUNT } from "@/features/consumer/constants/detail";
 import {
+  CONSUMER_CLAIMS_QUERY_KEY,
   CONSUMER_DETAIL_QUERY_KEY,
   CONSUMER_HISTORIES_QUERY_KEY,
   CONSUMER_MEMOS_QUERY_KEY,
@@ -9,11 +12,13 @@ import {
 import { consumerDetailService } from "@/features/consumer/services/consumerDetailService";
 import type {
   ConsumerDetail,
+  ConsumerHistoryItem,
   ConsumerReleaseRequest,
   ConsumerStatusResult,
   ConsumerSuspendRequest,
   ConsumerUnmaskRequest,
 } from "@/features/consumer/types/consumerDetail";
+import { useMemberHistories } from "@/features/memberShared/hooks/useMemberHistories";
 import {
   useMutation,
   useQuery,
@@ -21,13 +26,17 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
+/** 한 번에 받는 진행 중 반품 · 교환 */
+const OPEN_CLAIM_SIZE = 100;
+
 const detailKey = (userId: number) => [CONSUMER_DETAIL_QUERY_KEY, userId];
 
-export function useConsumerDetail(userId: number) {
+/** 아직 고른 소비자가 없으면 `null` */
+export function useConsumerDetail(userId: number | null) {
   return useQuery({
-    queryKey: detailKey(userId),
-    queryFn: () => consumerDetailService.getDetail(userId),
-    enabled: Number.isFinite(userId) && userId > 0,
+    queryKey: detailKey(userId ?? 0),
+    queryFn: () => consumerDetailService.getDetail(userId as number),
+    enabled: userId !== null && Number.isFinite(userId) && userId > 0,
     /*
       마스킹 해제 상태는 이 운영자의 세션에 묶인 값이라, 창을 다시 볼 때마다 몰래 다시 부르면
       카운트다운이 서버 남은 초로 튀어 버린다. 갱신은 조치 · 만료 시점에만 명시적으로 한다.
@@ -47,22 +56,58 @@ export function useConsumerReasonOptions(enabled: boolean) {
   });
 }
 
-/** 처리 이력 전체 — 상세가 실은 최신 5건보다 많을 때만 */
-export function useConsumerHistories(userId: number, enabled: boolean) {
+/** 처리 이력 — 메모를 쓰고 고친 기록은 뺀다 */
+export function useConsumerHistories(detail: ConsumerDetail) {
+  return useMemberHistories<ConsumerHistoryItem>({
+    queryKey: [CONSUMER_HISTORIES_QUERY_KEY, detail.userId],
+    fetchPage: (page, size) =>
+      consumerDetailService.getHistories(detail.userId, page, size),
+    typeOf: (item) => item.eventType,
+    preview: detail.histories.content,
+  });
+}
+
+/** 관리자 메모 — 상세 응답의 최신 3건으로 모자랄 때만 전체를 받는다 */
+export function useConsumerMemos(detail: ConsumerDetail) {
+  const { data } = useQuery({
+    queryKey: [CONSUMER_MEMOS_QUERY_KEY, detail.userId],
+    queryFn: () => consumerDetailService.getMemos(detail.userId),
+    enabled: detail.memos.total > detail.memos.content.length,
+  });
+  return data ?? detail.memos;
+}
+
+/** 최근 반품 · 교환 5건 — 상세 응답에 목록이 없어(AF-51) 반품 · 교환 관리의 목록을 거른다 */
+export function useConsumerClaims(userId: number, enabled: boolean) {
   return useQuery({
-    queryKey: [CONSUMER_HISTORIES_QUERY_KEY, userId],
-    queryFn: () => consumerDetailService.getHistories(userId),
+    queryKey: [CONSUMER_CLAIMS_QUERY_KEY, userId, "recent"],
+    queryFn: () =>
+      adminClaimService.getList({
+        tab: "ALL",
+        userId,
+        sort: "REQUESTED_DESC",
+        page: 1,
+        size: RECENT_CLAIM_COUNT,
+      }),
     enabled,
   });
 }
 
-/** 관리자 메모 전체 — 상세가 실은 최신 3건보다 많을 때만 */
-export function useConsumerMemos(userId: number, enabled: boolean) {
-  return useQuery({
-    queryKey: [CONSUMER_MEMOS_QUERY_KEY, userId],
-    queryFn: () => consumerDetailService.getMemos(userId),
-    enabled,
+/** 끝나지 않은 반품 · 교환 — 「반품 검수 대기」 「교환 재발송 대기」를 센다 */
+export function useConsumerOpenClaims(detail: ConsumerDetail) {
+  const { data } = useQuery({
+    queryKey: [CONSUMER_CLAIMS_QUERY_KEY, detail.userId, "open"],
+    queryFn: () =>
+      adminClaimService.getList({
+        tab: "ALL",
+        userId: detail.userId,
+        openOnly: true,
+        page: 1,
+        size: OPEN_CLAIM_SIZE,
+      }),
+    enabled: detail.pendingChips.some((chip) => chip.key === "RETURN_EXCHANGE"),
   });
+  return data?.content;
 }
 
 /** 약관 동의 내역 — GET /{userId}/consents(58 5-29) */
