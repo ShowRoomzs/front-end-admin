@@ -90,7 +90,6 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "product-inquiry",
         label: "상품 문의",
         path: "/support/product-inquiry",
-        isTitleInShell: true,
       },
       {
         id: "channel",

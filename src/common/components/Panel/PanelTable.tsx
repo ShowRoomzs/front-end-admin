@@ -1,3 +1,4 @@
+import { LoadMoreRow } from "@/common/components/Panel/SideList";
 import { FOCUS_RING_INSET } from "@/common/components/Panel/panelStyle";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
@@ -26,6 +27,10 @@ interface PanelTableProps<R> {
   placeholder: ReactNode;
   /** 값이 바뀌면 맨 위로 되돌린다 — 탭 · 검색 · 정렬 · 쪽을 이어 붙인 문자열 */
   scrollKey: string;
+  /** 쪽 번호 대신 끝까지 내리면 이어 받는 표 */
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 /**
@@ -41,6 +46,9 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     onSelect,
     placeholder,
     scrollKey,
+    hasMore = false,
+    isLoadingMore = false,
+    onLoadMore,
   } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -68,7 +76,7 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     onSelect(Number(next.dataset.key));
   };
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && !hasMore) {
     return <div className="flex min-h-0 flex-1 flex-col">{placeholder}</div>;
   }
 
@@ -141,6 +149,9 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
           })}
         </tbody>
       </table>
+      {hasMore && (
+        <LoadMoreRow isLoading={isLoadingMore} onLoadMore={onLoadMore} />
+      )}
     </div>
   );
 }

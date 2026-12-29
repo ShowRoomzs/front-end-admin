@@ -8,6 +8,30 @@ import type { KeyboardEvent, ReactNode } from "react";
   여기는 스크롤 · 이어 받기 · 위아래 화살표 · 고른 줄이 보이게 하는 일만 맡는다.
 */
 
+/** 목록 끝 — 화면에 들어오면 이어 받는다 */
+export function LoadMoreRow(props: {
+  isLoading: boolean;
+  onLoadMore?: () => void;
+}) {
+  const { isLoading, onLoadMore } = props;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = ref.current;
+    if (!target || isLoading) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) onLoadMore?.();
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [isLoading, onLoadMore]);
+
+  return (
+    <div ref={ref} className="py-3 text-center text-[12px] text-sz-n-600">
+      불러오는 중
+    </div>
+  );
+}
+
 /** 세로로 스크롤하는 목록. 끝까지 내리면 `onLoadMore` */
 export function SideList(props: {
   /** 바뀌면 맨 위로 — 탭 · 검색을 이어 붙인 문자열 */
@@ -25,22 +49,9 @@ export function SideList(props: {
     children,
   } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
-  const moreRef = useRef<HTMLDivElement>(null);
-  const canLoadMore = hasMore && !isLoadingMore;
-
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [scrollKey]);
-
-  useEffect(() => {
-    const target = moreRef.current;
-    if (!target || !canLoadMore) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) onLoadMore?.();
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [canLoadMore, onLoadMore]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -65,12 +76,7 @@ export function SideList(props: {
     >
       {children}
       {hasMore && (
-        <div
-          ref={moreRef}
-          className="py-3 text-center text-[12px] text-sz-n-600"
-        >
-          불러오는 중
-        </div>
+        <LoadMoreRow isLoading={isLoadingMore} onLoadMore={onLoadMore} />
       )}
     </div>
   );

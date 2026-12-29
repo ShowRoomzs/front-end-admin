@@ -79,11 +79,6 @@ export interface ProductInquiryListParams extends BaseParams {
   marketId: string;
 }
 
-export type ProductInquiryDetailParams = Omit<
-  ProductInquiryListParams,
-  "page" | "size"
->;
-
 /** 브랜드가 낸 삭제 요청 — 요청이 있는 건에만 존재한다 */
 export interface ProductInquiryDeleteRequest {
   reason: string;
@@ -169,8 +164,6 @@ export interface ProductInquiryDetail {
   canExecuteDelete: boolean;
   /** 삭제 요청이 있을 때만 true(§18-4) */
   canReject: boolean;
-  prevInquiryId: number | null;
-  nextInquiryId: number | null;
 }
 
 /** 삭제 집행 — 사유는 내부 기록용이며 작성자·브랜드에 통지하지 않는다 */

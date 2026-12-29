@@ -55,6 +55,22 @@ export function addBusinessDays(
   return date;
 }
 
+/**
+ * 접수 시각 + N영업일의 한국 날짜 — 서버가 기한을 내려 주지 않는 화면에서 쓴다.
+ * 공휴일을 아직 모르면(`null`) 주말만 뺀다.
+ */
+export function getBusinessDueDate(
+  receivedAt: string,
+  days: number,
+  holidays: ReadonlySet<string> | null
+): Dayjs {
+  return addBusinessDays(
+    toKstDate(parseServerDateTime(receivedAt)),
+    days,
+    holidays ?? NO_HOLIDAYS
+  );
+}
+
 /** `from` 다음 날부터 `to`까지의 영업일 수 */
 function countBusinessDays(
   from: Dayjs,

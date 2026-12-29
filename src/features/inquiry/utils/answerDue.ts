@@ -1,6 +1,7 @@
 import {
   addBusinessDays,
   describeDueDate,
+  getBusinessDueDate,
   toKstDate,
   type DueTone,
 } from "@/common/utils/dueText";
@@ -31,11 +32,7 @@ export function getReviewDueDate(
   createdAt: string,
   holidays: ReadonlySet<string> | null
 ): Dayjs {
-  return addBusinessDays(
-    toKstDate(parseServerDateTime(createdAt)),
-    REVIEW_BUSINESS_DAYS,
-    holidays ?? NO_HOLIDAYS
-  );
+  return getBusinessDueDate(createdAt, REVIEW_BUSINESS_DAYS, holidays);
 }
 
 export function getAnswerDue(

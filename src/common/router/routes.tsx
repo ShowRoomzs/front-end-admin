@@ -24,8 +24,9 @@ import ChangeRequestReviewPage from "@/features/changeRequest/pages/ChangeReques
 import InquiryPage, {
   InquiryLinkRedirect,
 } from "@/features/inquiry/pages/InquiryPage";
-import ProductInquiryManagement from "@/features/productInquiry/pages/ProductInquiryManagement";
-import ProductInquiryDetail from "@/features/productInquiry/pages/ProductInquiryDetail";
+import ProductInquiryPage, {
+  ProductInquiryLinkRedirect,
+} from "@/features/productInquiry/pages/ProductInquiryPage";
 import TermsManagement from "@/features/terms/pages/TermsManagement";
 import TermsDocumentDetail from "@/features/terms/pages/TermsDocumentDetail";
 import TermsDocumentRegister from "@/features/terms/pages/TermsDocumentRegister";
@@ -290,11 +291,11 @@ export const mainRoutes: Array<RouteObject> = [
           },
           {
             path: "product-inquiry",
-            element: <ProductInquiryManagement />,
+            element: <ProductInquiryPage />,
           },
           {
             path: "product-inquiry/:inquiryId",
-            element: <ProductInquiryDetail />,
+            element: <ProductInquiryLinkRedirect />,
           },
           /*
             [v0.29] 약관은 `/settings/terms`로 옮겼다(§21) — 여기에 다시 만들지 말 것.
