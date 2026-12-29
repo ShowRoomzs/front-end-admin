@@ -95,7 +95,6 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "channel",
         label: "운영팀 채널",
         path: "/monitoring/threads",
-        isTitleInShell: true,
       },
       {
         id: "issue",

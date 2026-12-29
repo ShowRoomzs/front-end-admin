@@ -43,7 +43,8 @@ import OrderManagement from "@/features/order/pages/OrderManagement";
 import ClaimManagement from "@/features/claim/pages/ClaimManagement";
 import RefundManagement from "@/features/refund/pages/RefundManagement";
 import ExceptionManagement from "@/features/exception/pages/ExceptionManagement";
-import ThreadPage from "@/features/thread/pages/ThreadPage";
+import ChannelPage from "@/features/thread/pages/ChannelPage";
+import IssuePage from "@/features/thread/pages/IssuePage";
 import AdminHome from "@/features/home/pages/AdminHome";
 import MetricsPage from "@/features/metrics/pages/MetricsPage";
 import PostPage, { PostLinkRedirect } from "@/features/post/pages/PostPage";
@@ -194,12 +195,12 @@ export const mainRoutes: Array<RouteObject> = [
           {
             path: "threads",
             // 운영팀 채널(ui-admin-20a)
-            element: <ThreadPage key="channel" />,
+            element: <ChannelPage />,
           },
           {
             path: "issues",
-            // 이슈 스레드(ui-admin-20b) — 새 화면 전까지 같은 화면을 이슈 탭으로 연다
-            element: <ThreadPage key="issue" defaultTab="ISSUE" />,
+            // 이슈·스레드(ui-admin-20b)
+            element: <IssuePage />,
           },
         ],
       },

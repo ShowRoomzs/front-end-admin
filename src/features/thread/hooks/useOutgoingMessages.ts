@@ -1,4 +1,5 @@
 import { ADMIN_THREAD_QUERY_KEYS } from "@/features/thread/constants/queryKeys";
+import { channelMock } from "@/features/thread/services/channelMock";
 import { adminThreadService } from "@/features/thread/services/adminThreadService";
 import { uploadAttachment } from "@/features/thread/services/attachmentUploader";
 import type {
@@ -6,12 +7,13 @@ import type {
   MessageListResponse,
   OutgoingAttachment,
   OutgoingMessage,
+  ReplyTarget,
 } from "@/features/thread/types";
 import { getLocalAttachmentType } from "@/features/thread/utils/attachment";
 import { insertMessageIntoCache } from "@/features/thread/utils/messageCache";
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "@/common/lib/toast";
 
 const FALLBACK_SEND_ERROR = "메시지를 보내지 못했습니다.";
@@ -34,11 +36,11 @@ function describeSendError(error: unknown) {
 }
 
 /**
- * 아직 서버에 없는 운영자 메시지들(파트너센터 연결·소통의 같은 훅을 어드민 엔드포인트로 옮겼다).
+ * 아직 서버에 없는 운영자 메시지들.
  *
  * 전송 버튼을 누르면 말풍선이 먼저 뜨고 첨부 업로드가 그 아래에서 진행된다. 전송 API는
  * complete까지 끝난 `attachmentId`를 요구하므로 업로드가 전부 끝난 뒤 실제 요청이 나간다.
- * 재전송은 **같은 clientMessageId**로 보낸다 — 응답을 못 받은 첫 요청이 저장됐어도 서버가
+ * 다시 보내기는 **같은 clientMessageId**로 보낸다 — 응답을 못 받은 첫 요청이 저장됐어도 서버가
  * 기존 메시지를 200으로 돌려줘 중복 저장되지 않는다.
  */
 export function useOutgoingMessages(threadId: number | null) {
@@ -46,13 +48,11 @@ export function useOutgoingMessages(threadId: number | null) {
   const [outgoing, setOutgoing] = useState<Array<OutgoingMessage>>([]);
   const abortControllers = useRef(new Map<string, AbortController>());
 
-  // 스레드를 바꾸면 이전 스레드의 전송 대기열은 화면에서 사라진다
+  // 화면을 떠나면 올리던 파일을 멈춘다. 다른 채널로 옮기는 동안에는 계속 보낸다
   useEffect(() => {
     const controllers = abortControllers.current;
-    controllers.forEach((controller) => controller.abort());
-    controllers.clear();
-    setOutgoing([]);
-  }, [threadId]);
+    return () => controllers.forEach((controller) => controller.abort());
+  }, []);
 
   const patchMessage = useCallback(
     (clientMessageId: string, patch: Partial<OutgoingMessage>) =>
@@ -105,8 +105,8 @@ export function useOutgoingMessages(threadId: number | null) {
 
   /** 첨부 업로드 → 전송. 이미 올라간 첨부(`summary` 있음)는 재전송 때 다시 올리지 않는다 */
   const runSend = useCallback(
-    async (targetThreadId: number, message: OutgoingMessage) => {
-      const { clientMessageId } = message;
+    async (message: OutgoingMessage) => {
+      const { clientMessageId, threadId: targetThreadId } = message;
       const controller = new AbortController();
       abortControllers.current.set(clientMessageId, controller);
 
@@ -149,6 +149,12 @@ export function useOutgoingMessages(threadId: number | null) {
         });
 
         insertSentMessage(targetThreadId, sent);
+        if (message.reply) {
+          channelMock.addReply(message.reply, sent);
+          void queryClient.invalidateQueries({
+            queryKey: [ADMIN_THREAD_QUERY_KEYS.MOCK],
+          });
+        }
         setOutgoing((prev) =>
           prev.filter((item) => item.clientMessageId !== clientMessageId)
         );
@@ -166,15 +172,17 @@ export function useOutgoingMessages(threadId: number | null) {
         abortControllers.current.delete(clientMessageId);
       }
     },
-    [insertSentMessage, patchAttachment, patchMessage]
+    [insertSentMessage, patchAttachment, patchMessage, queryClient]
   );
 
   const send = useCallback(
-    (content: string, files: Array<File>) => {
+    (content: string, files: Array<File>, reply: ReplyTarget | null = null) => {
       if (threadId === null) {
         return;
       }
       const message: OutgoingMessage = {
+        threadId,
+        reply,
         clientMessageId: crypto.randomUUID(),
         content: content.trim() || null,
         attachments: files.map((file) => ({
@@ -187,16 +195,13 @@ export function useOutgoingMessages(threadId: number | null) {
         createdAt: new Date().toISOString(),
       };
       setOutgoing((prev) => [...prev, message]);
-      void runSend(threadId, message);
+      void runSend(message);
     },
     [runSend, threadId]
   );
 
   const retry = useCallback(
     (clientMessageId: string) => {
-      if (threadId === null) {
-        return;
-      }
       const target = outgoing.find(
         (message) => message.clientMessageId === clientMessageId
       );
@@ -204,13 +209,9 @@ export function useOutgoingMessages(threadId: number | null) {
         return;
       }
       patchMessage(clientMessageId, { status: "sending", error: undefined });
-      void runSend(threadId, {
-        ...target,
-        status: "sending",
-        error: undefined,
-      });
+      void runSend({ ...target, status: "sending", error: undefined });
     },
-    [outgoing, patchMessage, runSend, threadId]
+    [outgoing, patchMessage, runSend]
   );
 
   const cancel = useCallback((clientMessageId: string) => {
@@ -221,5 +222,10 @@ export function useOutgoingMessages(threadId: number | null) {
     );
   }, []);
 
-  return { outgoing, send, retry, cancel };
+  const current = useMemo(
+    () => outgoing.filter((message) => message.threadId === threadId),
+    [outgoing, threadId]
+  );
+
+  return { outgoing: current, send, retry, cancel };
 }
