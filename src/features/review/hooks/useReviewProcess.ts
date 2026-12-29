@@ -1,0 +1,98 @@
+import { queryClient } from "@/common/lib/queryClient";
+import { HOME_QUERY_KEYS } from "@/features/home/constants/queryKeys";
+import {
+  getNextPendingId,
+  type useReviewNavigation,
+} from "@/features/review/hooks/useReviewNavigation";
+import type { ReviewTab } from "@/features/review/types";
+import axios from "axios";
+import { useState } from "react";
+import toast from "react-hot-toast";
+
+const FALLBACK_MESSAGE =
+  "요청을 처리하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.";
+
+interface UseReviewProcessParams {
+  id: number;
+  /** 보고 있던 탭 — 「전체」에서 처리하면 「전체」에 머문다 */
+  tab: ReviewTab;
+  /** 화면 순서대로의 대기 신청 */
+  pendingIds: Array<number>;
+  removePending: (id: number) => Promise<void>;
+  navigation: ReturnType<typeof useReviewNavigation>;
+  /** 처리 뒤 새로 읽을 쿼리 키(목록 · 상세) */
+  queryKeys: Array<string>;
+  /** 다른 사람이 먼저 처리했을 때 서버가 주는 코드 */
+  staleCodes: Array<string>;
+  staleMessage: string;
+  /** 승인 · 반려 창을 닫는다 */
+  onSettled: () => void;
+}
+
+/**
+ * 승인 · 반려 한 건 — 끝나면 목록으로 돌아가지 않고 다음 대기 신청을 바로 연다.
+ * API 호출은 `suppressErrorToast`로 부르고 실패 알림은 여기서 한 번만 띄운다.
+ */
+export function useReviewProcess(params: UseReviewProcessParams) {
+  const {
+    id,
+    tab,
+    pendingIds,
+    removePending,
+    navigation,
+    queryKeys,
+    staleCodes,
+    staleMessage,
+    onSettled,
+  } = params;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const refresh = () => {
+    for (const key of [...queryKeys, HOME_QUERY_KEYS.BADGES]) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+
+  const process = async (
+    action: () => Promise<unknown>,
+    successMessage: string
+  ) => {
+    if (isSubmitting) {
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await action();
+    } catch (error) {
+      const body = axios.isAxiosError<{ code?: string; message?: string }>(
+        error
+      )
+        ? error.response?.data
+        : undefined;
+      if (body?.code && staleCodes.includes(body.code)) {
+        toast.error(staleMessage);
+        onSettled();
+        refresh();
+      } else {
+        toast.error(body?.message ?? FALLBACK_MESSAGE);
+      }
+      setIsSubmitting(false);
+      return;
+    }
+
+    toast.success(successMessage);
+    const nextId = getNextPendingId(pendingIds, id);
+    await removePending(id);
+    onSettled();
+    setIsSubmitting(false);
+    if (nextId === null) {
+      // 남은 대기 신청이 없다(검색 중이었다면 검색을 풀고 남은 신청을 연다)
+      navigation.go(null, { status: "PENDING", keyword: "" });
+    } else {
+      navigation.go(nextId, { status: tab });
+    }
+    refresh();
+  };
+
+  return { isSubmitting, process };
+}
