@@ -3,6 +3,7 @@ import { PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
 import ChannelMessages from "@/features/thread/components/ChannelMessages";
 import Composer from "@/features/thread/components/Composer";
+import { PaneHead } from "@/features/thread/components/SideBlocks";
 import { MessageScroll } from "@/features/thread/components/MessageScroll";
 import { TAB_ROLE_LABEL } from "@/features/thread/constants/params";
 import {
@@ -70,17 +71,11 @@ export default function ChannelPane(props: {
 
   return (
     <>
-      <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-sz-n-200 px-6">
-        <h2 className="truncate text-[16px] font-semibold text-sz-n-900">
-          {info.name}
-        </h2>
-        <span className="shrink-0 text-[13px] text-sz-n-600">
-          {TAB_ROLE_LABEL[role]}
-        </span>
+      <PaneHead title={info.name} note={TAB_ROLE_LABEL[role]}>
         {isWaiting && (
           <button
             type="button"
-            className={`${PANEL_BTN} ml-auto`}
+            className={PANEL_BTN}
             disabled={!DEV_MOCK_ENABLED || confirm.isPending}
             title={DEV_MOCK_ENABLED ? undefined : "준비 중"}
             onClick={() =>
@@ -96,7 +91,7 @@ export default function ChannelPane(props: {
             {!DEV_MOCK_ENABLED && " · 준비 중"}
           </button>
         )}
-      </div>
+      </PaneHead>
       {query.isLoading ? (
         <PanelEmpty>불러오는 중</PanelEmpty>
       ) : query.isError && messages.length === 0 ? (

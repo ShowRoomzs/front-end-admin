@@ -100,7 +100,6 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "issue",
         label: "이슈·스레드",
         path: "/monitoring/issues",
-        isTitleInShell: true,
       },
     ],
   },

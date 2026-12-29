@@ -1,4 +1,8 @@
 import { FOCUS_RING } from "@/common/components/Panel/panelStyle";
+import { PanelLink } from "@/common/components/Panel/StatusBlocks";
+import { THREAD_PAGE_PATH } from "@/features/thread/constants/params";
+import type { ViewLog } from "@/features/thread/services/pairMock";
+import { formatMonthDayTime } from "@/features/thread/utils/format";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -57,5 +61,65 @@ export function SideWork(props: { title: string; to: string; note: string }) {
         {note}
       </p>
     </li>
+  );
+}
+
+/** 가운데 칸의 이름 줄(46px) — 오른쪽 끝에 버튼 하나 */
+export function PaneHead(props: {
+  title: string;
+  note?: string;
+  children?: ReactNode;
+}) {
+  const { title, note, children } = props;
+  return (
+    <div className="flex h-[46px] shrink-0 items-center gap-2 border-b border-sz-n-200 px-6">
+      <h2 className="truncate text-[16px] font-semibold text-sz-n-900">
+        {title}
+      </h2>
+      {note && (
+        <span className="shrink-0 text-[13px] text-sz-n-600">{note}</span>
+      )}
+      {children && <span className="ml-auto shrink-0">{children}</span>}
+    </div>
+  );
+}
+
+/** 상세 링크와 그 회원의 운영팀 채널 링크 */
+export function MemberLinks(props: {
+  name: string;
+  path: string;
+  tab: "BRAND" | "INFLUENCER";
+}) {
+  const { name, path, tab } = props;
+  return (
+    <span className="flex flex-wrap gap-x-4">
+      <PanelLink to={path}>{name}</PanelLink>
+      <PanelLink
+        to={`${THREAD_PAGE_PATH}?tab=${tab}&keyword=${encodeURIComponent(name)}`}
+      >
+        운영팀 채널
+      </PanelLink>
+    </span>
+  );
+}
+
+/** 「스레드를 본 기록」 — 시각 · 운영자 · 사유 */
+export function ViewLogs(props: { logs: Array<ViewLog> | undefined }) {
+  if (!props.logs?.length) return null;
+  return (
+    <SideSection title="스레드를 본 기록">
+      <ul>
+        {props.logs.map((log) => (
+          <li
+            key={log.at}
+            className="flex gap-3 py-1 text-[13px] leading-5 tabular-nums text-sz-n-900"
+          >
+            <span className="shrink-0">{formatMonthDayTime(log.at)}</span>
+            <span className="shrink-0">{log.by}</span>
+            <span className="ml-auto break-keep text-right">{log.reason}</span>
+          </li>
+        ))}
+      </ul>
+    </SideSection>
   );
 }

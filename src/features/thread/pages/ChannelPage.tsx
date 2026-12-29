@@ -300,6 +300,11 @@ function ChannelPanels(props: {
   } else if (!isSearch && auto?.tab !== tab && firstId !== null) {
     if (!current.isPlaceholderData) setAuto({ tab, id: firstId });
   }
+  // 다른 화면에서 이름으로 찾아 들어왔으면 그 채널을 연다
+  const named = current.items.find((item) => item.name === keyword);
+  if (isSearch && threadParam === null && auto === null && named) {
+    setAuto({ tab, id: named.threadId });
+  }
   const selectedId = threadParam ?? (auto?.tab === tab ? auto.id : null);
 
   const infoQuery = useGetChannelInfo(selectedId);
