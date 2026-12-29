@@ -46,8 +46,7 @@ import ExceptionManagement from "@/features/exception/pages/ExceptionManagement"
 import ThreadPage from "@/features/thread/pages/ThreadPage";
 import AdminHome from "@/features/home/pages/AdminHome";
 import MetricsPage from "@/features/metrics/pages/MetricsPage";
-import PostMonitoring from "@/features/post/pages/PostMonitoring";
-import PostDetail from "@/features/post/pages/PostDetail";
+import PostPage, { PostLinkRedirect } from "@/features/post/pages/PostPage";
 
 export const authRoutes: Array<RouteObject> = [
   {
@@ -183,14 +182,14 @@ export const mainRoutes: Array<RouteObject> = [
             // 공구 게시물도 게시물 관리 한 화면에서 본다(AJ-60)
             element: <Navigate to="/monitoring/posts" replace />,
           },
-          // 일반 게시물 모니터링(ui-admin-11) — 목록 · 상세. 신고 · 노출 중지 · 이의 심사는 상세의 모달이다
+          // 게시물(시안 11) — 한 화면. 옛 상세 주소는 그 게시물을 연 채로 보낸다
           {
             path: "posts",
-            element: <PostMonitoring />,
+            element: <PostPage />,
           },
           {
-            path: "posts/:id",
-            element: <PostDetail />,
+            path: "posts/:postId",
+            element: <PostLinkRedirect />,
           },
           {
             path: "threads",

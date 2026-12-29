@@ -1,119 +1,104 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type { PageResponse } from "@/common/types/page";
-import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
+import {
+  groupBuyPostMock,
+  isGroupBuyMock,
+} from "@/features/post/services/groupBuyPostMock";
 import type {
-  ActionNoteBody,
-  AdminPostActionResponse,
   AdminPostDetail,
   AdminPostListItem,
   AdminPostListParams,
   AdminPostSummary,
-  AppealReviewBody,
   PolicyClauseItem,
-  PostDetailNavParams,
   SuspendPostBody,
   SuspensionReasonItem,
 } from "@/features/post/types";
 
-/*
-  어드민 일반 게시물 모니터링 API — 백엔드 origin/main `AdminPostController`와 1:1.
-  요약 · 근거 규정 · 신고 종결 · 중지 취소 · 사진 신고 표시까지 개발 서버에 배포돼 DEV에서도 실호출만 한다
-  (58 반영 · `?mock=` 목업 어댑터 삭제).
-*/
-
 const BASE = "/admin/posts";
+/** 실패는 화면이 알린다 */
+const QUIET = { suppressErrorToast: true };
+const MAX_SIZE = 100;
 
 export const adminPostService = {
   getList: async (params: AdminPostListParams) => {
     const { data } = await apiInstance.get<PageResponse<AdminPostListItem>>(
       BASE,
-      { params: paramsToSearchParams(params) }
+      {
+        params: {
+          ...params,
+          keyword: params.keyword || undefined,
+          showroomId: params.showroomId || undefined,
+        },
+      }
     );
     return data;
   },
-
-  /** 탭 건수 · GNB 배지(조치 필요 = 신고 접수 + 이의 신청 심사 중) */
+  /** 한 상태의 게시물을 끝 쪽까지 — 처리할 게시물은 기한 순으로 다시 늘어놓아야 한다 */
+  getAll: async (tab: AdminPostListParams["tab"]) => {
+    const result: Array<AdminPostListItem> = [];
+    for (let page = 1; ; page += 1) {
+      const data = await adminPostService.getList({
+        tab,
+        sort: "ACTION_FIRST",
+        page,
+        size: MAX_SIZE,
+      });
+      result.push(...data.content);
+      if (data.content.length === 0 || page >= data.pageInfo.totalPages) {
+        return result;
+      }
+    }
+  },
   getSummary: async () => {
     const { data } = await apiInstance.get<AdminPostSummary>(`${BASE}/summary`);
     return data;
   },
-
-  /** 목록 조건을 함께 넘긴다 — 서버가 그 목록 순서로 이전 · 다음을 센다 */
-  getDetail: async (postId: number, nav: PostDetailNavParams) => {
+  getDetail: async (postId: number): Promise<AdminPostDetail> => {
+    if (isGroupBuyMock(postId)) return groupBuyPostMock.getDetail(postId);
     const { data } = await apiInstance.get<AdminPostDetail>(
       `${BASE}/${postId}`,
-      // 없는 게시물 · 파기됨(404)은 화면이 직접 안내한다
-      { params: paramsToSearchParams(nav), suppressErrorToast: true }
+      QUIET
     );
     return data;
   },
-
-  getSuspensionReasons: async () => {
+  getReasons: async () => {
     const { data } = await apiInstance.get<Array<SuspensionReasonItem>>(
       `${BASE}/suspension-reasons`
     );
     return data;
   },
-
-  getPolicyClauses: async () => {
+  getClauses: async () => {
     const { data } = await apiInstance.get<Array<PolicyClauseItem>>(
       `${BASE}/policy-clauses`
     );
     return data;
   },
-
-  /** C4 노출 중지 — 대기 신고가 전부 함께 닫히고(조치로 이어짐) 이의 신청 기간이 시작된다 */
+  /** 노출 중지 — 걸린 신고가 함께 닫힌다 */
   suspend: async (postId: number, body: SuspendPostBody) => {
-    const { data } = await apiInstance.post<AdminPostActionResponse>(
-      `${BASE}/${postId}/suspend`,
-      body
-    );
-    return data;
+    await apiInstance.post(`${BASE}/${postId}/suspend`, body, QUIET);
   },
-
-  /** C3 신고 종결 — 대기 신고 전부를 반려로 닫는다. 작성자 · 신고자 누구에게도 알리지 않는다 */
-  closeReports: async (postId: number, body: ActionNoteBody) => {
-    const { data } = await apiInstance.post<AdminPostActionResponse>(
-      `${BASE}/${postId}/reports/close`,
-      body
-    );
-    return data;
+  /** 신고 종료 — 게시물은 그대로 두고 신고를 모두 닫는다 */
+  closeReports: async (postId: number) => {
+    if (isGroupBuyMock(postId)) return groupBuyPostMock.closeReports(postId);
+    await apiInstance.post(`${BASE}/${postId}/reports/close`, {}, QUIET);
   },
-
-  /** C5 조치 취소 · 재게시 — 이의 신청 전에만. 메모는 작성자 알림에 실린다 */
-  cancelSuspension: async (postId: number, body: ActionNoteBody) => {
-    const { data } = await apiInstance.post<AdminPostActionResponse>(
-      `${BASE}/${postId}/suspension/cancel`,
-      body
-    );
-    return data;
+  /** 다시 노출 — 이의 신청이 들어오기 전에만 */
+  cancelSuspension: async (postId: number) => {
+    await apiInstance.post(`${BASE}/${postId}/suspension/cancel`, {}, QUIET);
   },
-
-  /** C3 · C11 사진 「신고 지목」 켜기 / 끄기 — 읽기 보조 표식(사진 단위 조치 아님) · 이력 없음 */
-  setImageFlag: async (postId: number, imageId: number, flagged: boolean) => {
-    const url = `${BASE}/${postId}/images/${imageId}/report-flag`;
-    if (flagged) {
-      await apiInstance.put(url);
-    } else {
-      await apiInstance.delete(url);
-    }
-  },
-
-  /** C6 승인 · 재게시 — 좋아요 · 인사이트를 유지한 채 다시 노출된다 */
-  approveAppeal: async (appealId: number, body: AppealReviewBody) => {
-    const { data } = await apiInstance.post<AdminPostActionResponse>(
+  approveAppeal: async (appealId: number, comment?: string) => {
+    await apiInstance.post(
       `/admin/post-appeals/${appealId}/approve`,
-      body
+      { comment },
+      QUIET
     );
-    return data;
   },
-
-  /** C7 반려 → 영구 삭제 — 반려 사유 필수 */
-  rejectAppeal: async (appealId: number, body: Required<AppealReviewBody>) => {
-    const { data } = await apiInstance.post<AdminPostActionResponse>(
+  /** 반려하면 게시물이 삭제된다 */
+  rejectAppeal: async (appealId: number, comment: string) => {
+    await apiInstance.post(
       `/admin/post-appeals/${appealId}/reject`,
-      body
+      { comment },
+      QUIET
     );
-    return data;
   },
 };

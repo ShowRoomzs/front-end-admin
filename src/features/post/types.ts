@@ -82,13 +82,32 @@ export type TimelineTone =
 export interface AdminPostListParams extends BaseParams {
   tab: PostMonitoringTab;
   sort: PostMonitoringSort;
-  keyword: string;
+  keyword?: string;
   /** 인플루언서 상세 「일반 게시물 N건」 딥링크 — 비어 있으면 보내지 않는다 */
   showroomId?: string;
 }
 
+/** 공구 게시물에만 있는 값 — 서버 대기(AJ-38). 지금은 개발 서버 목업에만 들어 있다 */
+export interface GroupBuyPostInfo {
+  groupBuyId: number;
+  groupBuyName: string;
+  brandId: number;
+  brandName: string;
+  statusLabel: string;
+  orderCount: number;
+  title: string;
+  productName: string;
+  price: number;
+  regularPrice: number;
+  startAt: string;
+  endAt: string;
+  /** 노출 중지한 뒤 인플루언서가 고친 때 */
+  editedAfterHideAt: string | null;
+}
+
 /** `AdminPostMonitoringDto.ListItem` */
 export interface AdminPostListItem {
+  groupBuy?: Pick<GroupBuyPostInfo, "title">;
   postId: number;
   postNo: string;
   monitoringStatus: PostMonitoringStatus;
@@ -128,14 +147,6 @@ export interface AdminPostSummary {
 }
 
 // ------------------------------------------------------------------ 상세
-
-/** 상세를 연 목록 조건 — 서버가 이 순서로 이전 · 다음을 센다 */
-export interface PostDetailNavParams {
-  tab?: string;
-  sort?: string;
-  keyword?: string;
-  showroomId?: string;
-}
 
 export interface AdminPostAuthor {
   showroomId: number | null;
@@ -302,6 +313,7 @@ export interface AdminPostPolicy {
 
 /** `AdminPostMonitoringDto.DetailResponse` */
 export interface AdminPostDetail {
+  groupBuy?: GroupBuyPostInfo;
   postId: number;
   postNo: string;
   monitoringStatus: PostMonitoringStatus;
