@@ -1,10 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
 import { fileNameFromDisposition } from "@/features/settlement/utils/apiError";
-import {
-  LEGACY_RESIDENT_NUMBER_MISSING,
-  PARTY_FILTER_TABS,
-} from "@/features/settlement/constants/params";
+import { LEGACY_RESIDENT_NUMBER_MISSING } from "@/features/settlement/constants/params";
 import type {
   BrandInvoicePayload,
   CashReceiptOverdueItem,
@@ -24,7 +21,7 @@ import type {
  *
  * - 목록은 탭 하나의 엔드포인트다 — 정산 탭은 정산 행, `EVIDENCE`는 증빙 문서 행,
  *   `CASH_RECEIPT_OVERDUE`는 현금영수증 미제출 행, `CLAWBACK`은 차감 행.
- * - 쓰기 3종(M3 · M4 · M5)은 갱신된 상세를 돌려준다. 실패 문구는 화면이 에러 코드로 직접 그리므로
+ * - 쓰기 3종(다시 보내기 · 확인 · 등록)은 갱신된 상세를 돌려준다. 실패 문구는 화면이 에러 코드로 직접 그리므로
  *   공용 토스트를 끈다(`suppressErrorToast`).
  * - 공구 쪽 `POST /admin/group-buys/{id}/settlement/confirm`은 폐기된 「운영자 확정」 흐름이라 쓰지 않는다.
  *
@@ -68,7 +65,7 @@ function withoutLegacyEvidence(
  * 브랜드 · 인플루언서 필터(`marketId` · `creatorId`)는 서버가 정산 탭 · 현금영수증 미제출 탭에만 건다 — 증빙 · 차감 탭에는 보내지 않는다.
  */
 function listQuery(params: SettlementListParams): URLSearchParams {
-  const partyFilter = PARTY_FILTER_TABS.includes(params.tab);
+  const partyFilter = params.tab !== "EVIDENCE" && params.tab !== "CLAWBACK";
   return paramsToSearchParams({
     tab: params.tab,
     keyword: params.tab === "EVIDENCE" ? "" : params.keyword.trim(),
@@ -160,19 +157,7 @@ export const adminSettlementService = {
     };
   },
 
-  /**
-   * 원천세 신고 자료(xlsx · 월 `YYYY-MM`) — 주민등록번호가 들어 있어 서버가 내려받을 때마다 반출 기록을 남긴다.
-   */
-  downloadWithholdingReport: async (month: string) => {
-    const { data } = await apiInstance.get<Blob>(`${BASE}/withholding-report`, {
-      params: { month },
-      responseType: "blob",
-      suppressErrorToast: true,
-    });
-    return data;
-  },
-
-  /** M3 재분배 — 확정 금액 그대로 PG에 다시 지시한다(재계산 없음) */
+  /** 다시 보내기 — 확정 금액 그대로 결제대행사에 다시 보내라고 한다(다시 계산하지 않음) */
   redistribute: async (settlementId: number, payload: RedistributePayload) => {
     const { data } = await apiInstance.post<SettlementDetail>(
       `${BASE}/${settlementId}/payouts/${payload.payoutId}/redistribute`,
@@ -182,7 +167,7 @@ export const adminSettlementService = {
     return data;
   },
 
-  /** M4 사업자 세금계산서 확인 — 승인 / 반려(사유 문장) · 승인번호는 선택(백엔드 12-20) */
+  /** 인플루언서 세금계산서 확인 — 승인 / 반려(사유 문장) · 승인번호는 선택(백엔드 12-20) */
   verifyTaxInvoice: async (settlementId: number, payload: VerifyPayload) => {
     const { data } = await apiInstance.post<SettlementDetail>(
       `${BASE}/${settlementId}/tax-documents/${payload.documentId}/verify`,
@@ -196,7 +181,7 @@ export const adminSettlementService = {
     return data;
   },
 
-  /** M5 브랜드 세금계산서 발행본 등록(multipart) — 정상 등록 뒤에는 다시 부르지 않는다 */
+  /** 브랜드 세금계산서 등록(multipart) — 정상 등록 뒤에는 다시 부르지 않는다 */
   issueBrandInvoice: async (
     settlementId: number,
     payload: BrandInvoicePayload

@@ -26,10 +26,6 @@ import InquiryDetail from "@/features/inquiry/pages/InquiryDetail";
 import ProductInquiryManagement from "@/features/productInquiry/pages/ProductInquiryManagement";
 import ProductInquiryDetail from "@/features/productInquiry/pages/ProductInquiryDetail";
 import TermsManagement from "@/features/terms/pages/TermsManagement";
-import TermsDocumentDetail from "@/features/terms/pages/TermsDocumentDetail";
-import TermsDocumentRegister from "@/features/terms/pages/TermsDocumentRegister";
-import TermsVersionRegister from "@/features/terms/pages/TermsVersionRegister";
-import TermsVersionDetail from "@/features/terms/pages/TermsVersionDetail";
 import ContractManagement from "@/features/contract/pages/ContractManagement";
 import ContractDetail from "@/features/contract/pages/ContractDetail";
 import GroupBuyManagement from "@/features/groupBuy/pages/GroupBuyManagement";
@@ -364,23 +360,6 @@ export const mainRoutes: Array<RouteObject> = [
           {
             path: "terms",
             element: <TermsManagement />,
-          },
-          {
-            path: "terms/register",
-            element: <TermsDocumentRegister />,
-          },
-          {
-            path: "terms/:documentId",
-            element: <TermsDocumentDetail />,
-          },
-          {
-            path: "terms/:documentId/versions/register",
-            element: <TermsVersionRegister />,
-          },
-          /* 조회 전용이다 — 수정·삭제 라우트는 서버에도 없다 */
-          {
-            path: "terms/:documentId/versions/:versionId",
-            element: <TermsVersionDetail />,
           },
         ],
       },

@@ -1,10 +1,13 @@
 import { apiInstance } from "@/common/lib/apiInstance";
+import {
+  ApiNotReadyError,
+  DEV_MOCK_ENABLED,
+  mockDelay,
+} from "@/common/utils/devMock";
 import type {
-  RawTermsListResponse,
   TermsContentPreviewResponse,
   TermsDocumentDetail,
   TermsDocumentRegisterRequest,
-  TermsListParams,
   TermsListResponse,
   TermsVersionDetail,
   TermsVersionRegisterRequest,
@@ -19,18 +22,13 @@ const BASE_PATH = "/admin/terms";
  * 바뀌면 누가 무엇에 동의했는지가 무너진다(§21 성격). 개정은 새 버전 등록뿐이다.
  */
 export const termsService = {
-  // 유형 탭 건수를 배열로 주므로 경계에서 맵으로 바꿔 넘긴다
-  getTermsList: async (params: TermsListParams): Promise<TermsListResponse> => {
-    const { data: response } = await apiInstance.get<RawTermsListResponse>(
+  /** 문서는 8개뿐이라 쪽을 나누지 않고 한 번에 받는다 */
+  getTermsList: async () => {
+    const { data: response } = await apiInstance.get<TermsListResponse>(
       BASE_PATH,
-      { params }
+      { params: { page: 1, size: 100, type: "ALL" } }
     );
-    return {
-      ...response,
-      typeCounts: Object.fromEntries(
-        (response.typeCounts ?? []).map((item) => [item.type, item.count])
-      ),
-    };
+    return response.content;
   },
   getTermsDocument: async (documentId: number) => {
     const { data: response } = await apiInstance.get<TermsDocumentDetail>(
@@ -46,14 +44,12 @@ export const termsService = {
   },
   /**
    * 본문 미리보기 — 서버가 등록 때와 같은 규칙으로 정리한 본문을 돌려준다(저장하지 않는다).
-   * 400(정리 뒤 보이는 글자 없음)은 미리보기 칸이 직접 안내하므로 공용 토스트를 끈다.
    */
   previewContent: async (content: string) => {
     const { data: response } =
       await apiInstance.post<TermsContentPreviewResponse>(
         `${BASE_PATH}/content-preview`,
-        { content },
-        { suppressErrorToast: true }
+        { content }
       );
     return response;
   },
@@ -70,5 +66,10 @@ export const termsService = {
       data
     );
     return response.data;
+  },
+  /** 시행 예정 버전의 등록 취소 — 서버에 아직 없다(AJ-9). 개발 서버에서만 창을 확인한다 */
+  cancelVersion: async (): Promise<void> => {
+    if (!DEV_MOCK_ENABLED) throw new ApiNotReadyError("약관 등록 취소");
+    await mockDelay(null);
   },
 };

@@ -1,6 +1,6 @@
 import { FOCUS_RING_INSET } from "@/common/components/Panel/panelStyle";
 import { cn } from "@/lib/utils";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 export interface PanelColumn<R> {
@@ -28,6 +28,10 @@ interface PanelTableProps<R> {
   placeholder: ReactNode;
   /** 값이 바뀌면 맨 위로 되돌린다 — 탭 · 검색 · 정렬 · 쪽을 이어 붙인 문자열 */
   scrollKey: string;
+  /** 묶음 머리 줄(40px) — 앞줄과 `key`가 달라지는 줄 위에 그린다(「09.22 보낼 금액 5,803,360원」) */
+  groupOf?: (row: R) => { key: string; label: ReactNode };
+  /** 합계 줄 — 열 `key`마다 넣을 값 */
+  footer?: Record<string, ReactNode>;
 }
 
 /**
@@ -44,6 +48,8 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     opensDetail = false,
     placeholder,
     scrollKey,
+    groupOf,
+    footer,
   } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -61,11 +67,13 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const next = (
-      event.key === "ArrowDown"
-        ? event.currentTarget.nextElementSibling
-        : event.currentTarget.previousElementSibling
-    ) as HTMLTableRowElement | null;
+    const step = (from: Element) =>
+      (event.key === "ArrowDown"
+        ? from.nextElementSibling
+        : from.previousElementSibling) as HTMLTableRowElement | null;
+    let next = step(event.currentTarget);
+    // 묶음 머리 · 합계 줄은 건너뛴다
+    while (next && next.dataset.key === undefined) next = step(next);
     if (!next) return;
     next.focus();
     if (!opensDetail) onSelect(Number(next.dataset.key));
@@ -111,10 +119,14 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const key = rowKey(row);
+            const group = groupOf?.(row);
+            const isGroupStart =
+              group &&
+              (index === 0 || groupOf?.(rows[index - 1]).key !== group.key);
             const isSelected = key === selectedKey;
-            return (
+            const line = (
               <tr
                 key={key}
                 data-key={key}
@@ -141,7 +153,36 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
                 ))}
               </tr>
             );
+            if (!isGroupStart) return line;
+            return (
+              <Fragment key={key}>
+                <tr>
+                  <td
+                    colSpan={columns.length}
+                    className="h-10 border-b border-sz-n-100 bg-sz-n-50 px-5 tabular-nums text-sz-n-600 [&_b]:font-semibold [&_b]:text-sz-n-900"
+                  >
+                    {group.label}
+                  </td>
+                </tr>
+                {line}
+              </Fragment>
+            );
           })}
+          {footer && (
+            <tr>
+              {columns.map((column) => (
+                <td
+                  key={column.key}
+                  className={cn(
+                    "h-12 whitespace-nowrap border-b border-sz-n-100 bg-sz-n-50 px-2.5 font-semibold tabular-nums text-sz-n-900 first:pl-5 last:pr-5",
+                    column.align === "right" && "text-right"
+                  )}
+                >
+                  {footer[column.key]}
+                </td>
+              ))}
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
