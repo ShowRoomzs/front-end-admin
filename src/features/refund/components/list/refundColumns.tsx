@@ -11,13 +11,13 @@ type RefundColumn = PanelColumn<RefundItem>;
 const number: RefundColumn = {
   key: "number",
   header: "환불번호",
-  width: 110,
+  width: 140,
   render: ({ refundNo }) => <b className="font-semibold">{refundNo}</b>,
 };
 const brand: RefundColumn = {
   key: "brand",
   header: "브랜드",
-  width: 150,
+  width: 120,
   render: ({ brandName }) => brandName,
 };
 const reason: RefundColumn = {
@@ -36,7 +36,7 @@ const reason: RefundColumn = {
 const payment: RefundColumn = {
   key: "payment",
   header: "보낼 곳",
-  width: 150,
+  width: 110,
   render: ({ method, paymentMethodLabel }) =>
     method === "BANK_TRANSFER"
       ? "환불계좌"
@@ -45,7 +45,7 @@ const payment: RefundColumn = {
 const amount: RefundColumn = {
   key: "amount",
   header: "금액",
-  width: 110,
+  width: 100,
   align: "right",
   render: (item) => formatWon(item.amount),
 };

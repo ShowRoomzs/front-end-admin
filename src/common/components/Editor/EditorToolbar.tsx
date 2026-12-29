@@ -82,7 +82,7 @@ export default function EditorToolbar(props: {
 
   return (
     <div className="relative shrink-0">
-      <div className="flex h-[39px] items-center gap-px border-b border-sz-n-200 bg-sz-n-50 px-1.5">
+      <div className="flex min-h-[39px] flex-wrap items-center gap-px border-b border-sz-n-200 bg-sz-n-50 px-1.5">
         <select
           aria-label="글자 크기"
           value={level}

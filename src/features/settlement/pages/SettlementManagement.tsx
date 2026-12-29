@@ -71,9 +71,18 @@ const EMPTY_TEXT: Record<SettlementView, string> = {
   REFUND: "지급 뒤 환불이 없습니다",
 };
 
-const SORT_OPTIONS = [
+/** 금액순은 줄마다 상세를 불러야 한다(목록에 금액이 없음 · AI-26) — 할 일이 이보다 많으면 고를 수 없다 */
+const AMOUNT_SORT_LIMIT = 60;
+
+const sortOptions = (todoCount: number) => [
   { value: "DUE", label: "기한 가까운 순" },
-  { value: "AMOUNT", label: "금액 큰 순" },
+  todoCount > AMOUNT_SORT_LIMIT
+    ? {
+        value: "AMOUNT",
+        label: `금액 큰 순 · ${AMOUNT_SORT_LIMIT}건까지`,
+        disabled: true,
+      }
+    : { value: "AMOUNT", label: "금액 큰 순" },
 ];
 
 /** 이름만 있는 필터 선택지 — 가나다순 */
@@ -145,7 +154,8 @@ export default function SettlementManagement() {
   const pageSlice = <T,>(rows: Array<T>) =>
     rows.slice((params.page - 1) * PAGE_SIZE, params.page * PAGE_SIZE);
   const isTodoOpen = view === "TODO" && !isSearching;
-  const byAmount = params.sort === "AMOUNT";
+  const byAmount =
+    params.sort === "AMOUNT" && brandTodos.length <= AMOUNT_SORT_LIMIT;
   const details = useTodoDetails(
     isTodoOpen
       ? (byAmount ? brandTodos : pageSlice(brandTodos)).map(
@@ -502,7 +512,7 @@ export default function SettlementManagement() {
                   <PanelSelect
                     ariaLabel="정렬"
                     value={params.sort}
-                    options={SORT_OPTIONS}
+                    options={sortOptions(brandTodos.length)}
                     onChange={(value) => setParams({ sort: value })}
                   />
                 )}
