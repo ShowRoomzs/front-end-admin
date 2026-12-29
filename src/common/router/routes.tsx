@@ -13,8 +13,9 @@ import InfluencerMemberDetail from "@/features/influencerMember/pages/Influencer
 import FilterManagement from "@/features/filter/pages/FilterManagement";
 import LoginHistoryManagement from "@/features/user/pages/LoginHistoryManagement";
 import CouponManagement from "@/features/coupon/pages/CouponManagement";
-import NoticeManagement from "@/features/notice/pages/NoticeManagement";
-import NoticeFormPage from "@/features/notice/pages/NoticeFormPage";
+import NoticePage, {
+  NoticeLinkRedirect,
+} from "@/features/notice/pages/NoticePage";
 import FaqPage from "@/features/faq/pages/FaqPage";
 import CreatorApplicationReviewPage from "@/features/creator/pages/CreatorApplicationReviewPage";
 import CategoryNotice from "@/features/product/pages/CategoryNotice";
@@ -306,20 +307,11 @@ export const mainRoutes: Array<RouteObject> = [
           },
           {
             path: "notice",
-            element: <NoticeManagement />,
-          },
-          /*
-            등록·수정이 같은 화면이다(§20-4) — 우측 게시 설정 카드만 달라진다.
-            `register`가 `:noticeId`보다 먼저 매칭되는 건 리액트 라우터가 정적 세그먼트를
-            우선하기 때문이다. 순서를 바꿔도 동작하지만 읽기 순서를 위해 위에 둔다.
-          */
-          {
-            path: "notice/register",
-            element: <NoticeFormPage />,
+            element: <NoticePage />,
           },
           {
             path: "notice/:noticeId",
-            element: <NoticeFormPage />,
+            element: <NoticeLinkRedirect />,
           },
         ],
       },

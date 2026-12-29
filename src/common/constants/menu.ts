@@ -114,7 +114,6 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "notice",
         label: "공지 관리",
         path: "/support/notice",
-        isTitleInShell: true,
       },
       {
         id: "faq",
