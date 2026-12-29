@@ -30,13 +30,13 @@ const DONE_TEXT: Record<ConsumerModalKind, string> = {
   release: "이용 정지를 해제했습니다.",
 };
 
-/** 「누적 주문 14건 · 반품 · 교환 2건(14.3%) · 정지 이력 없음」 */
+/** 「누적 주문 14건 · 반품·교환 2건(14.3%) · 정지 이력 없음」 */
 function suspendSummary({ judgement, recentOrders }: ConsumerDetail) {
   const { orderCount, claimOrderCount, claimRate, sanctions } = judgement;
   const claims = (claimOrderCount ?? 0).toLocaleString();
   return [
     `누적 주문 ${(orderCount ?? recentOrders.total).toLocaleString()}건`,
-    `반품 · 교환 ${claims}건${claimOrderCount && claimRate !== null ? `(${claimRate}%)` : ""}`,
+    `반품·교환 ${claims}건${claimOrderCount && claimRate !== null ? `(${claimRate}%)` : ""}`,
     sanctions.count > 0 ? `정지 이력 ${sanctions.count}번` : "정지 이력 없음",
   ].join(" · ");
 }
@@ -102,7 +102,7 @@ export function ConsumerActionModals(props: {
       isSubmitting={release.isPending}
       onClose={onClose}
       reasons={reasons?.releaseReasons ?? []}
-      isReasonPicked={false}
+      hasNote={false}
       summary={
         sanction &&
         `사유 ${sanction.reasonLabel ?? "—"} · 기간 ${suspensionPeriod(sanction.suspendedAt, sanction.term)}`

@@ -1,3 +1,4 @@
+import { issueSearchPath } from "@/features/memberShared/constants/params";
 import {
   StatPane,
   StatTabs,
@@ -57,7 +58,7 @@ const CREATOR_COLUMNS: Array<StatColumn<AdminBrandConnectedCreator>> = [
   },
   {
     key: "groupBuys",
-    header: "진행 중 공구",
+    header: "판매 중인 공구",
     width: 140,
     render: (row) => `${row.activeGroupBuyCount.toLocaleString()}건`,
   },
@@ -65,7 +66,7 @@ const CREATOR_COLUMNS: Array<StatColumn<AdminBrandConnectedCreator>> = [
     key: "status",
     header: "상태",
     width: 132,
-    render: (row) => (isConnected(row) ? "연결 중" : "연결 끝남"),
+    render: (row) => (isConnected(row) ? "연결 중" : "연결 종료"),
   },
 ];
 
@@ -135,13 +136,13 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
   const tabs: Array<StatTab<BrandStat>> = [
     {
       value: "TASKS",
-      label: "확인할 일",
+      label: "처리할 일",
       text: `${taskCount.toLocaleString()}건`,
       isZero: taskCount === 0,
     },
     {
       value: "GROUP_BUYS",
-      label: "진행 중 공구",
+      label: "판매 중인 공구",
       text: `${operations.activeGroupBuyCount.toLocaleString()}건`,
       isZero: operations.activeGroupBuyCount === 0,
     },
@@ -153,7 +154,7 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
     },
     {
       value: "CONTRACTS",
-      label: "체결 전 계약",
+      label: "성립 전 계약",
       text: contractCount === null ? "–" : `${contractCount}건`,
       isZero: !contractCount,
     },
@@ -183,7 +184,7 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
             isError={groupBuys.isError}
             rowKey={(row) => row.groupBuyId}
             rowPath={(row) => groupBuyPath(row.groupBuyId)}
-            empty="진행 중인 공구가 없습니다"
+            empty="판매 중인 공구가 없습니다"
             links={[
               {
                 label: "공구 관리에서 모두 보기",
@@ -201,6 +202,7 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
             rowPath={(row) => `${INFLUENCER_DETAIL_PATH}/${row.creatorId}`}
             isQuietRow={(row) => !isConnected(row)}
             empty="연결된 인플루언서가 없습니다"
+            links={[{ label: "스레드 찾기", to: issueSearchPath(brandName) }]}
           />
         )}
         {stat === "CONTRACTS" && (
@@ -210,7 +212,7 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
             isError={contracts.isError}
             rowKey={(row) => row.contractId}
             rowPath={(row) => `/contract/${row.contractId}`}
-            empty="체결 전인 계약이 없습니다"
+            empty="성립 전인 계약이 없습니다"
             links={[
               { label: "계약 관리에서 모두 보기", to: `/contract${byName}` },
             ]}

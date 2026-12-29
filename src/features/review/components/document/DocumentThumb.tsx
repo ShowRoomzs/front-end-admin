@@ -6,9 +6,9 @@ import { useState } from "react";
 import type { Ref } from "react";
 
 const FRAME_CLASS =
-  "flex h-[132px] items-center justify-center overflow-hidden rounded-[6px] border";
+  "flex h-[118px] items-center justify-center overflow-hidden rounded-[6px] border";
 
-/** 시안 `.th0` — 제출 서류 한 장. 누르면 오른쪽 자리에서 크게 본다 */
+/** 시안 `.th0` — 제출 서류 한 장. 누르면 그 자리에서 크게 본다 */
 export default function DocumentThumb(props: {
   document: ReviewDocument;
   onOpen: () => void;
@@ -20,7 +20,7 @@ export default function DocumentThumb(props: {
       ref={ref}
       type="button"
       onClick={onOpen}
-      className="group block w-full rounded-[6px] text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-sz-accent-500"
+      className="group block w-full cursor-pointer rounded-[6px] text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-sz-accent-500"
     >
       <span
         className={`${FRAME_CLASS} border-sz-n-300 bg-white group-hover:border-sz-accent-500`}
@@ -31,14 +31,13 @@ export default function DocumentThumb(props: {
           <ImageThumb url={document.url} />
         )}
       </span>
-      <ThumbCaption name={document.label} note="크게 보기" />
+      <ThumbCaption name={document.label} />
     </button>
   );
 }
 
 /** 제출하지 않아도 되는 서류 자리 — 빠뜨린 것과 구분한다 */
-export function DocumentMissing(props: { name: string; note?: string }) {
-  const { name, note } = props;
+export function DocumentMissing({ name }: { name: string }) {
   return (
     <div>
       <span
@@ -46,18 +45,15 @@ export function DocumentMissing(props: { name: string; note?: string }) {
       >
         제출 안 함
       </span>
-      <ThumbCaption name={name} note={note} />
+      <ThumbCaption name={name} />
     </div>
   );
 }
 
-function ThumbCaption(props: { name: string; note?: string }) {
+function ThumbCaption({ name }: { name: string }) {
   return (
-    <span className="mt-[7px] flex justify-between gap-2 text-[12px] text-sz-n-900">
-      <span className="truncate">{props.name}</span>
-      {props.note && (
-        <span className="shrink-0 text-sz-n-600">{props.note}</span>
-      )}
+    <span className="mt-[7px] block truncate text-[12px] text-sz-n-900">
+      {name}
     </span>
   );
 }

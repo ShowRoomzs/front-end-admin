@@ -79,8 +79,8 @@ function BannerText(props: { integration: AdminHomeIntegration }) {
         <b className="font-semibold">
           배송 추적 연동 {integration.status === "DOWN" ? "장애" : "응답 지연"}
         </b>{" "}
-        · {since}배송 예외 판정을 멈췄습니다. 복구될 때까지 「배송 예외 확인」이
-        실제보다 적게 보일 수 있습니다.
+        · {since}배송 이상 판정을 멈췄습니다. 복구될 때까지 주문 관리의 「배송
+        이상」이 실제보다 적게 보일 수 있습니다.
       </span>
     );
   }

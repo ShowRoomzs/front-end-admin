@@ -1,10 +1,11 @@
+import { WITHDRAWN_RECORDS_TEXT } from "@/features/memberShared/constants/withdrawalCopy";
+import { CashReceiptRow } from "@/features/influencerMember/components/CashReceipt";
 import {
   KvList,
   KvRow,
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
 import { formatEventTime } from "@/common/utils/dueText";
-import type { InfluencerModalKind } from "@/features/influencerMember/components/InfluencerActionModals";
 import type { AdminCreatorDetail } from "@/features/influencerMember/types";
 import { creatorConditions } from "@/features/influencerMember/utils/view";
 import {
@@ -27,9 +28,8 @@ export function InfluencerHandling(props: {
   isFull?: boolean;
   /** 요약에서만 — 승인하면 끝나는 연결 수 */
   connectedCount?: number;
-  onOpen: (kind: InfluencerModalKind) => void;
 }) {
-  const { detail, isFull = false, connectedCount = 0, onOpen } = props;
+  const { detail, isFull = false, connectedCount = 0 } = props;
   const {
     currentStatus,
     withdrawalReview: review,
@@ -43,13 +43,13 @@ export function InfluencerHandling(props: {
       : eventDate(withdrawal?.withdrawnAt);
     return (
       <PanelSection title="탈퇴한 인플루언서">
-        <KvList>
+        <KvList labelWidth={isFull ? 116 : 92}>
           <KvRow label="탈퇴일">
             {withdrawnAt}
             {withdrawal?.operatorName && ` · ${withdrawal.operatorName} 승인`}
           </KvRow>
           <KvRow label="개인정보">탈퇴할 때 파기</KvRow>
-          <KvRow label="거래 기록">5년 동안 따로 보관</KvRow>
+          <KvRow label="거래 기록">{WITHDRAWN_RECORDS_TEXT}</KvRow>
           <KvRow label="쇼룸">비공개</KvRow>
         </KvList>
         <SideNote>
@@ -70,12 +70,15 @@ export function InfluencerHandling(props: {
           conditions={creatorConditions(review)}
           note={
             connectedCount > 0
-              ? `승인하면 연결된 브랜드 ${connectedCount}곳과의 연결도 끝납니다.`
+              ? `승인하면 연결된 브랜드 ${connectedCount}곳과의 연결도 종료됩니다.`
               : undefined
           }
-          onApprove={() => onOpen("approve")}
-          onReject={() => onOpen("reject")}
-        />
+          isFull={isFull}
+        >
+          {review.pendingCashReceipt && (
+            <CashReceiptRow receipt={review.pendingCashReceipt} />
+          )}
+        </WithdrawalSection>
       )}
       {suspension && (
         <SuspensionSection
@@ -88,7 +91,7 @@ export function InfluencerHandling(props: {
               ? undefined
               : { label: "운영팀 채널", to: threadPath(threadId) }
           }
-          onRelease={() => onOpen("release")}
+          isFull={isFull}
         >
           {isFull && suspension.term?.appealDeadlineAt && (
             <KvRow label="이의 신청">

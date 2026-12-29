@@ -1,3 +1,4 @@
+import { withholdingRateOf } from "@/common/utils/withholding";
 import type { ChangeRequestDetailInfo } from "@/features/changeRequest/services/changeRequestService";
 import {
   findRow,
@@ -22,6 +23,12 @@ export function getHoldSentence(detail: ChangeRequestDetailInfo) {
   return detail.approvalImpact?.accountChangeRequired
     ? "본인 이름 계좌로 바꿀 때까지 새 정산의 지급이 보류됩니다."
     : null;
+}
+
+/** 서버가 「지급 방식」 줄에 적어 주는 세율(「원천징수 2.2%」). 없으면 지금 세율 */
+function getWithholdingRate(detail: ChangeRequestDetailInfo) {
+  const label = findRow(detail, "PAYOUT_METHOD")?.requestedValue;
+  return withholdingRateOf(label);
 }
 
 /** 「승인하면」 — 승인 창에서도 같은 문장을 한 번 더 보여 준다 */
@@ -51,7 +58,7 @@ export function getApprovalEffect(detail: ChangeRequestDetailInfo): string {
     }
     case "TO_INDIVIDUAL": {
       const hold = getHoldSentence(detail);
-      return `승인 뒤 확정되는 정산부터 3.3%를 원천징수합니다.${hold ? ` 지금 계좌는 상호 명의라, ${hold}` : ""}${retainedSentence(detail)}`;
+      return `승인 뒤 확정되는 정산부터 ${getWithholdingRate(detail)}를 원천징수합니다.${hold ? ` 지금 계좌는 상호 명의라, ${hold}` : ""}${retainedSentence(detail)}`;
     }
     case "CREATOR_TAX_TYPE": {
       const row = findRow(detail, "EVIDENCE_TYPE");
@@ -161,8 +168,7 @@ export function getChecks(detail: ChangeRequestDetailInfo): Array<ReactNode> {
             first,
             <>
               <b>
-                세금계산서를 발급할 수{" "}
-                {note.includes("불가") ? "없는" : "있는"}
+                세금계산서를 발급할 수 {note.includes("불가") ? "없는" : "있는"}
               </b>{" "}
               {name}인지. {notYet}
             </>,
@@ -186,7 +192,9 @@ function getBusinessInfoChecks(
   // 생년월일은 개인사업자 등록증에만 적혀 있다
   const skipsBirthdate = isCorporation && has("REPRESENTATIVE_BIRTHDATE");
   const labels = changed
-    .filter((row) => !(skipsBirthdate && row.fieldKey === "REPRESENTATIVE_BIRTHDATE"))
+    .filter(
+      (row) => !(skipsBirthdate && row.fieldKey === "REPRESENTATIVE_BIRTHDATE")
+    )
     .map((row) =>
       row.fieldKey === "BUSINESS_TYPE"
         ? "과세유형"

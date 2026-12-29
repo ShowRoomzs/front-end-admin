@@ -2,12 +2,7 @@ import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { HistorySection } from "@/common/components/Panel/HistorySection";
 import { MemoSection } from "@/common/components/Panel/MemoSection";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
-import {
-  PanelFooterRow,
-  PanelSide,
-  PanelSideBody,
-} from "@/common/components/Panel/PanelSide";
-import { PANEL_BTN } from "@/common/components/Panel/panelStyle";
+import { PanelSide, PanelSideBody } from "@/common/components/Panel/PanelSide";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import {
   ConsumerActionModals,
@@ -37,17 +32,19 @@ import {
 } from "@/features/consumer/utils/view";
 import { MemberStatusText } from "@/features/memberShared/components/panel/memberCells";
 import { MemberDetailPlaceholder } from "@/features/memberShared/components/panel/MemberDetailPlaceholder";
+import { MemberActions } from "@/features/memberShared/components/panel/MemberSections";
 import { MemberTaskSection } from "@/features/memberShared/components/panel/MemberTasks";
 import { eventDate } from "@/features/memberShared/utils/format";
 import { useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 
-/** 오른쪽 칸 — 이용 정지 → 할 일 → 본인확인 정보 → 메모 → 처리 이력, 맨 아래 계정 관리 */
+/** 오른쪽 칸 — 지금 → 이용 정지 → 할 일 → 본인확인 정보 → 메모 → 처리 이력, 맨 아래 계정 관리 */
 function ConsumerSide(props: {
   detail: ConsumerDetailData;
   onOpen: (kind: ConsumerModalKind) => void;
 }) {
   const { detail, onOpen } = props;
+  const { actions } = detail.statusCard;
   const isWithdrawn = detail.status === "WITHDRAWN";
   const memos = useConsumerMemos(detail);
   const histories = useConsumerHistories(detail);
@@ -57,14 +54,10 @@ function ConsumerSide(props: {
   return (
     <PanelSide>
       <PanelSideBody>
-        <ConsumerHandling
-          detail={detail}
-          isFull
-          onRelease={() => onOpen("release")}
-        />
+        <ConsumerHandling detail={detail} isFull />
         {!isWithdrawn && (
           <>
-            <MemberTaskSection title="운영팀이 할 일" tasks={tasks.operator} />
+            <MemberTaskSection title="처리할 일" tasks={tasks.operator} />
             <MemberTaskSection
               title="브랜드가 할 일"
               tasks={tasks.counterpart}
@@ -86,17 +79,11 @@ function ConsumerSide(props: {
           onLoadMore={histories.onLoadMore}
         />
       </PanelSideBody>
-      {detail.statusCard.actions.canSuspend && (
-        <PanelFooterRow label="계정 관리">
-          <button
-            type="button"
-            className={PANEL_BTN}
-            onClick={() => onOpen("suspend")}
-          >
-            이용 정지
-          </button>
-        </PanelFooterRow>
-      )}
+      <MemberActions
+        isFull
+        onSuspend={actions.canSuspend ? () => onOpen("suspend") : undefined}
+        onRelease={actions.canRelease ? () => onOpen("release") : undefined}
+      />
     </PanelSide>
   );
 }
@@ -127,7 +114,7 @@ export default function ConsumerDetail() {
         backLabel="소비자 목록으로"
         meta={
           <>
-            <MemberStatusText status={consumerStatus(detail.status)} isStrong />{" "}
+            <MemberStatusText status={consumerStatus(detail.status)} isTitle />{" "}
             · {detail.memberNo}
             <CopyButton text={detail.memberNo} /> ·{" "}
             {eventDate(detail.createdAt)} 가입

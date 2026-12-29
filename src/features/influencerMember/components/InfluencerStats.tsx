@@ -1,3 +1,4 @@
+import { issueSearchPath } from "@/features/memberShared/constants/params";
 import {
   StatPane,
   StatTabs,
@@ -75,7 +76,7 @@ const BRAND_COLUMNS: Array<StatColumn<AdminCreatorConnectionRow>> = [
   },
   {
     key: "groupBuys",
-    header: "진행 중 공구",
+    header: "판매 중인 공구",
     width: 140,
     render: (row) => `${row.sellingGroupBuyCount.toLocaleString()}건`,
   },
@@ -83,7 +84,7 @@ const BRAND_COLUMNS: Array<StatColumn<AdminCreatorConnectionRow>> = [
     key: "status",
     header: "상태",
     width: 132,
-    render: (row) => (isConnected(row) ? "연결 중" : "연결 끝남"),
+    render: (row) => (isConnected(row) ? "연결 중" : "연결 종료"),
   },
 ];
 
@@ -213,10 +214,10 @@ export function InfluencerStats(props: {
     <>
       <StatTabs
         tabs={[
-          countTab("TASKS", "확인할 일", taskCount, "건"),
+          countTab("TASKS", "처리할 일", taskCount, "건"),
           countTab(
             "GROUP_BUYS",
-            "진행 중 공구",
+            "판매 중인 공구",
             operations?.sellingGroupBuyCount,
             "건"
           ),
@@ -256,7 +257,7 @@ export function InfluencerStats(props: {
             isError={groupBuys.isError}
             rowKey={(row) => row.groupBuyId}
             rowPath={(row) => groupBuyPath(row.groupBuyId)}
-            empty="진행 중인 공구가 없습니다"
+            empty="판매 중인 공구가 없습니다"
             links={[
               {
                 label: "공구 관리에서 모두 보기",
@@ -274,6 +275,7 @@ export function InfluencerStats(props: {
             rowPath={(row) => `${BRAND_DETAIL_PATH}/${row.marketId}`}
             isQuietRow={(row) => !isConnected(row)}
             empty="연결된 브랜드가 없습니다"
+            links={[{ label: "스레드 찾기", to: issueSearchPath(name) }]}
           />
         )}
         {stat === "CONTRACTS" && (

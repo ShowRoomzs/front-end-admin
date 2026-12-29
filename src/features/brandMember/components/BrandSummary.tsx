@@ -7,6 +7,7 @@ import {
 } from "@/common/components/Panel/PanelSide";
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import type { BrandModalKind } from "@/features/brandMember/components/BrandActionModals";
+import { BrandActions } from "@/features/brandMember/components/BrandActions";
 import { BrandHandling } from "@/features/brandMember/components/BrandHandling";
 import { BRAND_MEMO_PLACEHOLDER } from "@/features/brandMember/constants/copy";
 import { BRAND_MEMBER_LIST_PATH } from "@/features/brandMember/constants/params";
@@ -73,7 +74,7 @@ export function BrandSummary(props: {
         }
       />
       <PanelSideBody key={marketId}>
-        <BrandHandling detail={detail} onOpen={onOpen} />
+        <BrandHandling detail={detail} />
         {!isWithdrawn && (
           <ContactSection
             title="담당자"
@@ -91,9 +92,9 @@ export function BrandSummary(props: {
             onCreate={isWithdrawn ? undefined : createMemo.mutateAsync}
           />
         )}
-        {/* 탈퇴 승인은 바로 위 칸에서 처리한다 */}
+        {/* 탈퇴 승인은 맨 위 칸과 맨 아래 버튼에서 처리한다 */}
         <MemberTaskSection
-          title="운영팀이 할 일"
+          title="처리할 일"
           tasks={tasks.operator.filter((task) => task.to)}
         />
         <MemberTaskSection title="브랜드가 할 일" tasks={tasks.counterpart} />
@@ -126,6 +127,7 @@ export function BrandSummary(props: {
           ]}
         />
       </PanelSideBody>
+      <BrandActions detail={detail} onOpen={onOpen} />
     </PanelSide>
   );
 }

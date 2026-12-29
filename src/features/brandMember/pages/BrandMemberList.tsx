@@ -67,7 +67,7 @@ export default function BrandMemberList() {
       <MemberListLayout
         title="브랜드"
         searchPlaceholder="브랜드명 · 번호"
-        searchHint="입점 심사 중인 브랜드는 입점 관리에서 찾습니다"
+        searchHint="입점 심사 중인 브랜드는 「브랜드 입점 신청」에서 찾습니다"
         params={params}
         onChangeParams={setParams}
         tabs={memberTabs(list.data?.summary)}

@@ -1,7 +1,7 @@
+import { describeDueDate, toKstDate } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import { MENU_STAGE, TODO_QUEUES } from "@/features/home/constants/labels";
 import type { AdminHomeTodoRow, TodoStage } from "@/features/home/types";
-import { weekdayOf } from "@/features/home/utils/format";
 
 export function stageOf(row: AdminHomeTodoRow): TodoStage {
   return TODO_QUEUES[row.queue]?.stage ?? MENU_STAGE[row.menu] ?? "MEMBER";
@@ -59,7 +59,7 @@ export function urgentSubject(row: AdminHomeTodoRow) {
 function parseDue(dueText: string, asOf: string) {
   const match = dueText.match(/(\d{2})\.(\d{2})$/);
   if (!match) return null;
-  const today = parseServerDateTime(asOf).startOf("day");
+  const today = toKstDate(parseServerDateTime(asOf));
   // 1일로 옮긴 뒤 월 · 일을 맞춘다 — 31일에서 짧은 달로 바꾸면 날짜가 넘어간다
   let due = today
     .date(1)
@@ -71,10 +71,11 @@ function parseDue(dueText: string, asOf: string) {
   return { due, daysLeft: due.diff(today, "day") };
 }
 
-/** 오른쪽 글자 — 「3일 지남」 「1시간 대기」 「내일까지」 「09.21 월요일까지」 */
+/** 오른쪽 글자 — 「3일 지남」 「1시간 대기」 「오늘까지」 「09.21까지」(다음 영업일까지는 노랑) */
 export function urgentTime(
   row: AdminHomeTodoRow,
-  asOf: string
+  asOf: string,
+  holidays: ReadonlySet<string> | null
 ): { text: string; tone: TextTone } {
   if (row.urgency === "FAILED") {
     return { text: row.ageText?.replace("경과", "지남") ?? "", tone: "danger" };
@@ -94,11 +95,10 @@ export function urgentTime(
     return { text, tone: "danger" };
   }
   if (!due) return { text: row.dueText ?? "", tone: undefined };
-  if (due.daysLeft <= 0) return { text: "오늘까지", tone: "warn" };
-  if (due.daysLeft === 1) return { text: "내일까지", tone: "warn" };
+  const { text, tone } = describeDueDate(due.due, "day", holidays);
   return {
-    text: `${due.due.format("MM.DD")} ${weekdayOf(due.due)}까지`,
-    tone: undefined,
+    text,
+    tone: tone === "over" ? "danger" : tone === "near" ? "warn" : undefined,
   };
 }
 

@@ -1,4 +1,5 @@
-import { formatDateOnly, formatDateTimeShort } from "@/common/utils/formatDate";
+import { formatEventTime, type DueInfo } from "@/common/utils/dueText";
+import { formatDateOnly } from "@/common/utils/formatDate";
 import ApplicationApprovalModal from "@/features/creator/components/ApplicationApprovalModal/ApplicationApprovalModal";
 import ApplicationRejectionModal from "@/features/creator/components/ApplicationRejectionModal/ApplicationRejectionModal";
 import {
@@ -18,33 +19,28 @@ import { markDummy } from "@/features/creator/utils/dummyField";
 import { getInvitedBrandName } from "@/features/creator/utils/invitation";
 import { canReapplyNow } from "@/features/creator/utils/reapply";
 import { DueLabel } from "@/common/components/Panel/DueText";
+import { PanelMain } from "@/common/components/Panel/SplitPanel";
 import {
-  PreviousRejectionNote,
-  ReviewBody,
-  ReviewColumns,
+  PanelSection,
+  PanelSide,
+  PanelSideBody,
+} from "@/common/components/Panel/PanelSide";
+import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
+import { PanelLink } from "@/common/components/Panel/StatusBlocks";
+import {
+  PreviousRejectionSection,
+  ReviewActions,
   ReviewFields,
   ReviewHead,
   ReviewHistory,
-  ReviewNote,
   ReviewReason,
-  ReviewSection,
-  ReviewStatusChip,
   type ReviewField,
   type ReviewHistoryItem,
 } from "@/features/review/components/ReviewParts";
-import {
-  REVIEW_BTN,
-  REVIEW_BTN_DANGER,
-  REVIEW_BTN_PRIMARY,
-  REVIEW_LINK,
-} from "@/features/review/constants/style";
 import type { useReviewNavigation } from "@/features/review/hooks/useReviewNavigation";
 import { useReviewProcess } from "@/features/review/hooks/useReviewProcess";
 import type { ReviewTab } from "@/features/review/types";
-import type { DueInfo } from "@/common/utils/dueText";
-import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 
 /** 이미 처리된 신청 — 백엔드 CreatorApplicationService.approve · reject */
 const STALE_CODES = ["INVALID_APPLICATION_STATUS"];
@@ -62,7 +58,14 @@ function toHistory(
         return {
           at,
           text: join("반려", item.processorEmail),
-          note: detail.noticeSent ? "사유를 이메일로 통지" : undefined,
+          note:
+            detail.noticeSent === false ? (
+              <span className="font-semibold text-sz-warning-text">
+                통지 메일 실패
+              </span>
+            ) : (
+              detail.noticeSent && "사유를 이메일로 안내"
+            ),
         };
       }
       return {
@@ -86,108 +89,68 @@ function toHistory(
 
 function ChannelLink({ url }: { url: string }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className={REVIEW_LINK}>
-      {url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-      <ArrowUpRight className="ml-0.5 inline size-3.5" aria-hidden />
+    <a href={url} target="_blank" rel="noreferrer" className={LINK_CLASS}>
+      {url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")} ↗
     </a>
-  );
-}
-
-/** 시안 03 `.big` — 서류가 없는 심사라 팔로워 수와 채널 확인을 맨 위에 크게 둔다 */
-function ChannelSummary({ detail }: { detail: CreatorApplicationDetailInfo }) {
-  const platform = SNS_TYPE_LABELS[detail.snsType] ?? detail.snsType;
-  const items = [
-    { label: "팔로워 수", value: formatFollowers(detail.followerCount) },
-    { label: "플랫폼", value: platform },
-  ];
-  return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-8 gap-y-3 rounded-[8px] border border-sz-n-200 px-5 py-4">
-      {items.map((item) => (
-        <div key={item.label}>
-          <p className="text-[12px] text-sz-n-600">{item.label}</p>
-          <b className="text-[20px] font-semibold text-sz-n-900 tabular-nums">
-            {item.value}
-          </b>
-        </div>
-      ))}
-      {detail.channelUrl && (
-        <a
-          href={detail.channelUrl}
-          target="_blank"
-          rel="noreferrer"
-          className={`${REVIEW_BTN} ml-auto gap-1`}
-        >
-          {platform}에서 확인
-          <ArrowUpRight className="size-3.5" aria-hidden />
-        </a>
-      )}
-    </div>
   );
 }
 
 const formatFollowers = (count: number | null) =>
   count === null ? "—" : `${count.toLocaleString()}명`;
 
-/** 반려한 신청의 맨 위 — 신청자에게 간 사유와 내부 기록, 파기 안내 */
-function RejectionSummary({
+/** 반려 사유와 내부 기록, 신청 정보를 언제 지우는지(지웠는지) */
+function RejectionSection({
   detail,
 }: {
   detail: CreatorApplicationDetailInfo;
 }) {
-  const isPurged = !!detail.personalDataPurgedAt;
-  return (
-    <>
-      {detail.rejectReasonType && (
-        <ReviewReason
-          label={
-            <>
-              반려 사유
-              {detail.noticeSent === true && " · 신청자에게 이메일로 통지함"}
-              {detail.noticeSent === false && (
-                <>
-                  {" · "}
-                  <span className="font-medium text-sz-warning-text">
-                    통지 메일 실패
-                  </span>
-                </>
-              )}
-            </>
-          }
-          reason={
-            CREATOR_REJECTION_REASON_LABELS[detail.rejectReasonType] ??
-            detail.rejectReasonType
-          }
-        >
-          {detail.rejectReasonDetail &&
-            `내부 기록 · ${detail.rejectReasonDetail}`}
-        </ReviewReason>
-      )}
-      {isPurged ? (
-        <ReviewNote>
+  const getPurgeNote = () => {
+    if (detail.personalDataPurgedAt) {
+      return (
+        <>
           {/* 파기 예정일이 없는 옛 반려는 반려와 함께 파기했다 */}
           {detail.personalDataPurgeDueAt && "반려일부터 14일이 지나 "}신청
           정보를 파기했습니다. 휴대폰 번호는 되돌릴 수 없는 값으로만 1년
           보관하고, 같은 번호로 다시 신청하면 「이전 반려」로 표시합니다.
-        </ReviewNote>
-      ) : (
-        detail.personalDataPurgeDueAt && (
-          <ReviewNote>
-            <b>
-              {formatDateOnly(detail.personalDataPurgeDueAt)}에 신청 정보를
-              파기합니다.
-            </b>{" "}
-            실명 · 생년월일 · 연락처 · 팔로워 수 · 업무 이메일 · 동의 내역을
-            지우고 계정 아이디와 채널 주소만 남깁니다.
-            {canReapplyNow(detail.reapplyAvailableOn) &&
-              " 신청자는 그 전에도 새 신청서로 다시 신청할 수 있습니다."}
-          </ReviewNote>
-        )
+        </>
+      );
+    }
+    return (
+      detail.personalDataPurgeDueAt && (
+        <>
+          <b>
+            {formatDateOnly(detail.personalDataPurgeDueAt)}에 신청 정보를
+            파기합니다.
+          </b>{" "}
+          실명 · 생년월일 · 연락처 · 팔로워 수 · 업무 이메일 · 동의 내역을
+          지우고 계정 아이디와 채널 주소만 남깁니다.
+          {canReapplyNow(detail.reapplyAvailableOn) &&
+            " 신청자는 그 전에도 새 신청서로 다시 신청할 수 있습니다."}
+        </>
+      )
+    );
+  };
+
+  return (
+    <ReviewReason
+      reason={
+        (detail.rejectReasonType &&
+          CREATOR_REJECTION_REASON_LABELS[detail.rejectReasonType]) ??
+        detail.rejectReasonType ??
+        "사유 없음"
+      }
+      note={getPurgeNote()}
+    >
+      {detail.rejectReasonDetail && (
+        <ReviewFields
+          fields={[{ label: "내부 기록", value: detail.rejectReasonDetail }]}
+        />
       )}
-    </>
+    </ReviewReason>
   );
 }
 
-/** 오른쪽 신청 내용 — 신청 하나 */
+/** 가운데 신청 내용과 오른쪽 확인할 것 — 신청 하나 */
 export default function CreatorApplicationReview(props: {
   detail: CreatorApplicationDetailInfo;
   deadline: DueInfo | null;
@@ -221,10 +184,8 @@ export default function CreatorApplicationReview(props: {
   const isPurged = !!detail.personalDataPurgedAt;
   const name = `@${detail.accountId}`;
   const code = `INF-${detail.applicationId}`;
-  const submitted = `${formatDateTimeShort(detail.appliedAt)} 신청`;
-  const processed = `${formatDateTimeShort(detail.processedAt)} ${isRejected ? "반려" : "승인"}`;
+  const submitted = `${formatEventTime(detail.appliedAt)} 신청`;
 
-  const accountField: ReviewField = { label: "계정 아이디", value: name };
   const channelField: ReviewField = {
     label: "채널 주소",
     value: detail.channelUrl && <ChannelLink url={detail.channelUrl} />,
@@ -232,13 +193,12 @@ export default function CreatorApplicationReview(props: {
 
   const invitedBrand = getInvitedBrandName(detail.applicationId);
   const channelFields: Array<ReviewField> = [
-    accountField,
-    channelField,
     {
-      label: "팔로워 수",
-      value: formatFollowers(detail.followerCount),
-      note: detail.followerCount !== null && "신청자가 적은 값",
+      label: "플랫폼",
+      value: SNS_TYPE_LABELS[detail.snsType] ?? detail.snsType,
     },
+    { label: "팔로워 수", value: formatFollowers(detail.followerCount) },
+    channelField,
     ...(invitedBrand === undefined
       ? []
       : [
@@ -247,107 +207,53 @@ export default function CreatorApplicationReview(props: {
             value: invitedBrand ? `브랜드 초대 · ${invitedBrand}` : "직접 신청",
           },
         ]),
-    {
-      label: "마케팅 수신",
-      value:
-        detail.marketingAgree === null
-          ? null
-          : detail.marketingAgree
-            ? "동의"
-            : "동의하지 않음",
-    },
   ];
 
   return (
     <>
-      <ReviewHead
-        name={name}
-        chip={
-          isPending ? undefined : (
-            <ReviewStatusChip tone={isRejected ? "closed" : "approved"}>
-              {isRejected ? "반려" : "승인"}
-            </ReviewStatusChip>
-          )
-        }
-        meta={
-          isPending ? (
-            <>
-              {join(code, submitted)}
-              {deadline && (
-                <>
-                  {" · "}
-                  <DueLabel due={deadline} />
-                </>
-              )}
-            </>
-          ) : (
-            join(code, submitted, processed, detail.processorEmail)
-          )
-        }
-        actions={
-          isPending ? (
-            <>
-              <button
-                type="button"
-                className={REVIEW_BTN_DANGER}
-                onClick={() => setDialog("reject")}
-              >
-                반려
-              </button>
-              <button
-                type="button"
-                className={REVIEW_BTN_PRIMARY}
-                onClick={() => setDialog("approve")}
-              >
-                승인
-              </button>
-            </>
-          ) : (
+      <PanelMain hasLeftLine>
+        <ReviewHead
+          name={name}
+          status={detail.status}
+          meta={[
+            code,
+            submitted,
+            isPending && deadline && <DueLabel due={deadline} />,
+            isPending &&
+              !!detail.previousRejections?.length &&
+              `이전 반려 ${detail.previousRejections.length}건`,
             creatorId !== undefined && (
-              <Link to={`/showroom/list/${creatorId}`} className={REVIEW_BTN}>
-                인플루언서 상세 보기
-              </Link>
-            )
-          )
-        }
-      />
-
-      <ReviewBody>
-        {isRejected && <RejectionSummary detail={detail} />}
-        {isPurged ? (
-          <ReviewSection title="남은 정보">
-            <ReviewFields
-              fields={[
-                accountField,
-                channelField,
-                {
-                  label: "다시 신청",
-                  value:
-                    canReapplyNow(detail.reapplyAvailableOn) &&
-                    "바로 가능 · 새 신청으로 접수",
-                },
-              ]}
-            />
-          </ReviewSection>
-        ) : (
-          <>
-            <ChannelSummary detail={detail} />
-            <PreviousRejectionNote rejections={detail.previousRejections} />
-            {isPending && invitedBrand && (
-              <ReviewNote>
-                <b>{invitedBrand}이 초대한 신청</b> · 승인하면 {invitedBrand}의
-                연결 요청이 바로 전달되고, 반려하면 그 제안은 닫힙니다.
-              </ReviewNote>
-            )}
-            <ReviewColumns>
-              <ReviewSection title="본인 정보">
+              <PanelLink to={`/showroom/list/${creatorId}`}>
+                인플루언서 상세
+              </PanelLink>
+            ),
+          ]}
+        />
+        <PanelSideBody>
+          {isRejected && <RejectionSection detail={detail} />}
+          {isPurged ? (
+            <PanelSection title="남은 정보">
+              <ReviewFields
+                fields={[
+                  channelField,
+                  {
+                    label: "다시 신청",
+                    value:
+                      canReapplyNow(detail.reapplyAvailableOn) &&
+                      "바로 가능 · 새 신청으로 접수",
+                  },
+                ]}
+              />
+            </PanelSection>
+          ) : (
+            <>
+              <PanelSection title="활동 채널">
+                <ReviewFields fields={channelFields} />
+              </PanelSection>
+              <PanelSection title="본인 정보">
                 <ReviewFields
                   fields={[
-                    {
-                      label: "실명",
-                      value: markDummy(detail.name),
-                      note: detail.identityVerifiedAt && "본인인증 완료",
-                    },
+                    { label: "실명", value: markDummy(detail.name) },
                     {
                       label: "생년월일",
                       value: markDummy(detail.birthday)?.replace(
@@ -355,19 +261,52 @@ export default function CreatorApplicationReview(props: {
                         "$1.$2.$3"
                       ),
                     },
-                    { label: "연락처", value: markDummy(detail.phoneNumber) },
+                    { label: "휴대폰", value: markDummy(detail.phoneNumber) },
                     { label: "업무 이메일", value: detail.businessEmail },
                   ]}
                 />
-              </ReviewSection>
-              <ReviewSection title="활동 채널">
-                <ReviewFields fields={channelFields} />
-              </ReviewSection>
-            </ReviewColumns>
-          </>
+              </PanelSection>
+              {isPending && invitedBrand && (
+                <PanelSection title="승인하면">
+                  <p className="break-keep text-[13px] leading-5 text-sz-n-900">
+                    {invitedBrand}의 연결 요청이 바로 전달됩니다. 반려하면 그
+                    제안은 닫힙니다.
+                  </p>
+                </PanelSection>
+              )}
+              <PreviousRejectionSection
+                rejections={detail.previousRejections}
+              />
+            </>
+          )}
+        </PanelSideBody>
+      </PanelMain>
+
+      <PanelSide>
+        <PanelSideBody>
+          {!isPurged && detail.marketingAgree !== null && (
+            <PanelSection title="약관 동의">
+              <ReviewFields
+                fields={[
+                  // 이용약관에 동의하지 않으면 신청할 수 없다
+                  { label: "이용약관", value: "동의" },
+                  {
+                    label: "마케팅 수신",
+                    value: detail.marketingAgree ? "동의" : "동의하지 않음",
+                  },
+                ]}
+              />
+            </PanelSection>
+          )}
+          <ReviewHistory items={toHistory(detail)} />
+        </PanelSideBody>
+        {isPending && (
+          <ReviewActions
+            onReject={() => setDialog("reject")}
+            onApprove={() => setDialog("approve")}
+          />
         )}
-        <ReviewHistory items={toHistory(detail)} />
-      </ReviewBody>
+      </PanelSide>
 
       {dialog === "approve" && (
         <ApplicationApprovalModal

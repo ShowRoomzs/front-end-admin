@@ -19,20 +19,23 @@ const MEMBER_STATUS_TEXT: Record<MemberListStatus, string> = {
 const isQuiet = (status: MemberListStatus) =>
   status === "ACTIVE" || status === "WITHDRAWN";
 
-/** 요약 머리 · 상세 제목줄은 정지 · 탈퇴 대기를 진하게 */
+/** 정지 · 탈퇴 대기는 요약 머리에서 진하게, 상세 제목줄에서 파랗게 */
 export function MemberStatusText(props: {
   status: MemberListStatus;
   isStrong?: boolean;
+  isTitle?: boolean;
 }) {
-  const { status, isStrong = false } = props;
+  const { status, isStrong = false, isTitle = false } = props;
   return (
     <span
       className={
         isQuiet(status)
           ? TEXT_QUIET
-          : isStrong
-            ? "font-semibold text-sz-n-900"
-            : undefined
+          : isTitle
+            ? "font-semibold text-sz-accent-600"
+            : isStrong
+              ? "font-semibold text-sz-n-900"
+              : undefined
       }
     >
       {MEMBER_STATUS_TEXT[status]}

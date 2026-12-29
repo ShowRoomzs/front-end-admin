@@ -1,14 +1,11 @@
 import {
-  ModalLabel,
-  ModalShell,
-} from "@/common/components/ModalShell/ModalShell";
-import {
-  PANEL_BTN,
-  PANEL_BTN_DANGER,
-  PANEL_BTN_PRIMARY,
-} from "@/common/components/Panel/panelStyle";
+  ActionDialog,
+  DialogBox,
+  DialogLabel,
+  DialogSelect,
+  DialogTextarea,
+} from "@/common/components/Dialog/ActionDialog";
 import { DS_FOCUS } from "@/common/constants/dsStyle";
-import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
 import { ApprovalDue } from "@/features/memberShared/components/panel/MemberTasks";
 import type { WithdrawalCondition } from "@/features/memberShared/components/panel/MemberSections";
 import { REASON_DETAIL_MAX_LENGTH } from "@/features/memberShared/constants/params";
@@ -24,73 +21,49 @@ import {
   todayKst,
   wallDate,
 } from "@/features/memberShared/utils/format";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 /*
-  회원 관리 처리 창(시안 13 · 15 · 18 M1 ~ M4 · 520px). 사유 목록은 서버(`/reason-options`)가 준다.
+  회원 처리 창(시안 13 · 15 · 18 M1 ~ M4 · 520px). 사유 목록은 서버(`/reason-options`)가 준다.
   실패 이유는 공용 알림이 띄우고 창과 적던 글은 그대로 둔다.
 */
 
-const WIDTH = 520;
 const DATE_CLASS = `h-9 w-32 rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] tabular-nums text-sz-n-900 disabled:bg-sz-n-50 ${DS_FOCUS}`;
 
-export function ModalIntro(props: { children: ReactNode }) {
-  return (
-    <p className="mb-4 text-[12px] leading-[1.7] text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900">
-      {props.children}
-    </p>
-  );
-}
-
-/** 시안 `.sm0` · `.mwarn` — 창 안의 회색 상자, 되돌릴 수 없는 처리는 빨강 바탕 */
-export function ModalBox(props: { isDanger?: boolean; children: ReactNode }) {
-  return (
-    <div
-      className={`mt-3 break-keep rounded-[6px] px-3 py-2.5 text-[12px] leading-[1.7] ${
-        props.isDanger
-          ? "bg-sz-danger-bg text-sz-danger-text"
-          : "bg-sz-n-100 text-sz-n-700"
-      }`}
-    >
-      {props.children}
-    </div>
-  );
-}
-
-export function ModalReasonSelect(props: {
+/** 사유 고르기 — 고르기 전에는 처리 버튼이 눌리지 않는다 */
+export function ReasonSelect(props: {
   label: string;
   reasons: Array<Pick<AdminReasonOption, "code" | "label">>;
   value: string;
   onChange: (code: string) => void;
-  /** 비우면 첫 사유가 골라진 채 열린다 */
-  placeholder?: string;
 }) {
-  const { label, reasons, value, onChange, placeholder } = props;
+  const { label, reasons, value, onChange } = props;
+  const id = useId();
 
   return (
     <>
-      <ModalLabel required>{label}</ModalLabel>
-      <select
+      <DialogLabel htmlFor={id} required>
+        {label}
+      </DialogLabel>
+      <DialogSelect
+        id={id}
         autoFocus
-        aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        style={MODAL_SELECT_CHEVRON_STYLE}
-        className={`h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-[30px] text-[13px] text-sz-n-900 hover:border-sz-n-400 ${DS_FOCUS}`}
       >
-        {placeholder && <option value="">{placeholder}</option>}
+        <option value="">사유 선택</option>
         {reasons.map((reason) => (
           <option key={reason.code} value={reason.code}>
             {reason.label}
           </option>
         ))}
-      </select>
+      </DialogSelect>
     </>
   );
 }
 
-function ModalNote(props: {
+function NoteField(props: {
   label: string;
   isRequired?: boolean;
   value: string;
@@ -98,24 +71,25 @@ function ModalNote(props: {
   placeholder?: string;
 }) {
   const { label, isRequired = false, value, onChange, placeholder } = props;
+  const id = useId();
 
   return (
-    <div className="mt-4">
-      <ModalLabel
+    <>
+      <DialogLabel
+        htmlFor={id}
         required={isRequired}
-        optionalText={isRequired ? undefined : "(선택)"}
+        note={isRequired ? undefined : "(선택)"}
       >
         {label}
-      </ModalLabel>
-      <textarea
-        aria-label={label}
+      </DialogLabel>
+      <DialogTextarea
+        id={id}
         maxLength={REASON_DETAIL_MAX_LENGTH}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
         placeholder={placeholder}
-        className={`block min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[13px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-500 ${DS_FOCUS}`}
       />
-    </div>
+    </>
   );
 }
 
@@ -126,53 +100,7 @@ interface ActionModalProps {
   onClose: () => void;
 }
 
-function ActionModal(props: {
-  title: string;
-  submitLabel: string;
-  isDanger?: boolean;
-  canSubmit: boolean;
-  onClose: () => void;
-  onSubmit: () => void;
-  children: ReactNode;
-}) {
-  const {
-    title,
-    submitLabel,
-    isDanger = false,
-    canSubmit,
-    onClose,
-    onSubmit,
-    children,
-  } = props;
-
-  return (
-    <ModalShell
-      isOpen
-      title={title}
-      width={WIDTH}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className={PANEL_BTN} onClick={onClose}>
-            취소
-          </button>
-          <button
-            type="button"
-            className={isDanger ? PANEL_BTN_DANGER : PANEL_BTN_PRIMARY}
-            disabled={!canSubmit}
-            onClick={onSubmit}
-          >
-            {submitLabel}
-          </button>
-        </>
-      }
-    >
-      {children}
-    </ModalShell>
-  );
-}
-
-/** M1 — 계정 이용 정지. 시작은 오늘로 고정이고 끝난 다음 날 0시에 서버가 푼다 */
+/** M1 — 이용 정지. 시작은 오늘로 고정이고 끝난 다음 날 0시에 서버가 푼다 */
 export function MemberSuspendModal(
   props: ActionModalProps & {
     reasons: Array<AdminReasonOption>;
@@ -217,8 +145,7 @@ export function MemberSuspendModal(
   const canSubmit =
     !!selected &&
     (!isDetailRequired || detail.trim() !== "") &&
-    endsOn >= today &&
-    !isSubmitting;
+    endsOn >= today;
 
   const rows = [
     { label: "막히는 일", value: blocked },
@@ -240,13 +167,14 @@ export function MemberSuspendModal(
   ].filter((row) => !!row);
 
   return (
-    <ActionModal
-      title="계정 이용 정지"
-      submitLabel="이용 정지"
+    <ActionDialog
+      title="이용 정지"
+      confirmLabel="이용 정지"
       isDanger
-      canSubmit={canSubmit}
+      canConfirm={canSubmit}
+      isSubmitting={isSubmitting}
       onClose={onClose}
-      onSubmit={() =>
+      onConfirm={() =>
         selected &&
         onSubmit({
           reason: selected.code,
@@ -255,30 +183,27 @@ export function MemberSuspendModal(
         })
       }
     >
-      <ModalIntro>
+      <p>
         <b>{name}</b>의 계정 이용을 정지합니다.
-      </ModalIntro>
-      {summary && (
-        <div className="-mt-1 mb-4">
-          <ModalBox>{summary}</ModalBox>
-        </div>
-      )}
-      <ModalReasonSelect
+      </p>
+      {summary && <DialogBox>{summary}</DialogBox>}
+      <ReasonSelect
         label="정지 사유"
         reasons={reasons}
         value={reason}
         onChange={setReason}
-        placeholder="사유 선택"
       />
-      <ModalNote
+      <NoteField
         label={detailLabel}
         isRequired={isDetailRequired}
         value={detail}
         onChange={setDetail}
         placeholder={detailPlaceholder}
       />
-      <div className="mt-4">
-        <ModalLabel required>정지 기간</ModalLabel>
+      <DialogLabel htmlFor="suspend-ends-on" required>
+        정지 기간
+      </DialogLabel>
+      <div>
         <div className="flex items-center gap-2 text-[12px] text-sz-n-600">
           <input
             aria-label="정지 시작일"
@@ -289,13 +214,14 @@ export function MemberSuspendModal(
           ~
           <input
             type="date"
+            id="suspend-ends-on"
             aria-label="정지 종료일"
             className={DATE_CLASS}
             min={today}
             value={endsOn}
             onChange={(event) => setEndsOn(event.target.value)}
           />
-          끝난 다음 날 0시에 자동 해제
+          종료 다음 날 0시에 자동 해제
         </div>
       </div>
       <dl className="mt-3 grid grid-cols-[104px_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-[6px] bg-sz-n-100 px-3.5 py-3 text-[12px] leading-[18px]">
@@ -306,7 +232,7 @@ export function MemberSuspendModal(
           </div>
         ))}
       </dl>
-    </ActionModal>
+    </ActionDialog>
   );
 }
 
@@ -316,8 +242,8 @@ export function MemberReleaseModal(
     reasons: Array<AdminReasonOption>;
     /** 「사유 욕설·비방 · 기간 …」(소비자) */
     summary?: ReactNode;
-    /** 소비자는 사유를 골라야 하고 메모가 없다 */
-    isReasonPicked?: boolean;
+    /** 소비자는 메모가 없다 */
+    hasNote?: boolean;
     /** 해제하면 생기는 일 */
     result: string;
     onSubmit: (payload: MemberReleasePayload) => void;
@@ -329,48 +255,39 @@ export function MemberReleaseModal(
     onClose,
     reasons,
     summary,
-    isReasonPicked = true,
+    hasNote = true,
     result,
     onSubmit,
   } = props;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
-  const reason = picked ?? (isReasonPicked ? (reasons[0]?.code ?? "") : "");
 
   return (
-    <ActionModal
+    <ActionDialog
       title="정지 해제"
-      submitLabel="정지 해제"
-      canSubmit={reason !== "" && !isSubmitting}
+      confirmLabel="정지 해제"
+      canConfirm={reason !== ""}
+      isSubmitting={isSubmitting}
       onClose={onClose}
-      onSubmit={() =>
+      onConfirm={() =>
         onSubmit(
-          isReasonPicked
-            ? { reason, note: note.trim() || undefined }
-            : { reason }
+          hasNote ? { reason, note: note.trim() || undefined } : { reason }
         )
       }
     >
-      <ModalIntro>
-        <b>{name}</b>의 계정 이용 정지를 해제합니다.
-      </ModalIntro>
-      {summary && (
-        <div className="-mt-1 mb-4">
-          <ModalBox>{summary}</ModalBox>
-        </div>
-      )}
-      <ModalReasonSelect
+      <p>
+        <b>{name}</b>의 이용 정지를 해제합니다.
+      </p>
+      {summary && <DialogBox>{summary}</DialogBox>}
+      <ReasonSelect
         label="해제 사유"
         reasons={reasons}
         value={reason}
-        onChange={setPicked}
-        placeholder={isReasonPicked ? undefined : "사유 선택"}
+        onChange={setReason}
       />
-      {isReasonPicked && (
-        <ModalNote label="메모" value={note} onChange={setNote} />
-      )}
-      <ModalBox>{result}</ModalBox>
-    </ActionModal>
+      {hasNote && <NoteField label="메모" value={note} onChange={setNote} />}
+      <DialogBox>{result}</DialogBox>
+    </ActionDialog>
   );
 }
 
@@ -380,6 +297,8 @@ export function MemberApproveModal(
     requestedAt: string;
     dueAt: string | null | undefined;
     conditions: Array<WithdrawalCondition>;
+    /** 승인 전에 알아야 할 것(현금영수증 미제출) — 승인을 막지는 않는다 */
+    notice?: ReactNode;
     warning: ReactNode;
     onSubmit: () => void;
   }
@@ -391,30 +310,32 @@ export function MemberApproveModal(
     requestedAt,
     dueAt,
     conditions,
+    notice,
     warning,
     onSubmit,
   } = props;
 
   return (
-    <ActionModal
+    <ActionDialog
       title="탈퇴 승인"
-      submitLabel="탈퇴 승인"
+      confirmLabel="탈퇴 승인"
       isDanger
-      canSubmit={!isSubmitting}
+      isSubmitting={isSubmitting}
       onClose={onClose}
-      onSubmit={onSubmit}
+      onConfirm={onSubmit}
     >
-      <ModalIntro>
+      <p>
         <b>{name}</b>의 탈퇴를 승인합니다.
-      </ModalIntro>
-      <ModalBox>
+      </p>
+      <DialogBox>
         신청 {eventDateTime(requestedAt)} · 승인 기한{" "}
         <ApprovalDue dueAt={dueAt} />
         <br />
         {conditions.map((item) => `${item.label} ${item.count}건`).join(" · ")}
-      </ModalBox>
-      <ModalBox isDanger>{warning}</ModalBox>
-    </ActionModal>
+      </DialogBox>
+      {notice && <DialogBox>{notice}</DialogBox>}
+      <DialogBox isDanger>{warning}</DialogBox>
+    </ActionDialog>
   );
 }
 
@@ -436,35 +357,34 @@ export function MemberRejectModal(
   const isNoteRequired = selected?.detailRequired ?? false;
 
   return (
-    <ActionModal
+    <ActionDialog
       title="탈퇴 반려"
-      submitLabel="반려 처리"
-      canSubmit={
-        !!selected && (!isNoteRequired || note.trim() !== "") && !isSubmitting
-      }
+      confirmLabel="탈퇴 반려"
+      isDanger
+      canConfirm={!!selected && (!isNoteRequired || note.trim() !== "")}
+      isSubmitting={isSubmitting}
       onClose={onClose}
-      onSubmit={() =>
+      onConfirm={() =>
         selected &&
         onSubmit({ reason: selected.code, note: note.trim() || undefined })
       }
     >
-      <ModalIntro>
+      <p>
         <b>{name}</b>의 탈퇴 신청을 반려합니다.
-      </ModalIntro>
-      <ModalReasonSelect
+      </p>
+      <ReasonSelect
         label="반려 사유"
         reasons={reasons}
         value={reason}
         onChange={setReason}
-        placeholder="사유 선택"
       />
-      <ModalNote
+      <NoteField
         label={noteLabel}
         isRequired={isNoteRequired}
         value={note}
         onChange={setNote}
       />
-      <ModalBox>{result}</ModalBox>
-    </ActionModal>
+      <DialogBox>{result}</DialogBox>
+    </ActionDialog>
   );
 }

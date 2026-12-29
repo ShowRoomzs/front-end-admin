@@ -71,7 +71,7 @@ export default function ApplicationRejectionModal(props: {
     >
       <p>
         <b>@{accountId}</b>의 입점 신청을 반려합니다. 선택한 <b>반려 사유</b>는
-        신청자에게 <b>이메일로 통지</b>되고, <b>상세 사유</b>는 내부 기록으로만
+        신청자에게 <b>이메일로 안내</b>되고, <b>상세 사유</b>는 내부 기록으로만
         남습니다.
       </p>
       <DialogLabel
