@@ -1,4 +1,3 @@
-import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle";
 import { HistorySection } from "@/common/components/Panel/HistorySection";
 import { MemoSection } from "@/common/components/Panel/MemoSection";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
@@ -51,9 +50,7 @@ function InfluencerSide(props: {
   const memos = useInfluencerMemos(detail.creatorId);
   const memoTotal = memos.data?.total ?? 0;
   const histories = useInfluencerHistories(detail);
-  const { createMemo, updateMemo, deleteMemo } = useInfluencerMemberActions(
-    detail.creatorId
-  );
+  const { createMemo } = useInfluencerMemberActions(detail.creatorId);
 
   return (
     <PanelSide>
@@ -67,10 +64,6 @@ function InfluencerSide(props: {
             total={memoTotal}
             placeholder={INFLUENCER_MEMO_PLACEHOLDER}
             onCreate={isWithdrawn ? undefined : createMemo.mutateAsync}
-            onUpdate={(memoId, content) =>
-              updateMemo.mutateAsync({ memoId, content })
-            }
-            onDelete={deleteMemo.mutateAsync}
           />
         )}
         <HistorySection
@@ -104,9 +97,6 @@ export default function InfluencerMemberDetail() {
   } = useGetInfluencerMemberDetail(creatorId);
   const overview = useInfluencerOverview(creatorId);
   const [modal, setModal] = useState<InfluencerModalKind | null>(null);
-  usePageSubtitle(
-    detail ? `인플루언서 / ${creatorName(detail)}` : "인플루언서"
-  );
   useCreatorUnmaskGuard(creatorId, detail);
 
   // 처음 여는 숫자가 공구 수에 달려 있어 함께 기다린다
@@ -143,7 +133,7 @@ export default function InfluencerMemberDetail() {
           </>
         }
       />
-      <SplitPanel key={creatorId} sideWidth={380}>
+      <SplitPanel key={creatorId} layout="detail">
         <PanelMain>
           <InfluencerStats
             detail={detail}

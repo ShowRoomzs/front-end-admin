@@ -26,7 +26,7 @@ import {
 } from "@/features/order/utils/apiError";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /** 폼 안에 직접 그리는 서버 오류 — 송장 형식 · 지원하지 않는 택배사 · 중복 송장 */
 const INLINE_ERROR_CODES = ["INVOICE_FORMAT_INVALID", "INVOICE_DUPLICATE"];

@@ -3,16 +3,10 @@ import type { BaseParams, PageResponse } from "@/common/types";
 import type {
   DEVICE_TYPE,
   LOGIN_STATUS,
-  SOCIAL_PROVIDER_TYPE,
 } from "@/features/user/constants/params";
 
-export type ProviderType = keyof typeof SOCIAL_PROVIDER_TYPE | null; // null은 전체 조회;
 
 export type LoginStatus = keyof typeof LOGIN_STATUS;
-export type SocialLoginStatusResponse = Record<
-  Exclude<ProviderType, null>,
-  boolean
->;
 export type DeviceType = keyof typeof DEVICE_TYPE;
 
 export interface LoginHistoryParams extends BaseParams {
@@ -41,23 +35,6 @@ export interface Region {
 }
 
 export const commonUserService = {
-  getSocialLoginStatus: async () => {
-    const { data: response } = await apiInstance.get<SocialLoginStatusResponse>(
-      "/admin/social/status"
-    );
-
-    return response;
-  },
-  updateSocialLoginStatus: async (
-    providerType: ProviderType,
-    status: boolean
-  ) => {
-    const { data: response } = await apiInstance.patch(
-      `/admin/social/${providerType}/status?active=${status}`
-    );
-
-    return response;
-  },
   getRegionList: async () => {
     const { data: response } = await apiInstance.get<Array<Region>>(
       "/admin/history/login/filters/locations"

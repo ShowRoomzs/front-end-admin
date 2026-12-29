@@ -1,4 +1,3 @@
-import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle";
 import { HistorySection } from "@/common/components/Panel/HistorySection";
 import { MemoSection } from "@/common/components/Panel/MemoSection";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
@@ -50,9 +49,7 @@ function BrandSide(props: {
   const isWithdrawn = detail.memberStatus === "WITHDRAWN";
   const { memos, total } = useBrandMemos(detail);
   const histories = useBrandHistories(detail);
-  const { createMemo, updateMemo, deleteMemo } = useBrandMemberActions(
-    detail.marketId
-  );
+  const { createMemo } = useBrandMemberActions(detail.marketId);
 
   return (
     <PanelSide>
@@ -81,10 +78,6 @@ function BrandSide(props: {
             total={total}
             placeholder={BRAND_MEMO_PLACEHOLDER}
             onCreate={isWithdrawn ? undefined : createMemo.mutateAsync}
-            onUpdate={(memoId, content) =>
-              updateMemo.mutateAsync({ memoId, content })
-            }
-            onDelete={deleteMemo.mutateAsync}
           />
         )}
         <HistorySection
@@ -117,7 +110,6 @@ export default function BrandMemberDetail() {
     refetch,
   } = useGetBrandMemberDetail(marketId);
   const [modal, setModal] = useState<BrandModalKind | null>(null);
-  usePageSubtitle(detail ? `브랜드 / ${detail.brandName}` : "브랜드");
 
   if (!detail) {
     return (
@@ -151,7 +143,7 @@ export default function BrandMemberDetail() {
           </>
         }
       />
-      <SplitPanel key={detail.marketId} sideWidth={380}>
+      <SplitPanel key={detail.marketId} layout="detail">
         <PanelMain>
           <BrandStats detail={detail} />
           <BrandInfo detail={detail} />

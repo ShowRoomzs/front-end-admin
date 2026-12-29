@@ -13,7 +13,7 @@ import { Underline } from "@tiptap/extension-underline";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useCallback, useEffect } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import "@/common/components/Editor/editor.css";
 
 /** 이미지 상한 (§20-4) — **서버가 다시 검증한다.** 여기 값은 편의를 위한 사전 차단이다 */

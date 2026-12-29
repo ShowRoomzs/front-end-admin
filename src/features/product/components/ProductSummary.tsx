@@ -12,20 +12,16 @@ import {
   PanelSideBody,
   PanelSideHeader,
 } from "@/common/components/Panel/PanelSide";
+import { DueText } from "@/common/components/Panel/DueText";
 import { PanelEmpty } from "@/common/components/Panel/PanelTable";
 import {
   LINK_CLASS,
   PANEL_BTN,
   PANEL_BTN_PRIMARY,
   TEXT_FAINT,
-  TEXT_OVER,
   TEXT_QUIET,
 } from "@/common/components/Panel/panelStyle";
-import {
-  formatDue,
-  formatDueDay,
-  formatEventTime,
-} from "@/common/utils/dueText";
+import { formatEventTime } from "@/common/utils/dueText";
 import { formatDateOnly, parseServerDateTime } from "@/common/utils/formatDate";
 import ImageModal from "@/features/product/components/ImageModal";
 import ProductDescription from "@/features/product/components/ProductDescription";
@@ -125,7 +121,6 @@ function HideReasonSection(props: { detail: AdminProductDetail }) {
       item.historyType === "PRODUCT_INFO_UPDATED" ||
       item.historyType === "PENDING_REVIEW"
   )?.createdAt;
-  const due = detail.reviewDueAt ? formatDue(detail.reviewDueAt) : null;
 
   if (!hide && !isReview) return null;
 
@@ -146,16 +141,8 @@ function HideReasonSection(props: { detail: AdminProductDetail }) {
         )}
         {isReview && (
           <KvRow label="결정 기한">
-            {detail.reviewDueAt && due ? (
-              <>
-                {formatDueDay(detail.reviewDueAt)}
-                {due.isOver && (
-                  <>
-                    {" · "}
-                    <span className={TEXT_OVER}>{due.text}</span>
-                  </>
-                )}
-              </>
+            {detail.reviewDueAt ? (
+              <DueText dueAt={detail.reviewDueAt} isFull />
             ) : (
               <span className={TEXT_FAINT}>준비 중</span>
             )}

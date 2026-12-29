@@ -28,7 +28,7 @@ import {
 } from "@/features/faq/types/faq";
 import { PlusIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /**
  * C1 — FAQ 관리 목록.

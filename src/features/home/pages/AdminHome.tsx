@@ -119,7 +119,7 @@ function OnSale(props: { home: AdminHomeData }) {
 /**
  * 어드민 홈(ui-admin-00-home rev.8) — 질문 순서가 화면 순서다: 고장 난 연동 → 지금 할 일 → 얼마나 팔리나
  * → 언제 무슨 일이 있나 → 지금 파는 공구. 홈에서 바로 처리하지 않고 해당 화면으로 보낸다.
- * 할 일 합계는 서버가 왼쪽 메뉴 숫자와 같은 계산으로 낸다. h1을 직접 그린다(MainLayout SELF_TITLED_PATHS에 "/").
+ * 할 일 합계는 서버가 왼쪽 메뉴 숫자와 같은 계산으로 낸다. h1을 직접 그린다.
  */
 export default function AdminHome() {
   const { data: home, isError, refetch } = useGetAdminHome();

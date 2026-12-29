@@ -20,7 +20,7 @@ import { useRegisterTermsDocument } from "@/features/terms/hooks/useTermsQueries
 import { TERMS_LIST_PATH } from "@/features/terms/pages/TermsManagement";
 import type { TermsTarget, TermsType } from "@/features/terms/types/terms";
 import { useState, type ReactNode } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import { useNavigate } from "react-router-dom";
 
 interface FormState {
@@ -78,10 +78,9 @@ export default function TermsDocumentRegister() {
       });
       setIsConfirmOpen(false);
       // 등록 즉시 노출이 아니다 — 「등록했는데 앱에 안 보인다」를 오류로 오해하지 않게 노출 시점을 적는다(11-26)
-      toast.success(
-        `문서를 등록했습니다. ${formatDateOnly(form.effectiveDate)} 00:00부터 앱·웹에 노출됩니다.`,
-        { duration: 6000 }
-      );
+      toast.success("문서를 등록했습니다", {
+        description: `${formatDateOnly(form.effectiveDate)} 00:00부터 앱·웹에 노출됩니다`,
+      });
       navigate(TERMS_LIST_PATH);
     } catch (error) {
       // 모달은 닫지 않는다 — 서버 문구(시행일 · 같은 대상 중복 문서명)를 그대로 보여 고쳐 다시 낼 수 있게 한다

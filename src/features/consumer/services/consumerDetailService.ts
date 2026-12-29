@@ -111,24 +111,6 @@ export const consumerDetailService = {
     return data;
   },
 
-  /** PATCH /v1/admin/users/{userId}/memos/{memoId} — 작성자 본인 · 24시간 내 */
-  updateMemo: async (
-    userId: number,
-    memoId: number,
-    body: ConsumerMemoRequest
-  ): Promise<ConsumerMemo> => {
-    const { data } = await apiInstance.patch<ConsumerMemo>(
-      `${BASE}/${userId}/memos/${memoId}`,
-      body
-    );
-    return data;
-  },
-
-  /** DELETE /v1/admin/users/{userId}/memos/{memoId} — 작성자 본인 · 24시간 내 */
-  deleteMemo: async (userId: number, memoId: number): Promise<void> => {
-    await apiInstance.delete(`${BASE}/${userId}/memos/${memoId}`);
-  },
-
   /** GET /v1/admin/users/{userId}/consents — 약관 동의 3행(이용 약관 · 개인정보 · 마케팅) */
   getTermsAgreements: async (userId: number) => {
     const { data } = await apiInstance.get<ConsumerTermsAgreementList>(

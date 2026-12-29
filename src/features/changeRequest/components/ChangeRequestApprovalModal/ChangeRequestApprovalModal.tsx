@@ -10,8 +10,8 @@ import {
 } from "@/features/changeRequest/utils/requester";
 import {
   DialogHint,
-  ReviewDialog,
-} from "@/features/review/components/ReviewDialog";
+  ActionDialog,
+} from "@/common/components/Dialog/ActionDialog";
 import { TriangleAlert } from "lucide-react";
 
 /** 변경 요청 승인 창(시안 05 C2 · C2-b) — 「승인하면」과 같은 내용. 지급이 멈추는 승인만 노란 칸으로 알린다 */
@@ -25,9 +25,9 @@ export default function ChangeRequestApprovalModal(props: {
   const hold = getHoldSentence(detail);
   const holder = detail.holderCheck?.currentHolder;
   return (
-    <ReviewDialog
+    <ActionDialog
       title="변경 요청 승인"
-      kind="approve"
+      confirmLabel="승인"
       isSubmitting={isSubmitting}
       onClose={onClose}
       onConfirm={onApprove}
@@ -47,6 +47,6 @@ export default function ChangeRequestApprovalModal(props: {
       ) : (
         <DialogHint>{getApprovalEffect(detail)}</DialogHint>
       )}
-    </ReviewDialog>
+    </ActionDialog>
   );
 }

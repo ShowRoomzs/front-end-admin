@@ -1,4 +1,3 @@
-import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle";
 import RecordNav from "@/common/components/RecordNav/RecordNav";
 import Btn from "@/features/contract/components/shared/Btn";
 import {
@@ -44,7 +43,7 @@ import {
   isBeforeConfirm,
 } from "@/features/settlement/utils/view";
 import { useCallback, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import {
   useLocation,
   useNavigate,
@@ -118,10 +117,6 @@ export default function SettlementDetailPage() {
   const redistribute = useRedistribute(settlementId);
   const verifyInvoice = useVerifyTaxInvoice(settlementId);
   const issueInvoice = useIssueBrandInvoice(settlementId);
-
-  usePageSubtitle(
-    detail ? `공구 정산 / ${detail.overview.groupBuyTitle}` : null
-  );
 
   const goToList = useCallback(() => {
     navigate({ pathname: SETTLEMENT_LIST_PATH, search: location.search });

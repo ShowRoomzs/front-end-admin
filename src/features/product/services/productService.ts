@@ -244,7 +244,7 @@ interface ServerListParams extends Omit<
 async function fetchList(params: ServerListParams) {
   const { data } = await apiInstance.get<AdminProductListResponse>(
     "/admin/products",
-    { params }
+    { params, suppressErrorToast: true }
   );
   return withMockReviewDue(data);
 }

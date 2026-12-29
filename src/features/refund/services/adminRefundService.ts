@@ -27,7 +27,10 @@ export const adminRefundService = {
   },
 
   getSummary: async () => {
-    const { data } = await apiInstance.get<RefundSummary>(`${BASE}/summary`);
+    const { data } = await apiInstance.get<RefundSummary>(`${BASE}/summary`, {
+      // 왼쪽 메뉴 숫자라 어느 화면에서든 부른다
+      suppressErrorToast: true,
+    });
     return data;
   },
 

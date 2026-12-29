@@ -16,7 +16,7 @@ import type { NoticeFormRequest } from "@/features/notice/types/notice";
 import { cn } from "@/lib/utils";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import { useNavigate, useParams as useRouteParams } from "react-router-dom";
 
 const LIST_PATH = "/support/notice";

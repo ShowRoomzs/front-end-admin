@@ -1,4 +1,4 @@
-import type { RouteObject } from "react-router-dom";
+import { Navigate, type RouteObject } from "react-router-dom";
 import { MainLayout } from "@/common/components";
 import LoginPage from "@/features/auth/pages/LoginPage";
 import PlaceholderPage from "@/common/components/PlaceholderPage";
@@ -11,7 +11,6 @@ import BrandMemberDetail from "@/features/brandMember/pages/BrandMemberDetail";
 import InfluencerMemberList from "@/features/influencerMember/pages/InfluencerMemberList";
 import InfluencerMemberDetail from "@/features/influencerMember/pages/InfluencerMemberDetail";
 import FilterManagement from "@/features/filter/pages/FilterManagement";
-import SocialLoginManagement from "@/features/user/pages/SocialLoginManagement";
 import LoginHistoryManagement from "@/features/user/pages/LoginHistoryManagement";
 import CouponManagement from "@/features/coupon/pages/CouponManagement";
 import NoticeManagement from "@/features/notice/pages/NoticeManagement";
@@ -178,7 +177,8 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "group-buy-posts",
-            element: <PlaceholderPage title="공구 게시물" />,
+            // 공구 게시물도 게시물 관리 한 화면에서 본다(AJ-60)
+            element: <Navigate to="/monitoring/posts" replace />,
           },
           // 일반 게시물 모니터링(ui-admin-11) — 목록 · 상세. 신고 · 노출 중지 · 이의 심사는 상세의 모달이다
           {
@@ -191,8 +191,13 @@ export const mainRoutes: Array<RouteObject> = [
           },
           {
             path: "threads",
-            // 소통 스레드 — 운영팀 1:1 채널(ui-admin-20a) · 정산 조정 이슈 스레드(ui-admin-20b)
-            element: <ThreadPage />,
+            // 운영팀 채널(ui-admin-20a)
+            element: <ThreadPage key="channel" />,
+          },
+          {
+            path: "issues",
+            // 이슈 스레드(ui-admin-20b) — 새 화면 전까지 같은 화면을 이슈 탭으로 연다
+            element: <ThreadPage key="issue" defaultTab="ISSUE" />,
           },
         ],
       },
@@ -213,10 +218,6 @@ export const mainRoutes: Array<RouteObject> = [
           {
             path: "list/:userId",
             element: <ConsumerDetail />,
-          },
-          {
-            path: "social-login",
-            element: <SocialLoginManagement />,
           },
           {
             path: "login-history",

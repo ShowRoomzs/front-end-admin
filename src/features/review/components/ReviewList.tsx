@@ -1,36 +1,25 @@
 import { ReviewEmpty } from "@/features/review/components/ReviewShell";
 import { REVIEW_BTN_SM } from "@/features/review/constants/style";
 import type { ReviewCounts, ReviewTab } from "@/features/review/types";
-import type { ReviewDeadline } from "@/features/review/utils/deadline";
+import { DueLabel } from "@/common/components/Panel/DueText";
+import type { DueInfo } from "@/common/utils/dueText";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
-const TABS: Array<{ value: ReviewTab; label: string; count: keyof ReviewCounts }> =
-  [
-    { value: "PENDING", label: "대기", count: "pending" },
-    { value: "APPROVED", label: "승인", count: "approved" },
-    { value: "REJECTED", label: "반려", count: "rejected" },
-    { value: "ALL", label: "전체", count: "all" },
-  ];
+const TABS: Array<{
+  value: ReviewTab;
+  label: string;
+  count: keyof ReviewCounts;
+}> = [
+  { value: "PENDING", label: "처리할 일", count: "pending" },
+  { value: "APPROVED", label: "승인", count: "approved" },
+  { value: "REJECTED", label: "반려", count: "rejected" },
+  { value: "ALL", label: "전체", count: "all" },
+];
 
 const TAB_FOCUS =
   "rounded-[4px] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sz-accent-500";
-
-const DEADLINE_CLASS: Record<ReviewDeadline["tone"], string> = {
-  normal: "text-sz-n-600",
-  near: "font-semibold text-sz-warning-text",
-  over: "font-semibold text-sz-danger-text",
-};
-
-/** 기한 글자 — 기본 회색, 오늘 · 다음 영업일은 노랑, 지나면 빨강 */
-export function DeadlineText({ deadline }: { deadline: ReviewDeadline }) {
-  return (
-    <span className={cn("shrink-0", DEADLINE_CLASS[deadline.tone])}>
-      {deadline.text}
-    </span>
-  );
-}
 
 /** 시안 `.tb0` — 대기 · 승인 · 반려 · 전체 */
 export function ReviewTabs(props: {
@@ -76,7 +65,7 @@ export interface ReviewListRow {
   id: number;
   name: string;
   /** 첫 줄 오른쪽 — 대기 중일 때의 기한 */
-  deadline: ReviewDeadline | null;
+  deadline: DueInfo | null;
   /** 둘째 줄 왼쪽 · 오른쪽 */
   meta: ReactNode;
   date: ReactNode;
@@ -177,11 +166,7 @@ export function ReviewRows(props: {
                 {row.name}
               </b>
               <span className="shrink-0 text-[12px] text-sz-n-600">
-                {row.deadline ? (
-                  <DeadlineText deadline={row.deadline} />
-                ) : (
-                  row.processed
-                )}
+                {row.deadline ? <DueLabel due={row.deadline} /> : row.processed}
               </span>
             </span>
             <span className="flex justify-between gap-2 text-[12px] text-sz-n-600">

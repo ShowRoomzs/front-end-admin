@@ -21,7 +21,7 @@ import {
   readMemberApiError,
 } from "@/features/memberShared/utils/apiError";
 import { suspensionPeriod } from "@/features/memberShared/utils/format";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 export type ConsumerModalKind = "suspend" | "release";
 

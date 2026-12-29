@@ -138,25 +138,12 @@ export function useBrandMemberActions(marketId: number) {
       adminBrandService.createMemo(marketId, content),
     onSettled: refresh,
   });
-  const updateMemo = useMutation({
-    mutationFn: (args: { memoId: number; content: string }) =>
-      adminBrandService.updateMemo(marketId, args.memoId, args.content),
-    onSettled: refresh,
-  });
-  const deleteMemo = useMutation({
-    mutationFn: (memoId: number) =>
-      adminBrandService.deleteMemo(marketId, memoId),
-    onSettled: refresh,
-  });
-
   return {
     suspend,
     release,
     approve,
     reject,
     createMemo,
-    updateMemo,
-    deleteMemo,
     refresh,
   };
 }

@@ -16,7 +16,7 @@ import {
 import { formatBytes } from "@/features/thread/utils/format";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 interface StagedFile {
   localId: string;

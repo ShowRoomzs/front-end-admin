@@ -3,7 +3,8 @@ import {
   KvRow,
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
-import { formatDue, formatEventTime } from "@/common/utils/dueText";
+import { formatEventTime, toKstDate, todayInKst } from "@/common/utils/dueText";
+import { parseServerDateTime } from "@/common/utils/formatDate";
 import type { ConsumerDetail } from "@/features/consumer/types/consumerDetail";
 import { inquiryPath, latestAppeal } from "@/features/consumer/utils/view";
 import {
@@ -37,7 +38,9 @@ function AppealText({ detail }: { detail: ConsumerDetail }) {
       {deadline && (
         <Sub>
           {wallMonthDay(deadline)}
-          {formatDue(deadline).isOver ? "에 기한이 끝남" : "까지 할 수 있음"}
+          {toKstDate(parseServerDateTime(deadline)).isBefore(todayInKst())
+            ? "에 기한이 끝남"
+            : "까지 할 수 있음"}
         </Sub>
       )}
     </>

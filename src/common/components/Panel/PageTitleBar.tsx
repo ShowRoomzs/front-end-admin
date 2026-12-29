@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 /**
  * 시안 `.ti0` — 목록 화면 제목 줄(제목 20px · 옆 링크 · 오른쪽 검색).
- * 화면이 제목을 직접 그리므로 `MainLayout`의 `SELF_TITLED_PATHS`에 경로를 넣는다.
+ * 제목은 왼쪽 메뉴 이름과 똑같이 적는다. 틀은 제목을 그리지 않으므로 화면마다 이것을 맨 위에 둔다.
  */
 export function PageTitleBar(props: {
   title: string;
@@ -57,7 +57,7 @@ export function PanelSearch(props: {
     >
       <input
         aria-label={ariaLabel}
-        className="h-[34px] w-[300px] rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500"
+        className="h-[34px] w-[360px] max-w-[40vw] rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500"
         placeholder={placeholder}
         value={value}
         onChange={(event) => {
@@ -82,7 +82,7 @@ export function BackButton(props: { label: string; onClick: () => void }) {
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`grid size-9 shrink-0 cursor-pointer place-items-center rounded-[8px] border border-sz-n-300 bg-white text-sz-n-700 hover:border-sz-n-400 hover:bg-sz-n-100 hover:text-sz-n-900 ${FOCUS_RING}`}
+      className={`grid -my-0.5 size-9 shrink-0 cursor-pointer place-items-center rounded-[8px] border border-sz-n-300 bg-white text-sz-n-700 hover:border-sz-n-400 hover:bg-sz-n-100 hover:text-sz-n-900 ${FOCUS_RING}`}
     >
       <svg
         viewBox="0 0 18 18"
@@ -106,7 +106,7 @@ export interface FromListState {
 }
 
 /**
- * 시안 `.bh0` — 상세 화면 제목 줄(← · 이름 22px · 상태와 번호 13px).
+ * 시안 `.bh0` — 상세 화면 제목 줄(← · 이름 20px · 상태와 번호 13px 한 줄 · 오른쪽 단계).
  * ←는 보던 목록으로 돌아간다. 목록에서 `<Link state={{ listSearch: location.search }}>`로 들어왔으면
  * 그 탭 · 정렬 · 쪽 · 고른 줄까지 그대로 열리고, 주소로 바로 들어왔으면 목록 첫 화면으로 간다.
  */
@@ -117,6 +117,7 @@ export function DetailTitleBar(props: {
   listPath: string;
   /** 「브랜드 목록으로」 */
   backLabel: string;
+  /** 오른쪽 끝 — 진행 단계(`StepTrail`) */
   children?: ReactNode;
 }) {
   const { title, meta, listPath, backLabel, children } = props;
@@ -125,18 +126,20 @@ export function DetailTitleBar(props: {
   const listSearch = (state as FromListState | null)?.listSearch ?? "";
 
   return (
-    <div className="mb-4 flex min-h-[52px] shrink-0 items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-3.5">
+    <div className="mb-3.5 flex min-h-8 shrink-0 items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3">
         <BackButton
           label={backLabel}
           onClick={() => navigate(`${listPath}${listSearch}`)}
         />
-        <div className="min-w-0">
-          <h1 className="truncate text-[22px] font-semibold leading-[30px] text-sz-n-900">
+        <div className="flex min-w-0 items-baseline gap-3">
+          <h1 className="truncate text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-sz-n-900">
             {title}
           </h1>
           {meta && (
-            <p className="mt-0.5 text-[13px] leading-5 text-sz-n-600">{meta}</p>
+            <p className="shrink-0 text-[13px] leading-5 text-sz-n-600">
+              {meta}
+            </p>
           )}
         </div>
       </div>

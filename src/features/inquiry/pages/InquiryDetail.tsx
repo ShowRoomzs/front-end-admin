@@ -19,7 +19,7 @@ import type {
 } from "@/features/inquiry/types/inquiry";
 import { getInquiryStatusBadge } from "@/features/inquiry/utils/statusBadge";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import { consumerDetailPath } from "@/features/consumer/constants/detail";
 import { ORDER_LIST_PATH } from "@/features/order/constants/params";
 import {

@@ -1,11 +1,11 @@
 import {
+  DialogBox,
   DialogHint,
   DialogLabel,
   DialogSelect,
   DialogTextarea,
-  DialogWarning,
-  ReviewDialog,
-} from "@/features/review/components/ReviewDialog";
+  ActionDialog,
+} from "@/common/components/Dialog/ActionDialog";
 import { SELLER_REJECTION_REASONS } from "@/features/seller/constants/params";
 import type { RejectionReason } from "@/features/seller/services/sellerService";
 import { useState } from "react";
@@ -25,9 +25,10 @@ export default function ApplicationRejectionModal(props: {
   const isDetailMissing = isDetailRequired && reasonDetail.trim() === "";
 
   return (
-    <ReviewDialog
+    <ActionDialog
       title="입점 신청 반려"
-      kind="reject"
+      confirmLabel="반려"
+      isDanger
       isSubmitting={isSubmitting}
       canConfirm={reasonType !== "" && !isDetailMissing}
       onClose={onClose}
@@ -76,11 +77,11 @@ export default function ApplicationRejectionModal(props: {
         사유를 <b>기타(직접 입력)</b>로 선택한 경우 상세 사유는 <b>필수</b>
         입니다.
       </DialogHint>
-      <DialogWarning>
+      <DialogBox isDanger>
         반려 즉시 <b>계정과 제출 정보가 파기</b>되며, 신청자는 처음부터
         회원가입을 다시 진행합니다(동일 이메일 재가입 허용).{" "}
         <b>이 처리는 되돌릴 수 없습니다.</b>
-      </DialogWarning>
-    </ReviewDialog>
+      </DialogBox>
+    </ActionDialog>
   );
 }

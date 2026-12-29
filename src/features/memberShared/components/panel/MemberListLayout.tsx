@@ -147,7 +147,7 @@ export function MemberListLayout<R, T extends string, S extends string>(
           }
         />
       </PageTitleBar>
-      <SplitPanel sideWidth={420}>
+      <SplitPanel layout="side">
         <PanelMain>
           <PanelToolbar
             tabs={tabs}

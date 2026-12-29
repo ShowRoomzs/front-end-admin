@@ -1,11 +1,9 @@
-import {
-  formatDateTimeShort,
-} from "@/common/utils/formatDate";
+import { formatDateTimeShort } from "@/common/utils/formatDate";
 import DocumentReader from "@/features/review/components/document/DocumentReader";
 import DocumentThumb, {
   DocumentMissing,
 } from "@/features/review/components/document/DocumentThumb";
-import { DeadlineText } from "@/features/review/components/ReviewList";
+import { DueLabel } from "@/common/components/Panel/DueText";
 import {
   PreviousRejectionNote,
   ReviewBody,
@@ -28,7 +26,7 @@ import {
 import type { useReviewNavigation } from "@/features/review/hooks/useReviewNavigation";
 import { useReviewProcess } from "@/features/review/hooks/useReviewProcess";
 import type { ReviewDocument, ReviewTab } from "@/features/review/types";
-import type { ReviewDeadline } from "@/features/review/utils/deadline";
+import type { DueInfo } from "@/common/utils/dueText";
 import ApplicationApprovalModal from "@/features/seller/components/ApplicationApprovalModal/ApplicationApprovalModal";
 import ApplicationRejectionModal from "@/features/seller/components/ApplicationRejectionModal/ApplicationRejectionModal";
 import { SELLER_REJECTION_REASON_LABELS } from "@/features/seller/constants/params";
@@ -88,7 +86,7 @@ export default function SellerApplicationReview(props: {
   detail: SellerRegistrationDetailInfo;
   /** 왼쪽 목록에 있는 같은 신청 */
   loadedRow: SellerRegistrationInfo | undefined;
-  deadline: ReviewDeadline | null;
+  deadline: DueInfo | null;
   tab: ReviewTab;
   pendingIds: Array<number>;
   removePending: (id: number) => Promise<void>;
@@ -246,7 +244,7 @@ export default function SellerApplicationReview(props: {
               {deadline && (
                 <>
                   {" · "}
-                  <DeadlineText deadline={deadline} />
+                  <DueLabel due={deadline} />
                 </>
               )}
             </>

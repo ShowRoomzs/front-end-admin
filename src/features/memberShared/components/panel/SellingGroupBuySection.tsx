@@ -1,6 +1,6 @@
 import { PanelSection } from "@/common/components/Panel/PanelSide";
 import { LINK_CLASS, TEXT_FAINT } from "@/common/components/Panel/panelStyle";
-import { formatDue } from "@/common/utils/dueText";
+import { useFormatDue } from "@/common/hooks/useDue";
 import type { AdminGroupBuyListItem } from "@/features/groupBuy/types";
 import {
   isPostExposureSuspended,
@@ -16,7 +16,7 @@ function attention(row: AdminGroupBuyListItem) {
   return row.status === "IN_PROGRESS" ? null : row.statusLabel;
 }
 
-/** 시안 요약의 「진행 중 공구 N」 — 끝나는 날이 가까운 순. 0건이면 제목도 없다 */
+/** 시안 요약의 「판매 중인 공구 N」 — 끝나는 날이 가까운 순. 0건이면 제목도 없다 */
 export function SellingGroupBuySection(props: {
   side: MemberSide;
   total: number;
@@ -24,10 +24,11 @@ export function SellingGroupBuySection(props: {
   isError: boolean;
 }) {
   const { side, total, items, isError } = props;
+  const formatDue = useFormatDue();
   if (total === 0) return null;
 
   return (
-    <PanelSection title={`진행 중 공구 ${total}`}>
+    <PanelSection title={`판매 중인 공구 ${total}`}>
       {items ? (
         <ul className="text-[13px]">
           {items.map((row) => {

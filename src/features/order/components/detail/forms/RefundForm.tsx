@@ -23,7 +23,7 @@ import type {
 import { formatWon } from "@/features/order/utils/format";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /**
  * 시안 B5 — 운영자 사유 환불(발송분 · 배송중 · 배송완료 · 구매확정). 이 화면은 **환불 대기 편입까지**이고

@@ -12,7 +12,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 export function useGetRefundList(params: RefundListParams) {
   return useQuery({
@@ -87,12 +87,12 @@ export function useExecuteRefund() {
           break;
         case "UNKNOWN":
           // 결과를 못 받았다 — 처리 중으로 남고 정리 배치가 30분 안에 결론을 낸다
-          toast(
+          toast.info(
             `결과 확인 중입니다 — PG 응답을 기다리고 있습니다. 잠시 후 새로고침해 주세요. (${v.refundNo})`
           );
           break;
         case "SKIPPED":
-          toast(
+          toast.info(
             `같은 결제의 다른 환불이 처리 중입니다 — 잠시 후 다시 시도해 주세요. (${v.refundNo})`
           );
           break;

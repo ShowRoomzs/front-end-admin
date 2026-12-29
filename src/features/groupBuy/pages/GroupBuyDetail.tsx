@@ -59,7 +59,7 @@ import { adminGroupBuyService } from "@/features/groupBuy/services/adminGroupBuy
 import { adminView } from "@/features/groupBuy/utils/view";
 import { getApiErrorCode } from "@/features/contract/utils/apiError";
 import { useCallback, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import {
   useLocation,
   useNavigate,
@@ -393,9 +393,8 @@ export default function GroupBuyDetail() {
                   setModal(null);
                   toast.success("직권 중단 사전 통지를 발송했습니다.");
                   if (result.clauseCaution === "C2_POST_ALTERATION") {
-                    toast(
-                      "게시물 변경을 사유로 삼은 3호 통지는 브랜드가 소명하기 어려운 사유입니다.",
-                      { icon: "⚠️" }
+                    toast.info(
+                      "게시물 변경을 사유로 삼은 3호 통지는 브랜드가 소명하기 어려운 사유입니다."
                     );
                   }
                 },

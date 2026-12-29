@@ -9,7 +9,7 @@ import {
 } from "@/common/components/Panel/panelStyle";
 import { DS_FOCUS } from "@/common/constants/dsStyle";
 import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
-import { DueDayText } from "@/features/memberShared/components/panel/MemberTasks";
+import { ApprovalDue } from "@/features/memberShared/components/panel/MemberTasks";
 import type { WithdrawalCondition } from "@/features/memberShared/components/panel/MemberSections";
 import { REASON_DETAIL_MAX_LENGTH } from "@/features/memberShared/constants/params";
 import type {
@@ -409,7 +409,7 @@ export function MemberApproveModal(
       </ModalIntro>
       <ModalBox>
         신청 {eventDateTime(requestedAt)} · 승인 기한{" "}
-        <DueDayText dueAt={dueAt} />
+        <ApprovalDue dueAt={dueAt} />
         <br />
         {conditions.map((item) => `${item.label} ${item.count}건`).join(" · ")}
       </ModalBox>

@@ -4,6 +4,7 @@ import {
   PANEL_BTN_SM,
   PANEL_BTN_SM_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
+import { useUnsavedText } from "@/common/hooks/useUnsavedText";
 import { formatEventTime } from "@/common/utils/dueText";
 import { useState } from "react";
 
@@ -16,9 +17,6 @@ export interface PanelMemo {
   authorName: string;
   content: string;
   createdAt: string;
-  modifiedAt: string | null;
-  /** 내가 쓴 메모 · 24시간 이내 — 서버 값을 그대로 쓴다 */
-  editable: boolean;
 }
 
 interface MemoSectionProps {
@@ -30,16 +28,12 @@ interface MemoSectionProps {
   onExpand?: () => void;
   /** 「통화 내용이나 판단 근거를 적습니다. 브랜드에게는 보이지 않습니다.」 */
   placeholder: string;
-  /** 탈퇴 회원 — 비우면 「메모 쓰기」가 없다 */
+  /** 비우면 「메모 쓰기」가 없다(탈퇴 회원 · 아직 서버가 받지 않는 화면) */
   onCreate?: (content: string) => Promise<unknown>;
-  /** 상세 화면에서만 넘긴다(목록 요약에서는 쓰기만) */
-  onUpdate?: (memoId: number, content: string) => Promise<unknown>;
-  onDelete?: (memoId: number) => Promise<unknown>;
 }
 
 /**
- * 관리자 메모 — 쓸 때마다 쌓이고 최신이 맨 위. 창을 띄우지 않는다.
- * [수정]하면 그 메모가 입력칸으로 올라가고, [삭제]는 그 줄에서 한 번 더 묻는다.
+ * 운영자 메모 — 쓸 때마다 쌓이고 최신이 맨 위. 저장한 메모는 고치거나 지울 수 없다(DS 14장).
  * 저장에 실패하면 이유는 공용 알림이 띄우고 적던 글은 그대로 둔다.
  * 고른 줄이 바뀌면 입력칸이 닫히게 `key={ID}`를 준다.
  */
@@ -50,19 +44,18 @@ export function MemoSection(props: MemoSectionProps) {
     onExpand,
     placeholder,
     onCreate,
-    onUpdate,
-    onDelete,
   } = props;
-  const [draft, setDraft] = useState<{ memoId: number | null; text: string }>();
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  useUnsavedText(!!draft?.trim());
 
-  const run = async (action: () => Promise<unknown>, done: () => void) => {
+  const handleSave = async () => {
+    if (!draft || !onCreate) return;
     setIsSaving(true);
     try {
-      await action();
-      done();
+      await onCreate(draft.trim());
+      setDraft(null);
     } catch {
       // 공용 알림이 이유를 띄운다
     } finally {
@@ -70,71 +63,51 @@ export function MemoSection(props: MemoSectionProps) {
     }
   };
 
-  const handleSave = () => {
-    if (!draft) return;
-    const { memoId } = draft;
-    const text = draft.text.trim();
-    run(
-      () =>
-        memoId === null
-          ? (onCreate?.(text) ?? Promise.resolve())
-          : (onUpdate?.(memoId, text) ?? Promise.resolve()),
-      () => setDraft(undefined)
-    );
-  };
-
-  const shown = (isOpen ? memos : memos.slice(0, COLLAPSED_COUNT)).filter(
-    (memo) => memo.memoId !== draft?.memoId
-  );
-  const linkClass = `${LINK_CLASS} ml-2 text-[12px]`;
-
   return (
     <PanelSection
-      title={total > 0 ? `관리자 메모 ${total}` : "관리자 메모"}
+      title={total > 0 ? `운영자 메모 ${total}` : "운영자 메모"}
       action={
-        onCreate && (
+        onCreate &&
+        draft === null && (
           <button
             type="button"
             className={`${LINK_CLASS} text-[12px]`}
-            onClick={() =>
-              setDraft((prev) => prev ?? { memoId: null, text: "" })
-            }
+            onClick={() => setDraft("")}
           >
             메모 쓰기
           </button>
         )
       }
     >
-      {draft && (
+      {draft !== null && (
         <div className="mb-2.5 mt-1">
           <textarea
-            // [수정]으로 다른 메모를 올리면 새 칸으로 보고 다시 초점을 준다
-            key={draft.memoId ?? "new"}
             autoFocus
-            aria-label="관리자 메모"
+            aria-label="운영자 메모"
             maxLength={MAX_LENGTH}
             placeholder={placeholder}
-            value={draft.text}
-            onChange={(event) =>
-              setDraft({ memoId: draft.memoId, text: event.target.value })
-            }
-            className="h-[68px] w-full resize-none rounded-[6px] border border-sz-n-300 px-2.5 py-2 text-[13px] leading-5 text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            className="block h-[68px] w-full resize-none rounded-[6px] border border-sz-n-300 px-2.5 py-2 text-[13px] leading-5 text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500"
           />
+          <p className="mt-1.5 text-[11px] text-sz-n-500">
+            저장하면 고치거나 지울 수 없습니다
+          </p>
           <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-sz-n-600">
             <span className="mr-auto tabular-nums">
-              {draft.text.length} / {MAX_LENGTH}
+              {draft.length} / {MAX_LENGTH}
             </span>
             <button
               type="button"
               className={PANEL_BTN_SM}
-              onClick={() => setDraft(undefined)}
+              onClick={() => setDraft(null)}
             >
               취소
             </button>
             <button
               type="button"
               className={PANEL_BTN_SM_PRIMARY}
-              disabled={draft.text.trim() === "" || isSaving}
+              disabled={draft.trim() === "" || isSaving}
               onClick={handleSave}
             >
               저장
@@ -143,62 +116,14 @@ export function MemoSection(props: MemoSectionProps) {
         </div>
       )}
 
-      {shown.map((memo) => (
+      {(isOpen ? memos : memos.slice(0, COLLAPSED_COUNT)).map((memo) => (
         <div key={memo.memoId} className="mb-2 leading-5">
           <p className="whitespace-pre-line break-keep text-[13px] text-sz-n-700 [overflow-wrap:anywhere]">
             {memo.content}
           </p>
-          {deletingId === memo.memoId ? (
-            <p className="text-[12px] text-sz-n-600">
-              지우면 되돌릴 수 없습니다
-              <button
-                type="button"
-                className={linkClass}
-                disabled={isSaving}
-                onClick={() =>
-                  run(
-                    () => onDelete?.(memo.memoId) ?? Promise.resolve(),
-                    () => setDeletingId(null)
-                  )
-                }
-              >
-                지우기
-              </button>
-              <button
-                type="button"
-                autoFocus
-                className={linkClass}
-                onClick={() => setDeletingId(null)}
-              >
-                취소
-              </button>
-            </p>
-          ) : (
-            <p className="text-[12px] tabular-nums text-sz-n-600">
-              {formatEventTime(memo.createdAt)}
-              {memo.modifiedAt && " 수정됨"} · {memo.authorName}
-              {memo.editable && onUpdate && (
-                <button
-                  type="button"
-                  className={linkClass}
-                  onClick={() =>
-                    setDraft({ memoId: memo.memoId, text: memo.content })
-                  }
-                >
-                  수정
-                </button>
-              )}
-              {memo.editable && onDelete && (
-                <button
-                  type="button"
-                  className={linkClass}
-                  onClick={() => setDeletingId(memo.memoId)}
-                >
-                  삭제
-                </button>
-              )}
-            </p>
-          )}
+          <p className="text-[12px] tabular-nums text-sz-n-600">
+            {formatEventTime(memo.createdAt)} · {memo.authorName}
+          </p>
         </div>
       ))}
 

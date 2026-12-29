@@ -1,4 +1,3 @@
-import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { HistorySection } from "@/common/components/Panel/HistorySection";
 import { MemoSection } from "@/common/components/Panel/MemoSection";
@@ -53,9 +52,7 @@ function ConsumerSide(props: {
   const memos = useConsumerMemos(detail);
   const histories = useConsumerHistories(detail);
   const tasks = consumerTasks(detail, useConsumerOpenClaims(detail));
-  const { createMemo, updateMemo, deleteMemo } = useConsumerDetailMutations(
-    detail.userId
-  );
+  const { createMemo } = useConsumerDetailMutations(detail.userId);
 
   return (
     <PanelSide>
@@ -81,10 +78,6 @@ function ConsumerSide(props: {
             total={memos.total}
             placeholder={CONSUMER_MEMO_PLACEHOLDER}
             onCreate={isWithdrawn ? undefined : createMemo.mutateAsync}
-            onUpdate={(memoId, content) =>
-              updateMemo.mutateAsync({ memoId, content })
-            }
-            onDelete={deleteMemo.mutateAsync}
           />
         )}
         <HistorySection
@@ -114,7 +107,6 @@ export default function ConsumerDetail() {
   const linkState = useLocation().state as ConsumerDetailLinkState | null;
   const { data: detail, isLoading, refetch } = useConsumerDetail(userId);
   const [modal, setModal] = useState<ConsumerModalKind | null>(null);
-  usePageSubtitle(detail ? `소비자 / ${detail.nickname}` : "소비자");
 
   if (!detail) {
     return (
@@ -143,7 +135,7 @@ export default function ConsumerDetail() {
         }
       />
       {/* 연 개인정보와 남은 시간이 다음 소비자로 넘어가지 않게 소비자마다 새로 그린다 */}
-      <SplitPanel key={userId} sideWidth={380}>
+      <SplitPanel key={userId} layout="detail">
         <PanelMain>
           <ConsumerStats detail={detail} initialStat={linkState?.stat} />
           <ConsumerInfo detail={detail} />

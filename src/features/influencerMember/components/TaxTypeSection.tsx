@@ -34,7 +34,7 @@ import {
 import { Sub } from "@/features/memberShared/components/panel/MemberSections";
 import { REASON_DETAIL_MAX_LENGTH } from "@/features/memberShared/constants/params";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /**
  * 조회한 유형이 고른 값과 다를 때 — 운영팀이 바로 바꾸는 API가 아직 없어(AF-46) 지금 있는 반려로 알린다.

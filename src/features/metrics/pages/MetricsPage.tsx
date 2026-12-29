@@ -93,7 +93,7 @@ function errorMessage(error: unknown) {
 /**
  * 운영 지표(ui-admin-21-metrics rev.5) — SHOWROOMZ 구조(브랜드 × 인플루언서 연결 → 공구 판매 → 다시 열림)로 판단한다.
  * 탭 5(핵심 · 공급 · 공구 · 수요 · 운영) × 기간 5종. 기간 규칙 · 증감 판정 · 탭 배지는 서버가 확정한다.
- * 제목 줄 우측에 기간 세그먼트가 붙어 h1을 직접 그린다(MainLayout SELF_TITLED_PATHS에 "/metrics").
+ * 제목 줄 우측에 기간 세그먼트가 붙어 h1을 직접 그린다.
  */
 export default function MetricsPage() {
   const { tab, period, update } = useMetricsSearchParams();

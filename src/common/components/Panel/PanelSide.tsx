@@ -10,7 +10,7 @@ export function PanelSide(props: { children: ReactNode }) {
   );
 }
 
-/** 시안 `.sd .hd` — 이름 18px + 「상태 · 브랜드 ↗ · 번호 복사」 한 줄 */
+/** 시안 `.sd .hd` — 이름 17px + 「상태 · 브랜드 ↗ · 번호 복사」 한 줄 */
 export function PanelSideHeader(props: {
   title: string;
   meta?: ReactNode;
@@ -20,9 +20,9 @@ export function PanelSideHeader(props: {
   const { title, meta, action } = props;
 
   return (
-    <div className="shrink-0 border-b border-sz-n-200 px-5 py-4">
+    <div className="shrink-0 border-b border-sz-n-200 px-5 py-3.5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="min-w-0 text-[18px] font-semibold leading-[1.4] text-sz-n-900 [overflow-wrap:anywhere]">
+        <h2 className="min-w-0 text-[17px] font-semibold leading-[27px] text-sz-n-900 [overflow-wrap:anywhere]">
           {title}
         </h2>
         {action && (
@@ -77,17 +77,24 @@ export function PanelSection(props: {
   );
 }
 
-/** 시안 `.kv0` — 이름 · 값 두 열(이름 92px, 상품 관리는 116px) */
-export function KvList(props: { labelWidth?: 92 | 116; children: ReactNode }) {
+const KV_COLUMNS = {
+  92: "grid-cols-[92px_minmax(0,1fr)]",
+  116: "grid-cols-[116px_minmax(0,1fr)]",
+  128: "grid-cols-[128px_minmax(0,1fr)]",
+} as const;
+
+/** 시안 `.kv0` — 이름 · 값 두 열. 이름 폭은 요약 92 · 상세 오른쪽 116 · 상세 왼쪽 128 */
+export function KvList(props: {
+  labelWidth?: keyof typeof KV_COLUMNS;
+  children: ReactNode;
+}) {
   const { labelWidth = 92, children } = props;
 
   return (
     <dl
       className={cn(
         "grid gap-x-3 text-[13px] leading-5",
-        labelWidth === 92
-          ? "grid-cols-[92px_minmax(0,1fr)]"
-          : "grid-cols-[116px_minmax(0,1fr)]"
+        KV_COLUMNS[labelWidth]
       )}
     >
       {children}
@@ -106,13 +113,21 @@ export function KvRow(props: { label: ReactNode; children: ReactNode }) {
   );
 }
 
-/** 시안 `.sd .ac` — 아래에 붙은 버튼 줄(64px). `note`는 왼쪽 12px 안내 */
-export function PanelActions(props: { note?: ReactNode; children: ReactNode }) {
-  const { note, children } = props;
+/**
+ * 시안 `.sd .ac` — 오른쪽 칸 맨 아래 결정 버튼 줄(60px). 버튼은 오른쪽에 모으고 마지막이 파란 버튼.
+ * `note`는 왼쪽 12px 안내, `left`는 왼쪽 끝 버튼(결정할 일이 있을 때의 [이용 정지]).
+ */
+export function PanelActions(props: {
+  note?: ReactNode;
+  left?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { note, left, children } = props;
 
   return (
-    <div className="flex h-16 shrink-0 items-center gap-2 border-t border-sz-n-200 px-5 [&>button]:min-w-[104px]">
+    <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-sz-n-200 px-5 [&_button]:min-w-[92px]">
       <span className="mr-auto text-[12px] leading-[18px] text-sz-n-600">
+        {left}
         {note}
       </span>
       {children}

@@ -8,9 +8,11 @@ export interface PanelTab<T extends string> {
   label: string;
   /** 불러오지 못했으면 `undefined` — 「–」로 그린다 */
   count: number | undefined;
+  /** 기한을 넘긴 일이 섞였으면 숫자를 빨갛게 */
+  isUrgent?: boolean;
 }
 
-/** 시안 `.tb0` — 표 위 탭 줄(46px). 오른쪽에 `PanelSelect`를 놓는다 */
+/** 시안 `.tb0` — 목록 맨 위 글자 줄(46px). 오른쪽에 `PanelSelect`를 놓는다 */
 export function PanelToolbar<T extends string>(props: {
   tabs: Array<PanelTab<T>>;
   value: T;
@@ -43,7 +45,9 @@ export function PanelToolbar<T extends string>(props: {
               <b
                 className={cn(
                   "font-semibold tabular-nums",
-                  isOn ? "" : "text-sz-n-900"
+                  tab.isUrgent
+                    ? "text-sz-danger-text"
+                    : !isOn && "text-sz-n-900"
                 )}
               >
                 {tab.count?.toLocaleString() ?? "–"}

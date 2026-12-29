@@ -191,27 +191,11 @@ export function useConsumerDetailMutations(userId: number) {
     onSuccess: () => invalidateConsumer(queryClient, userId),
   });
 
-  const updateMemo = useMutation({
-    mutationFn: (params: { memoId: number; content: string }) =>
-      consumerDetailService.updateMemo(userId, params.memoId, {
-        content: params.content,
-      }),
-    onSuccess: () => invalidateConsumer(queryClient, userId),
-  });
-
-  const deleteMemo = useMutation({
-    mutationFn: (memoId: number) =>
-      consumerDetailService.deleteMemo(userId, memoId),
-    onSuccess: () => invalidateConsumer(queryClient, userId),
-  });
-
   return {
     unmask,
     lock,
     suspend,
     release,
     createMemo,
-    updateMemo,
-    deleteMemo,
   };
 }

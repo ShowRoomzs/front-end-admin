@@ -1,19 +1,25 @@
 export interface MenuItem {
   id: string;
+  /** 메뉴 이름 = 화면 제목 */
   label: string;
-  path?: string;
-  /** 본문 h1으로 쓸 제목. 생략하면 label을 그대로 쓴다 */
-  pageTitle?: string;
-  /** 상위 메뉴 우측 숫자(처리할 일의 수). 값이 없으면 렌더링하지 않는다 */
-  badge?: number;
-  /** 실패나 기한을 넘긴 일이 있는 메뉴 — 이때만 숫자를 빨강으로 그린다 */
-  urgent?: boolean;
-  /** 하위 메뉴 우측 회색 숫자(처리할 일의 수). 값이 없으면 렌더링하지 않는다 */
-  count?: number;
-  children?: Array<MenuItem>;
+  path: string;
+  /**
+   * 화면이 제목 줄을 직접 그리지 않는다 — 셸이 메뉴 이름을 제목으로 그려 준다.
+   * 새 화면(`PageTitleBar`를 쓰는 화면)으로 바꾸면 이 줄을 지운다.
+   */
+  isTitleInShell?: boolean;
 }
 
-export interface MenuConfig {
-  menuType: string;
-  groups: Array<MenuItem>;
+export interface MenuGroup {
+  id: string;
+  /** 홈은 묶음 이름이 없다 */
+  label?: string;
+  items: Array<MenuItem>;
+}
+
+/** 메뉴 오른쪽 숫자 — 처리할 일의 수. 0이면 그리지 않는다 */
+export interface MenuCount {
+  count: number;
+  /** 실패나 기한을 넘긴 일이 있으면 빨강 */
+  isUrgent: boolean;
 }

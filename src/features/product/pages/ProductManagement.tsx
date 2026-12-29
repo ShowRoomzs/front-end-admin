@@ -39,7 +39,7 @@ import {
 } from "@/features/product/services/productService";
 import { latestHide } from "@/features/product/utils/latestHide";
 import { useEffect, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import { Link, useLocation } from "react-router-dom";
 
 const NO_ROWS: Array<AdminProductListItem> = [];
@@ -200,7 +200,7 @@ export default function ProductManagement() {
         />
       </PageTitleBar>
 
-      <SplitPanel sideWidth={440}>
+      <SplitPanel layout="side">
         <PanelMain>
           <PanelToolbar
             value={displayStatus}

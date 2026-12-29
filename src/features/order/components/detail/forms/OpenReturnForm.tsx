@@ -30,7 +30,7 @@ import { parseDotDate, toEventTime } from "@/features/order/utils/format";
 import { cn } from "@/lib/utils";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 const TNUM = "tabular-nums tracking-[-0.1px]";
 

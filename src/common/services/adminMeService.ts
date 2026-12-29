@@ -22,4 +22,13 @@ export const adminMeService = {
     });
     return data;
   },
+
+  /** POST /v1/admin/auth/logout — 실패해도 부른 쪽이 쿠키를 지운다. 응답이 없을 때 붙잡혀 있지 않게 5초만 기다린다 */
+  logout: async (refreshToken: string | undefined) => {
+    await apiInstance.post(
+      "/admin/auth/logout",
+      { refreshToken },
+      { suppressErrorToast: true, timeout: 5000 }
+    );
+  },
 };

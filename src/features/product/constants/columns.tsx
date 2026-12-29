@@ -1,13 +1,9 @@
+import { DueText } from "@/common/components/Panel/DueText";
 import {
   PanelRowName,
   type PanelColumn,
 } from "@/common/components/Panel/PanelTable";
-import {
-  TEXT_FAINT,
-  TEXT_OVER,
-  TEXT_QUIET,
-} from "@/common/components/Panel/panelStyle";
-import { formatDue } from "@/common/utils/dueText";
+import { TEXT_FAINT, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
 import { formatDateOnly } from "@/common/utils/formatDate";
 import { PRODUCT_GROUP_BUY_STATUS } from "@/features/product/constants/params";
 import type {
@@ -42,8 +38,7 @@ const LAST_COLUMN: Record<
 function renderDue(row: AdminProductListItem) {
   if (row.displayStatus !== "PENDING_REVIEW" || row.deletedAt) return null;
   if (!row.reviewDueAt) return <span className={TEXT_FAINT}>준비 중</span>;
-  const due = formatDue(row.reviewDueAt);
-  return <span className={due.isOver ? TEXT_OVER : undefined}>{due.text}</span>;
+  return <DueText dueAt={row.reviewDueAt} />;
 }
 
 export function productColumns(sortType: ProductListSortType): Array<Column> {

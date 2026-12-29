@@ -24,7 +24,7 @@ import {
 } from "@/features/terms/hooks/useTermsQueries";
 import { TERMS_LIST_PATH } from "@/features/terms/pages/TermsManagement";
 import { useState, type ReactNode } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import { useNavigate, useParams as useRouteParams } from "react-router-dom";
 
 /** 숫자와 점만 남긴다 — 공백·`v`·문자를 입력 단계에서 흘려버린다 */
@@ -100,10 +100,9 @@ export default function TermsVersionRegister() {
         },
       });
       setIsConfirmOpen(false);
-      toast.success(
-        `새 버전을 등록했습니다. ${formatDateOnly(effectiveDate)} 00:00에 교체되고 그때부터 앱·웹에 노출됩니다.`,
-        { duration: 6000 }
-      );
+      toast.success("새 버전을 등록했습니다", {
+        description: `${formatDateOnly(effectiveDate)} 00:00에 교체되고 그때부터 앱·웹에 노출됩니다`,
+      });
       navigate(`${TERMS_LIST_PATH}/${documentId}`);
     } catch (error) {
       // 서버 문구(중복·역행 번호 · 시행일 · 고지 기간)를 그대로 보인다 — 모달을 닫지 않아 고쳐 다시 낼 수 있다

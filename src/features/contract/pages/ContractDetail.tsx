@@ -1,4 +1,3 @@
-import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle";
 import RecordNav from "@/common/components/RecordNav/RecordNav";
 import {
   ContentCard,
@@ -59,7 +58,7 @@ import axios from "axios";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { useCallback, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import {
   useLocation,
   useNavigate,
@@ -157,7 +156,6 @@ export default function ContractDetail() {
     refetch,
   } = useGetAdminContractDetail(contractId);
   const { prevId, nextId } = useContractNeighbors(contractId, location.search);
-  usePageSubtitle(detail ? (detail.contract.title ?? "(공구명 미입력)") : null);
 
   const [modal, setModal] = useState<ModalKind>(null);
   const closeModal = useCallback(() => setModal(null), []);

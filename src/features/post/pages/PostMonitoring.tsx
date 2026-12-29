@@ -157,7 +157,7 @@ export default function PostMonitoring() {
 
   return (
     <ListViewWrapper>
-      {/* 시안 `.page-h` — 제목 옆 기준 문서 버튼 2개(MainLayout SELF_TITLED_PATHS) */}
+      {/* 시안 `.page-h` — 제목 옆 기준 문서 버튼 2개 */}
       <div className="mb-4 flex shrink-0 items-end justify-between gap-4">
         <h1 className="text-[20px] font-semibold text-sz-n-900">일반 게시물</h1>
         <div className="flex items-center gap-1.5">

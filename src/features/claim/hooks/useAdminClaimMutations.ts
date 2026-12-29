@@ -6,7 +6,7 @@ import type {
 } from "@/features/claim/types";
 import { won } from "@/features/claim/utils/format";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 export type ClaimActionKind = "DISPUTE" | "UNANSWERED";
 

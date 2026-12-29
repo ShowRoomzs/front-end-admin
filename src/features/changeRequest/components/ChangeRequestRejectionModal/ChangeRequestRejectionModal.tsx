@@ -10,8 +10,8 @@ import {
   DialogLabel,
   DialogSelect,
   DialogTextarea,
-  ReviewDialog,
-} from "@/features/review/components/ReviewDialog";
+  ActionDialog,
+} from "@/common/components/Dialog/ActionDialog";
 import { useState } from "react";
 
 const REASON_DETAIL_MAX = 500;
@@ -44,9 +44,10 @@ export default function ChangeRequestRejectionModal(props: {
   const isDetailMissing = isDetailRequired && reasonDetail.trim() === "";
 
   return (
-    <ReviewDialog
+    <ActionDialog
       title="변경 요청 반려"
-      kind="reject"
+      confirmLabel="반려"
+      isDanger
       isSubmitting={isSubmitting}
       canConfirm={reasonType !== "" && !isDetailMissing}
       onClose={onClose}
@@ -70,7 +71,9 @@ export default function ChangeRequestRejectionModal(props: {
         disabled={!allReasons}
         onChange={(event) => setReasonType(event.target.value)}
       >
-        <option value="">{allReasons || isError ? "반려 사유 선택" : "불러오는 중"}</option>
+        <option value="">
+          {allReasons || isError ? "반려 사유 선택" : "불러오는 중"}
+        </option>
         {reasons.map((reason) => (
           <option key={reason.code} value={reason.code}>
             {reason.label}
@@ -108,6 +111,6 @@ export default function ChangeRequestRejectionModal(props: {
         최대 {REASON_DETAIL_MAX}자. 적은 내용이{" "}
         {isCreator ? "인플루언서" : "브랜드"}에게 그대로 보입니다.
       </DialogHint>
-    </ReviewDialog>
+    </ActionDialog>
   );
 }

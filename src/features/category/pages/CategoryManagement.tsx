@@ -22,7 +22,7 @@ import {
   getNewCategoryName,
 } from "@/features/category/utils/category";
 import { nanoid } from "nanoid";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import { queryClient } from "@/common/lib/queryClient";
 import type { Filter } from "@/features/filter/services/filterService";
 

@@ -21,7 +21,7 @@ import {
   readMemberApiError,
 } from "@/features/memberShared/utils/apiError";
 import { won } from "@/features/memberShared/utils/format";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 export type BrandModalKind = "suspend" | "release" | "approve" | "reject";
 

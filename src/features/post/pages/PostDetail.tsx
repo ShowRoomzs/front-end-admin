@@ -47,7 +47,7 @@ import {
   postTitle,
 } from "@/features/post/utils/view";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import {
   useLocation,
   useNavigate,

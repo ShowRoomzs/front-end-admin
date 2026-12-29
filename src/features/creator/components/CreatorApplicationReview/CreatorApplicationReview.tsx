@@ -1,7 +1,4 @@
-import {
-  formatDateOnly,
-  formatDateTimeShort,
-} from "@/common/utils/formatDate";
+import { formatDateOnly, formatDateTimeShort } from "@/common/utils/formatDate";
 import ApplicationApprovalModal from "@/features/creator/components/ApplicationApprovalModal/ApplicationApprovalModal";
 import ApplicationRejectionModal from "@/features/creator/components/ApplicationRejectionModal/ApplicationRejectionModal";
 import {
@@ -20,7 +17,7 @@ import {
 import { markDummy } from "@/features/creator/utils/dummyField";
 import { getInvitedBrandName } from "@/features/creator/utils/invitation";
 import { canReapplyNow } from "@/features/creator/utils/reapply";
-import { DeadlineText } from "@/features/review/components/ReviewList";
+import { DueLabel } from "@/common/components/Panel/DueText";
 import {
   PreviousRejectionNote,
   ReviewBody,
@@ -44,7 +41,7 @@ import {
 import type { useReviewNavigation } from "@/features/review/hooks/useReviewNavigation";
 import { useReviewProcess } from "@/features/review/hooks/useReviewProcess";
 import type { ReviewTab } from "@/features/review/types";
-import type { ReviewDeadline } from "@/features/review/utils/deadline";
+import type { DueInfo } from "@/common/utils/dueText";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -132,7 +129,11 @@ const formatFollowers = (count: number | null) =>
   count === null ? "—" : `${count.toLocaleString()}명`;
 
 /** 반려한 신청의 맨 위 — 신청자에게 간 사유와 내부 기록, 파기 안내 */
-function RejectionSummary({ detail }: { detail: CreatorApplicationDetailInfo }) {
+function RejectionSummary({
+  detail,
+}: {
+  detail: CreatorApplicationDetailInfo;
+}) {
   const isPurged = !!detail.personalDataPurgedAt;
   return (
     <>
@@ -164,9 +165,9 @@ function RejectionSummary({ detail }: { detail: CreatorApplicationDetailInfo }) 
       {isPurged ? (
         <ReviewNote>
           {/* 파기 예정일이 없는 옛 반려는 반려와 함께 파기했다 */}
-          {detail.personalDataPurgeDueAt && "반려일부터 14일이 지나 "}신청 정보를
-          파기했습니다. 휴대폰 번호는 되돌릴 수 없는 값으로만 1년 보관하고, 같은
-          번호로 다시 신청하면 「이전 반려」로 표시합니다.
+          {detail.personalDataPurgeDueAt && "반려일부터 14일이 지나 "}신청
+          정보를 파기했습니다. 휴대폰 번호는 되돌릴 수 없는 값으로만 1년
+          보관하고, 같은 번호로 다시 신청하면 「이전 반려」로 표시합니다.
         </ReviewNote>
       ) : (
         detail.personalDataPurgeDueAt && (
@@ -189,7 +190,7 @@ function RejectionSummary({ detail }: { detail: CreatorApplicationDetailInfo }) 
 /** 오른쪽 신청 내용 — 신청 하나 */
 export default function CreatorApplicationReview(props: {
   detail: CreatorApplicationDetailInfo;
-  deadline: ReviewDeadline | null;
+  deadline: DueInfo | null;
   tab: ReviewTab;
   pendingIds: Array<number>;
   removePending: (id: number) => Promise<void>;
@@ -275,7 +276,7 @@ export default function CreatorApplicationReview(props: {
               {deadline && (
                 <>
                   {" · "}
-                  <DeadlineText deadline={deadline} />
+                  <DueLabel due={deadline} />
                 </>
               )}
             </>

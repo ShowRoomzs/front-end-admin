@@ -3,13 +3,13 @@ import { useGetRejectionNoticePreview } from "@/features/creator/hooks/useGetRej
 import type { CreatorRejectionReasonType } from "@/features/creator/services/creatorService";
 import { canReapplyNow } from "@/features/creator/utils/reapply";
 import {
+  DialogBox,
   DialogHint,
   DialogLabel,
   DialogSelect,
   DialogTextarea,
-  DialogWarning,
-  ReviewDialog,
-} from "@/features/review/components/ReviewDialog";
+  ActionDialog,
+} from "@/common/components/Dialog/ActionDialog";
 import { useState } from "react";
 
 /**
@@ -56,9 +56,10 @@ export default function ApplicationRejectionModal(props: {
     showsApplicantReason ? applicantReason.trim() || "—" : label;
 
   return (
-    <ReviewDialog
+    <ActionDialog
       title="입점 신청 반려"
-      kind="reject"
+      confirmLabel="반려"
+      isDanger
       isSubmitting={isSubmitting}
       canConfirm={canConfirm}
       onClose={onClose}
@@ -142,9 +143,8 @@ export default function ApplicationRejectionModal(props: {
               <b>반드시</b> 적습니다.{" "}
             </>
           )}
-          <b>허위 팔로워 의심</b>은 신청자에게{" "}
-          <b>「채널 운영 기준 미충족」</b>으로 전달하고, 내부 기록에는 원래
-          사유가 남습니다.
+          <b>허위 팔로워 의심</b>은 신청자에게 <b>「채널 운영 기준 미충족」</b>
+          으로 전달하고, 내부 기록에는 원래 사유가 남습니다.
         </DialogHint>
       )}
       {reasonType !== "" && (
@@ -173,7 +173,7 @@ export default function ApplicationRejectionModal(props: {
               : "불러오는 중입니다."}
         </div>
       )}
-      <DialogWarning>
+      <DialogBox isDanger>
         반려하면 이번 신청은 종료됩니다. 신청 정보는{" "}
         <b>14일 동안 보관한 뒤 파기</b>
         {preview && canReapplyNow(preview.reapplyAvailableOn) ? (
@@ -185,7 +185,7 @@ export default function ApplicationRejectionModal(props: {
         )}{" "}
         브랜드 제안 초대로 들어온 신청이면 그 제안은 「기한 지남」으로 닫힙니다.{" "}
         <b>이 처리는 되돌릴 수 없습니다.</b>
-      </DialogWarning>
-    </ReviewDialog>
+      </DialogBox>
+    </ActionDialog>
   );
 }

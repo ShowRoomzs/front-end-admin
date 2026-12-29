@@ -1,7 +1,7 @@
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 const COPIED_MS = 1200;
 

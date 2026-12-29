@@ -26,7 +26,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { PlusIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 import { useNavigate } from "react-router-dom";
 
 interface TabDef {

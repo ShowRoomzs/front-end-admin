@@ -172,17 +172,6 @@ export function useInfluencerMemberActions(creatorId: number) {
       adminCreatorService.createMemo(creatorId, content),
     onSettled: refresh,
   });
-  const updateMemo = useMutation({
-    mutationFn: (args: { memoId: number; content: string }) =>
-      adminCreatorService.updateMemo(creatorId, args.memoId, args.content),
-    onSettled: refresh,
-  });
-  const deleteMemo = useMutation({
-    mutationFn: (memoId: number) =>
-      adminCreatorService.deleteMemo(creatorId, memoId),
-    onSettled: refresh,
-  });
-
   return {
     suspend,
     release,
@@ -193,7 +182,5 @@ export function useInfluencerMemberActions(creatorId: number) {
     unmask,
     lock,
     createMemo,
-    updateMemo,
-    deleteMemo,
   };
 }

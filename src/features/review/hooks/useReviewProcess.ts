@@ -1,13 +1,11 @@
+import { getNextTaskId } from "@/common/utils/nextTask";
 import { queryClient } from "@/common/lib/queryClient";
 import { HOME_QUERY_KEYS } from "@/features/home/constants/queryKeys";
-import {
-  getNextPendingId,
-  type useReviewNavigation,
-} from "@/features/review/hooks/useReviewNavigation";
+import type { useReviewNavigation } from "@/features/review/hooks/useReviewNavigation";
 import type { ReviewTab } from "@/features/review/types";
 import axios from "axios";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 const FALLBACK_MESSAGE =
   "요청을 처리하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.";
@@ -86,7 +84,7 @@ export function useReviewProcess(params: UseReviewProcessParams) {
     }
 
     toast.success(successMessage);
-    const nextId = getNextPendingId(pendingIds, id);
+    const nextId = getNextTaskId(pendingIds, id);
     await removePending(id);
     onSettled();
     setIsSubmitting(false);

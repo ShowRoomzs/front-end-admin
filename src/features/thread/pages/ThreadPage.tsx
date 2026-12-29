@@ -43,7 +43,11 @@ function issueStateOf(info: ChannelInfo): AdminIssueState | null {
  * 들어오고, 그때는 `info.tab`으로 탭(이슈면 진행중/종결까지)을 정해 URL을 고쳐 쓴다.
  * 이슈 패널에서 여는 브랜드–인플루언서 1:1 스레드는 탭이 없어(`info.tab = null`) 목록은 그대로 둔다.
  */
-export default function ThreadPage() {
+export default function ThreadPage(props: {
+  /** 주소에 tab이 없을 때 켤 탭 */
+  defaultTab?: AdminChannelTab;
+}) {
+  const { defaultTab = DEFAULT_TAB } = props;
   const { tabParam, state, keyword, threadId, update } =
     useThreadSearchParams();
   const { data: summary } = useGetThreadSummary();
@@ -52,14 +56,14 @@ export default function ThreadPage() {
 
   // threadId만 받은 딥링크 — 탭이 정해질 때까지 목록을 부르지 않는다(엉뚱한 탭이 한 번 그려진다)
   const isResolvingTab = tabParam === null && threadId !== null;
-  const tab: AdminChannelTab = tabParam ?? DEFAULT_TAB;
+  const tab: AdminChannelTab = tabParam ?? defaultTab;
 
   useEffect(() => {
     if (!isResolvingTab) {
       return;
     }
     if (info) {
-      const resolvedTab = info.tab ?? DEFAULT_TAB;
+      const resolvedTab = info.tab ?? defaultTab;
       update(
         {
           tab: resolvedTab,
@@ -68,9 +72,9 @@ export default function ThreadPage() {
         { replace: true }
       );
     } else if (infoQuery.isError) {
-      update({ tab: DEFAULT_TAB }, { replace: true });
+      update({ tab: defaultTab }, { replace: true });
     }
-  }, [info, infoQuery.isError, isResolvingTab, update]);
+  }, [defaultTab, info, infoQuery.isError, isResolvingTab, update]);
 
   const list = useGetChannelList({
     tab,

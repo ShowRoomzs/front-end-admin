@@ -35,6 +35,8 @@ export const adminCreatorService = {
         page: params.page,
         size: params.size,
       },
+      // 화면이 실패를 직접 그리고, 왼쪽 메뉴 숫자도 이것으로 센다
+      suppressErrorToast: true,
     });
     return data;
   },
@@ -106,19 +108,6 @@ export const adminCreatorService = {
       { content }
     );
     return data;
-  },
-
-  updateMemo: async (creatorId: number, memoId: number, content: string) => {
-    const { data } = await apiInstance.patch<MemberMemo>(
-      `${BASE}/${creatorId}/memos/${memoId}`,
-      { content }
-    );
-    return data;
-  },
-
-  deleteMemo: async (creatorId: number, memoId: number) => {
-    await apiInstance.delete(`${BASE}/${creatorId}/memos/${memoId}`);
-    return null;
   },
 
   /** M4 — 이 인플루언서 1건 · 이 운영자 · 10분 고정 만료. 응답은 실값이 든 상세 */

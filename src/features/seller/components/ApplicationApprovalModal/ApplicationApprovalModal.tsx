@@ -1,4 +1,4 @@
-import { ReviewDialog } from "@/features/review/components/ReviewDialog";
+import { ActionDialog } from "@/common/components/Dialog/ActionDialog";
 
 /** 입점 신청 승인 창(시안 02 C2) — 입력할 것이 없다 */
 export default function ApplicationApprovalModal(props: {
@@ -9,9 +9,9 @@ export default function ApplicationApprovalModal(props: {
 }) {
   const { marketName, isSubmitting, onClose, onApprove } = props;
   return (
-    <ReviewDialog
+    <ActionDialog
       title="입점 신청 승인"
-      kind="approve"
+      confirmLabel="승인"
       isSubmitting={isSubmitting}
       onClose={onClose}
       onConfirm={onApprove}
@@ -24,6 +24,6 @@ export default function ApplicationApprovalModal(props: {
         신청자는 로그인 후 온보딩(반품 수취 주소 등)을 마쳐야 서비스를 쓸 수
         있습니다.
       </p>
-    </ReviewDialog>
+    </ActionDialog>
   );
 }

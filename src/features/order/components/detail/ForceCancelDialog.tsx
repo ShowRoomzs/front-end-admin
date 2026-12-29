@@ -17,7 +17,7 @@ import type {
 import { subOrderSuffix } from "@/features/order/utils/format";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /**
  * 직권 취소 확인 — 시안에는 버튼과 안내 문구만 있고 대화상자는 없다(DS 확인 모달 400px 규격으로 보탰다).

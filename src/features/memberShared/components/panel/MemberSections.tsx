@@ -10,7 +10,7 @@ import {
   PANEL_BTN_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
 import { formatEventTime } from "@/common/utils/dueText";
-import { DueDayText } from "@/features/memberShared/components/panel/MemberTasks";
+import { ApprovalDue } from "@/features/memberShared/components/panel/MemberTasks";
 import type { SanctionTerm } from "@/features/memberShared/types";
 import {
   eventDateTime,
@@ -138,7 +138,7 @@ export function WithdrawalSection(props: {
       <KvList>
         <KvRow label="신청일">{eventDateTime(requestedAt)}</KvRow>
         <KvRow label="승인 기한">
-          <DueDayText dueAt={dueAt} />
+          <ApprovalDue dueAt={dueAt} />
         </KvRow>
         <KvRow label="사유">{reason || "적지 않음"}</KvRow>
         <KvRow label="남은 거래">{conditionText(conditions)}</KvRow>

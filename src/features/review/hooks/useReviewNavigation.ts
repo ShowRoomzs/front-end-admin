@@ -69,16 +69,3 @@ export function resolveReviewTab(
   }
   return requestedTab ?? "PENDING";
 }
-
-/** 처리한 신청 바로 아래의 대기 신청. 맨 아래였으면 맨 위, 남은 신청이 없으면 null */
-export function getNextPendingId(
-  pendingIds: Array<number>,
-  processedId: number
-): number | null {
-  const index = pendingIds.indexOf(processedId);
-  const rest = pendingIds.filter((id) => id !== processedId);
-  if (rest.length === 0) {
-    return null;
-  }
-  return index >= 0 && index < rest.length ? rest[index] : rest[0];
-}

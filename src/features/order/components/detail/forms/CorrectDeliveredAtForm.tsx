@@ -28,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import dayjs from "dayjs";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /**
  * 시안 B3 — 배송완료일 정정(배송완료 상태만 · `actions.canCorrectDeliveredAt`). 소비자 수령일 이의를

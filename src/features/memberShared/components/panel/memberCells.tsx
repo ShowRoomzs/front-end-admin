@@ -1,9 +1,5 @@
-import {
-  TEXT_FAINT,
-  TEXT_OVER,
-  TEXT_QUIET,
-} from "@/common/components/Panel/panelStyle";
-import { formatDue } from "@/common/utils/dueText";
+import { DueText } from "@/common/components/Panel/DueText";
+import { TEXT_FAINT, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
 import type {
   MemberListStatus,
   MemberTopTask,
@@ -70,12 +66,7 @@ export function TaskCell({ status, topTask }: TaskRow) {
 
 /** 기한이 없는 일은 비운다 */
 export function TaskDueCell({ status, topTask }: TaskRow) {
-  if (topTask?.dueAt) {
-    const due = formatDue(topTask.dueAt);
-    return (
-      <span className={due.isOver ? TEXT_OVER : undefined}>{due.text}</span>
-    );
-  }
+  if (topTask?.dueAt) return <DueText dueAt={topTask.dueAt} />;
   return topTask === undefined && status === "WITHDRAWAL_PENDING" ? (
     <span className={TEXT_FAINT}>준비 중</span>
   ) : null;

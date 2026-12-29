@@ -7,7 +7,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /**
  * 재발송 요청 카드의 [재발송 완료 알림 보내기].
@@ -46,7 +46,7 @@ export function useResendNotice(threadId: number) {
         }
       );
       if (data.alreadyNotified) {
-        toast("다른 운영자가 이미 재발송 완료 알림을 보냈습니다.");
+        toast.info("다른 운영자가 이미 재발송 완료 알림을 보냈습니다.");
       } else {
         toast.success("재발송 완료 알림을 보냈습니다.");
       }

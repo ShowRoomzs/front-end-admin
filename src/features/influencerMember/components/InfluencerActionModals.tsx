@@ -23,7 +23,7 @@ import {
   MEMBER_STALE_CODES,
   readMemberApiError,
 } from "@/features/memberShared/utils/apiError";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 export type InfluencerModalKind = "suspend" | "release" | "approve" | "reject";
 

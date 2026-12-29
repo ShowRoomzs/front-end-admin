@@ -20,6 +20,7 @@ interface PanelTableProps<R> {
   rows: Array<R>;
   rowKey: (row: R) => number;
   selectedKey: number | null;
+  /** 줄을 눌렀을 때 — 요약을 바꾸거나 상세로 간다 */
   onSelect: (key: number) => void;
   /** 줄이 없을 때(불러오는 중 · 빈 목록 · 오류) 표 대신 그린다 */
   placeholder: ReactNode;
@@ -28,7 +29,7 @@ interface PanelTableProps<R> {
 }
 
 /**
- * 시안 `.mt.m2` — 줄 52px · 머리 36px 고정 · 표 안에서만 스크롤.
+ * 시안 `.mt.m2` — 줄 48px · 머리 36px 고정 · 표 안에서만 스크롤.
  * 줄을 누르거나 위 · 아래 화살표로 옮기면 오른쪽 요약이 바뀐다.
  */
 export function PanelTable<R>(props: PanelTableProps<R>) {
@@ -80,7 +81,7 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
       <table
         style={{ minWidth }}
-        className="w-full table-fixed border-separate border-spacing-0 text-[13px]"
+        className="w-full table-fixed border-separate border-spacing-0 text-[12px]"
       >
         <colgroup>
           {columns.map((column) => (
@@ -128,7 +129,7 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
                   <td
                     key={column.key}
                     className={cn(
-                      "h-[52px] overflow-hidden text-ellipsis whitespace-nowrap border-b border-sz-n-100 px-2.5 tabular-nums text-sz-n-900 first:pl-5 last:pr-5",
+                      "h-12 overflow-hidden text-ellipsis whitespace-nowrap border-b border-sz-n-100 px-2.5 tabular-nums text-sz-n-900 first:pl-5 last:pr-5",
                       column.align === "right" && "text-right"
                     )}
                   >
@@ -176,7 +177,7 @@ function pageItems(current: number, last: number) {
   return items;
 }
 
-/** 시안 `.pg` — 표 아래 쪽 번호(48px · 가운데). 한 쪽뿐이어도 1을 그린다 */
+/** 시안 `.pg` — 표 아래 쪽 번호(48px · 가운데). 한 쪽뿐이면 그리지 않는다 */
 export function PanelPager(props: {
   page: number;
   totalPages: number;
@@ -184,6 +185,7 @@ export function PanelPager(props: {
 }) {
   const { page, onChange } = props;
   const last = Math.max(1, props.totalPages);
+  if (last <= 1) return null;
 
   return (
     <div className="flex h-12 shrink-0 items-center justify-center border-t border-sz-n-200 px-5">

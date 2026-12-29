@@ -23,7 +23,10 @@ export const exceptionService = {
 
   /** GET /admin/order-exceptions/summary — 탭 · 유형 건수 · 대행 가능 · 사이드바 배지 */
   getSummary: async () => {
-    const { data } = await apiInstance.get<ExceptionSummary>(`${BASE}/summary`);
+    const { data } = await apiInstance.get<ExceptionSummary>(`${BASE}/summary`, {
+      // 왼쪽 메뉴 숫자라 어느 화면에서든 부른다
+      suppressErrorToast: true,
+    });
     return data;
   },
 };

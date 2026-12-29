@@ -33,7 +33,7 @@ import {
   getChangedValues,
   getKeptValues,
 } from "@/features/changeRequest/utils/values";
-import { DeadlineText } from "@/features/review/components/ReviewList";
+import { DueLabel } from "@/common/components/Panel/DueText";
 import {
   ReviewCopyButton,
   ReviewFields,
@@ -52,7 +52,7 @@ import {
 import type { useReviewNavigation } from "@/features/review/hooks/useReviewNavigation";
 import { useReviewProcess } from "@/features/review/hooks/useReviewProcess";
 import type { ReviewTab } from "@/features/review/types";
-import type { ReviewDeadline } from "@/features/review/utils/deadline";
+import type { DueInfo } from "@/common/utils/dueText";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -103,7 +103,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
 /** 오른쪽 요청 내용 — 요청 하나. 서류와 바뀌는 값을 나란히 둔다 */
 export default function ChangeRequestReview(props: {
   detail: ChangeRequestDetailInfo;
-  deadline: ReviewDeadline | null;
+  deadline: DueInfo | null;
   tab: ReviewTab;
   pendingIds: Array<number>;
   removePending: (id: number) => Promise<void>;
@@ -178,7 +178,7 @@ export default function ChangeRequestReview(props: {
             {isPending && deadline && (
               <>
                 {" · "}
-                <DeadlineText deadline={deadline} />
+                <DueLabel due={deadline} />
               </>
             )}
             {requester.id !== null && (

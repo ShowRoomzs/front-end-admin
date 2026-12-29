@@ -32,6 +32,8 @@ export const adminBrandService = {
         page: params.page,
         size: params.size,
       },
+      // 화면이 실패를 직접 그리고, 왼쪽 메뉴 숫자도 이것으로 센다
+      suppressErrorToast: true,
     });
     return data;
   },
@@ -110,19 +112,6 @@ export const adminBrandService = {
       { content }
     );
     return data;
-  },
-
-  updateMemo: async (marketId: number, memoId: number, content: string) => {
-    const { data } = await apiInstance.patch<MemberMemo>(
-      `${BASE}/${marketId}/memos/${memoId}`,
-      { content }
-    );
-    return data;
-  },
-
-  deleteMemo: async (marketId: number, memoId: number) => {
-    await apiInstance.delete(`${BASE}/${marketId}/memos/${memoId}`);
-    return null;
   },
 
   /** 연결 인플루언서 전체 — 연결중 먼저 → 연결 종료 */
