@@ -91,14 +91,6 @@ export interface AdminMetrics {
   asOf: string;
 }
 
-/** GET /v1/admin/metrics/tabs */
-export interface MetricsTabBadge {
-  tab: MetricsTab | string;
-  label: string;
-  /** 나빠진 지표 수 — 0이면 배지 없음 */
-  worsenedCount: number;
-}
-
 /** 기간 파라미터 — CUSTOM일 때만 from · to(yyyy-MM-dd · 포함 · 최대 1년) */
 export interface MetricsPeriodParams {
   preset: MetricsPreset;
