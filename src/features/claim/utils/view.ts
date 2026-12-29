@@ -68,8 +68,10 @@ export function claimNowTitle(detail: ClaimDetail): string {
     case "COLLECTING":
       return "회수 중";
     case "INSPECTION":
-      if (row.status === "ARRIVED") return "브랜드 입고 확인 대기";
-      return row.overdue ? "브랜드 검수 기한 지남" : "브랜드 검수 대기";
+      if (row.overdue) return "브랜드 검수 기한 지남";
+      return row.status === "ARRIVED"
+        ? "브랜드 입고 확인 대기"
+        : "브랜드 검수 대기";
     case "RESHIP":
       return "브랜드 재발송 대기";
     case "REJECT_HOLD":

@@ -6,10 +6,6 @@ import {
   PanelLink,
   QuoteBox,
 } from "@/common/components/Panel/StatusBlocks";
-import {
-  policyDaysText,
-  usePolicyValues,
-} from "@/common/hooks/usePolicyValues";
 import { formatEventTime } from "@/common/utils/dueText";
 import {
   PhotoDialog,
@@ -136,7 +132,6 @@ function freightText(row: ClaimFreightRow) {
 }
 
 function InspectionSection(props: { detail: ClaimDetail }) {
-  const { data: policy } = usePolicyValues();
   const { inspection } = props.detail.claim;
   if (!inspection) return null;
   return (
@@ -152,12 +147,7 @@ function InspectionSection(props: { detail: ClaimDetail }) {
         {inspection.explanation && (
           <KvRow label="사유를 바꾼 이유">{inspection.explanation}</KvRow>
         )}
-        {inspection.autoReceived && (
-          <KvRow label="입고 확인">
-            자동 · 돌려받은 뒤{" "}
-            {policyDaysText(policy, "claimAutoReceiveBusinessDays")} 지남
-          </KvRow>
-        )}
+        {inspection.autoReceived && <KvRow label="입고 확인">자동</KvRow>}
         {inspection.overturnFee !== null && (
           <KvRow label="소비자 추가 결제">
             {formatWon(inspection.overturnFee)}

@@ -1,6 +1,7 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
 import { TEXT_OVER, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
+import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
 import type { ClaimTask } from "@/features/claim/hooks/useClaimTasks";
 import type { ClaimListItem, ClaimListState } from "@/features/claim/types";
 import { collectDueAt } from "@/features/claim/utils/due";
@@ -60,17 +61,11 @@ const requestedAt: ClaimColumn = {
 const invoiceText = (carrier: string | null, trackingNumber: string | null) =>
   [carrier, trackingNumber].filter(Boolean).join(" ");
 
-/** 검수 기한이 지나면 — 자동 알림이 끝나면 운영자가 환불할 수 있다 */
-function inspectNext(issue: ExceptionItem | undefined) {
-  if (!issue) return "브랜드에 자동 알림";
-  const { noticeCount, nextNoticeAt, actOnBehalfAvailable } = issue;
-  if (actOnBehalfAvailable) return "운영자 환불 가능";
-  return [
-    `자동 알림 ${noticeCount ?? 0}회`,
-    nextNoticeAt && `다음 ${formatShortDateTime(nextNoticeAt)}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+/** 검수 기한이 지나면 — 서버 목록에 환불 예정 금액이 없어 반품의 금액은 상세에만 적는다 */
+function inspectNext(claim: ClaimListItem["claim"], issue?: ExceptionItem) {
+  return issue?.actOnBehalfAvailable
+    ? "운영자 환불 가능"
+    : INSPECT_NEXT_LABEL[claim.type];
 }
 
 function checkText({ claim, disputeOpen }: ClaimListItem) {
@@ -193,14 +188,14 @@ export function claimColumns(
             claim.inspectDueAt ? (
               <DueText dueAt={claim.inspectDueAt} unit="business" />
             ) : (
-              <span className={TEXT_QUIET}>입고 확인 전</span>
+              "—"
             ),
         },
         {
           key: "next",
           header: "기한이 지나면",
           width: 210,
-          render: ({ claim }) => inspectNext(issues?.get(claim.claimId)),
+          render: ({ claim }) => inspectNext(claim, issues?.get(claim.claimId)),
         },
       ];
     case "RESHIP":

@@ -359,7 +359,7 @@ export interface ClaimInspection {
   resultLabel: string | null;
   /** 사유 번복 설명 — 소비자에게 그대로 보인다 */
   explanation: string | null;
-  /** 택배 도착 후 N영업일 입고 확인이 없어 시스템이 입고 처리했다 */
+  /** 시스템이 입고 처리했다 — 2026-11-10에 없어진 기능이라 그 전 건만 true */
   autoReceived: boolean;
   /** 교환 사유 번복 결제 금액(재발송 배송비 + 착불 운임) */
   overturnFee: number | null;
@@ -484,7 +484,7 @@ export interface ClaimDetail {
   canAcceptDispute: boolean;
   /** 인용 환불액 — 서버 계산 · 수정 불가 */
   disputeRefundAmount: number | null;
-  /** 검수 무응답 운영자 환불 가능 */
+  /** 검수 무응답 운영자 환불 가능 — 반품은 기한이 지나면 자동 승인되므로 사실상 교환만 */
   canRefundUnanswered: boolean;
   unansweredRefundAmount: number | null;
   dispute: ClaimDispute | null;
