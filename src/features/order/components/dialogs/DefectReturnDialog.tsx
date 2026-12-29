@@ -123,8 +123,8 @@ export function DefectReturnDialog(props: {
         소비자가 착불로 보냅니다.
       </DialogLead>
       {items.length > 1 || items[0]?.remaining > 1 ? (
-        <fieldset>
-          <legend className="mb-1 mt-4 text-[12px] font-medium leading-5 text-sz-n-600">
+        <fieldset className="mt-4">
+          <legend className="mb-1 text-[12px] font-medium leading-5 text-sz-n-600">
             반품할 상품<span className="ml-0.5 text-sz-danger-text">*</span>
           </legend>
           {items.map((item) => (

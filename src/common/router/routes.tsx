@@ -260,6 +260,11 @@ export const mainRoutes: Array<RouteObject> = [
             path: "refund/:refundTaskId",
             element: <RefundDetail />,
           },
+          {
+            path: "exception",
+            // 예외 관리는 주문 관리로 합쳤다 — 옛 주소로 와도 열리게 한다
+            element: <Navigate to="/order/list" replace />,
+          },
         ],
       },
       /*

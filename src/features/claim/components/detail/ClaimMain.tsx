@@ -431,7 +431,11 @@ export function ClaimMain(props: {
           <DetailSection title="재발송">
             <KvList labelWidth={92}>
               <KvRow label="보낼 상품">
-                {row.shipLabel ?? row.productLabel}
+                {/* 검수 전에는 서버가 보낼 상품을 주지 않는다 — 바꿀 옵션으로 적는다 */}
+                {row.shipLabel ??
+                  [row.productName, row.exchangeOptionName ?? row.optionName]
+                    .filter(Boolean)
+                    .join(" / ")}
               </KvRow>
               <KvRow label="송장">
                 {row.reshipTrackingNumber ? (

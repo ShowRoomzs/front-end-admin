@@ -71,7 +71,11 @@ export function TransferForm(props: {
               })
             }
           />
-          {draft.accountNumber && <CopyButton text={draft.accountNumber} />}
+          {draft.accountNumber && (
+            <span className="shrink-0">
+              <CopyButton text={draft.accountNumber} />
+            </span>
+          )}
         </div>
         <DialogLabel htmlFor="transfer-holder" required>
           예금주
