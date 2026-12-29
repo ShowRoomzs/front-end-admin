@@ -12,7 +12,7 @@ export const EDITOR_INPUT_CLASS =
 /** 시안 `.fe` — 넘치면 이 칸만 스크롤한다 */
 export function EditorBody(props: { children: ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5 [&>*]:shrink-0">
       {props.children}
     </div>
   );
