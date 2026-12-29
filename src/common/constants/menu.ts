@@ -85,7 +85,6 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "inquiry",
         label: "1:1 문의",
         path: "/support/inquiry",
-        isTitleInShell: true,
       },
       {
         id: "product-inquiry",

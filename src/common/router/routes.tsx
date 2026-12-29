@@ -21,8 +21,9 @@ import CategoryNotice from "@/features/product/pages/CategoryNotice";
 import ProductLinkRedirect from "@/features/product/pages/ProductLinkRedirect";
 import ProductManagement from "@/features/product/pages/ProductManagement";
 import ChangeRequestReviewPage from "@/features/changeRequest/pages/ChangeRequestReviewPage";
-import InquiryManagement from "@/features/inquiry/pages/InquiryManagement";
-import InquiryDetail from "@/features/inquiry/pages/InquiryDetail";
+import InquiryPage, {
+  InquiryLinkRedirect,
+} from "@/features/inquiry/pages/InquiryPage";
 import ProductInquiryManagement from "@/features/productInquiry/pages/ProductInquiryManagement";
 import ProductInquiryDetail from "@/features/productInquiry/pages/ProductInquiryDetail";
 import TermsManagement from "@/features/terms/pages/TermsManagement";
@@ -281,15 +282,11 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "inquiry",
-            element: <InquiryManagement />,
+            element: <InquiryPage />,
           },
-          /*
-            상세는 목록의 쿼리스트링(status·type·keyword)을 그대로 물려받는다 —
-            서버가 그 범위로 이전/다음을 계산하므로 링크를 만들 때 검색 조건을 떼지 말 것.
-          */
           {
             path: "inquiry/:inquiryId",
-            element: <InquiryDetail />,
+            element: <InquiryLinkRedirect />,
           },
           {
             path: "product-inquiry",
