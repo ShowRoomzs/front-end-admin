@@ -1,4 +1,4 @@
-import type { BaseParams, PageResponse } from "@/common/types";
+import type { BaseParams } from "@/common/types";
 
 /*
   어드민 반품·교환(06b) — 백엔드 `AdminTransactionDto`(06b 부분)와 그 안에 감싼
@@ -545,24 +545,45 @@ export interface ClaimActionResponse {
 
 // ── 화면 조건 ─────────────────────────────────────────
 
-/** 검색어를 어느 서버 파라미터로 보낼지 — 서버는 셋을 AND로 거른다 */
-export type ClaimSearchField = "keyword" | "marketName" | "consumerName";
+/** 맨 위 글자 줄 — 처리할 일과 서버 탭 7가지 */
+export type ClaimListTab = "TASK" | ClaimTab;
 
-/** 주소창에 남는 목록 조건 */
+/** 신청일 — 완료 · 전체에만 있다 */
+export type ClaimPeriod = "WEEK" | "MONTH" | "QUARTER" | "YEAR";
+
+/** 주소창에 남는 목록 조건 — 비어 있으면 들어온 경로에 맞춰 채운다 */
 export interface ClaimListParams extends BaseParams {
-  tab: ClaimTab;
-  /** 빈 문자열이면 유형 전체 */
-  type: "" | ClaimType;
-  searchField: ClaimSearchField;
-  keyword: string;
-  /** 빈 문자열이면 탭 기본 정렬 */
-  sort: "" | ClaimSort;
-  /** 소비자 상세(13)의 칩에서 넘어온 진입 — 그 소비자의 신청만. 화면 필터에는 없다 */
-  userId: string;
-  /** 진행 중(종결 전) 신청만 — 소비자 상세 칩 진입 전용("true" | "") */
-  openOnly: string;
-  /** 브랜드 상세(15) 진행 중 칩에서 넘어온 진입 — 그 브랜드의 신청만. 화면 필터에는 없다 */
+  tab: string;
+  type: string;
+  reason: string;
   marketId: string;
+  period: string;
+  sort: string;
+  keyword: string;
+  /** 소비자 상세(13)에서 넘어온 진입 — 그 소비자의 신청만 */
+  userId: string;
+  /** 진행 중(끝나기 전) 신청만 — 소비자 상세 진입 전용("true" | "") */
+  openOnly: string;
+  /** 기한이 지난 것만("true" | "") — 회수 중 · 입고·검수 · 재발송 */
+  overdue: string;
+  /** 옛 주소 `?claimId=` — 상세로 보낸다 */
+  claimId: string;
+}
+
+/** 바로잡은 목록 조건 */
+export interface ClaimListState {
+  tab: ClaimListTab;
+  type: "" | ClaimType;
+  reason: "" | ClaimReason;
+  marketId: string;
+  period: ClaimPeriod;
+  sort: ClaimSort;
+  keyword: string;
+  userId: string;
+  openOnly: boolean;
+  overdue: boolean;
+  page: number;
+  size: number;
 }
 
 /** 서버로 보내는 목록 조건(`GET /admin/claims`) */
@@ -574,6 +595,7 @@ export interface ClaimListQuery {
   /** 브랜드 상세 진입 */
   marketId?: number;
   types?: Array<ClaimType>;
+  reason?: ClaimReason;
   from?: string;
   keyword?: string;
   marketName?: string;
@@ -581,13 +603,4 @@ export interface ClaimListQuery {
   sort?: ClaimSort;
   page: number;
   size: number;
-}
-
-/**
- * 화면이 쓰는 목록 — 응답에 「이 결과를 어느 탭으로 불러왔는지」를 붙인다(FE 전용, 서버 필드 아님).
- * 탭을 옮기는 동안 keepPreviousData가 직전 탭의 행을 붙잡고 있으므로,
- * 열 구성·상단 줄은 주소의 탭이 아니라 이 값을 따라야 행과 어긋나지 않는다.
- */
-export interface ClaimListView extends PageResponse<ClaimListItem> {
-  tab: ClaimTab;
 }

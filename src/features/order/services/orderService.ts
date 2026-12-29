@@ -10,11 +10,10 @@ import type {
   AdminOrderSummary,
   AdminOrderSummaryQuery,
   CancelCommand,
+  CancelRequestApproveCommand,
   CorrectDeliveredAtRequest,
   DefectClaimRequest,
   DefectClaimResponse,
-  MarkDeliveredRequest,
-  MarkLostRequest,
   OperatorRefundRequest,
   ShipmentRequest,
 } from "@/features/order/types";
@@ -53,17 +52,6 @@ export const orderService = {
   },
 
   /**
-   * 툴바 「처리 지연 N건」 — 06d가 소유하는 숫자라 예외 관리 요약의 `tabCounts.DELAY`만 읽는다.
-   * 필터와 무관한 전체 건수다.
-   */
-  getDelayCount: async () => {
-    const { data } = await apiInstance.get<{
-      tabCounts: Record<string, number>;
-    }>("/admin/order-exceptions/summary");
-    return data.tabCounts.DELAY ?? 0;
-  },
-
-  /**
    * 상세 조건 「공구」 — 그 브랜드의 공구 전체(탭 없이 = 전 상태). 셀렉트는 한 번에 받는
    * 목록이다. 서버(`AdminGroupBuyController` · `PagingRequest`)에는 페이지 크기 상한이 없어
    * 100건으로 끊는다 — 한 브랜드 공구가 100건을 넘으면 뒤쪽은 셀렉트에 없다.
@@ -87,27 +75,6 @@ export const orderService = {
   getCreatorOptions: async () => {
     const { data } = await apiInstance.get<Array<AdminOrderCreatorOption>>(
       "/admin/group-buys/creators"
-    );
-    return data;
-  },
-
-  /** 추적 정지 종결 — 분실 처리(화면 진입점은 아직 없다) */
-  markLost: async (deliveryGroupId: number, body: MarkLostRequest) => {
-    const { data } = await apiInstance.post<AdminOrderDetail>(
-      groupPath(deliveryGroupId, "lost"),
-      body
-    );
-    return data;
-  },
-
-  /** 추적 정지 종결 — 배송완료 처리(화면 진입점은 아직 없다) */
-  markDelivered: async (
-    deliveryGroupId: number,
-    body: MarkDeliveredRequest
-  ) => {
-    const { data } = await apiInstance.post<AdminOrderDetail>(
-      groupPath(deliveryGroupId, "delivered"),
-      body
     );
     return data;
   },
@@ -138,6 +105,18 @@ export const orderService = {
   cancel: async (deliveryGroupId: number, body: CancelCommand) => {
     const { data } = await apiInstance.post<AdminOrderDetail>(
       groupPath(deliveryGroupId, "cancel"),
+      body
+    );
+    return data;
+  },
+
+  /** 취소 요청 승인(브랜드 무응답) — PG가 바로 환불한다 */
+  approveCancelRequest: async (
+    cancelRequestId: number,
+    body: CancelRequestApproveCommand
+  ) => {
+    const { data } = await apiInstance.post<AdminOrderDetail>(
+      `${BASE}/cancel-requests/${cancelRequestId}/approve`,
       body
     );
     return data;

@@ -1,0 +1,479 @@
+import { CopyButton } from "@/common/components/Panel/CopyButton";
+import { KvList, KvRow } from "@/common/components/Panel/PanelSide";
+import {
+  DetailBody,
+  DetailSection,
+  PanelLink,
+  QuoteBox,
+} from "@/common/components/Panel/StatusBlocks";
+import {
+  policyDaysText,
+  usePolicyValues,
+} from "@/common/hooks/usePolicyValues";
+import { formatEventTime } from "@/common/utils/dueText";
+import {
+  PhotoDialog,
+  type PhotoSide,
+} from "@/features/claim/components/dialogs/PhotoDialog";
+import { claimDetailPath } from "@/features/claim/constants/params";
+import type { ClaimDetail, ClaimFreightRow } from "@/features/claim/types";
+import { claimTaskKind, refundRows } from "@/features/claim/utils/view";
+import type { InquiryDetail } from "@/features/inquiry/types/inquiry";
+import {
+  AmountTable,
+  DealHeading,
+  Note,
+  PhotoStrip,
+  ProductTable,
+  TwoColumns,
+} from "@/features/order/components/shared/detailParts";
+import {
+  consumerPath,
+  inquiryPath,
+  orderDetailPath,
+} from "@/features/order/constants/params";
+import type { AdminOrderDetail } from "@/features/order/types";
+import {
+  formatFullDateTime,
+  formatWon,
+  itemName,
+} from "@/features/order/utils/format";
+import { useState } from "react";
+
+export type Verdict = "ACCEPT" | "KEEP";
+
+/** 판정에 따라 달라지는 것 — 고르지 않은 쪽은 흐려진다 */
+function VerdictTable(props: { detail: ClaimDetail; verdict: Verdict | null }) {
+  const { detail, verdict } = props;
+  const { reshipFee, type } = detail.claim.summary;
+  const back = detail.disputePreview?.total ?? 0;
+  const isPaid = reshipFee?.status === "PAID";
+  const rows: Array<[string, string, string]> = [
+    ["소비자에게 환불", "0원", formatWon(detail.disputeRefundAmount ?? 0)],
+    ...(back > 0
+      ? [
+          ["돌려주는 배송비", "0원", formatWon(back)] as [
+            string,
+            string,
+            string,
+          ],
+        ]
+      : []),
+    [
+      "소비자가 낼 재발송비",
+      reshipFee
+        ? `${formatWon(reshipFee.amount)}${isPaid ? " · 이미 냄" : ""}`
+        : "없음",
+      isPaid ? "낸 돈을 돌려줌" : "없음",
+    ],
+    [
+      "배송비 부담",
+      detail.feeBearer === "SELLER" ? "브랜드" : "소비자",
+      "브랜드",
+    ],
+    [
+      type === "EXCHANGE" ? "원래 상품" : "상품",
+      reshipFee && !isPaid
+        ? "결제하면 소비자에게 다시 보냄"
+        : "소비자에게 다시 보냄",
+      "브랜드가 보관",
+    ],
+  ];
+  const tone = (side: Verdict) =>
+    verdict === null
+      ? undefined
+      : verdict === side
+        ? "font-semibold"
+        : "text-sz-n-500";
+
+  return (
+    <DetailSection title="판정에 따라 달라지는 것">
+      <table className="w-full table-fixed text-left text-[12px] tabular-nums">
+        <thead>
+          <tr className="[&>th]:border-b [&>th]:border-sz-n-200 [&>th]:pb-2 [&>th]:font-semibold">
+            <th scope="col" className="w-[150px]" />
+            <th scope="col" className={tone("KEEP")}>
+              반려를 유지하면
+            </th>
+            <th scope="col" className={tone("ACCEPT")}>
+              이의를 받아들이면
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, keep, accept]) => (
+            <tr
+              key={label}
+              className="[&>*]:border-b [&>*]:border-sz-n-100 [&>*]:py-2.5"
+            >
+              <th scope="row" className="font-normal text-sz-n-600">
+                {label}
+              </th>
+              <td className={tone("KEEP")}>{keep}</td>
+              <td className={tone("ACCEPT")}>{accept}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </DetailSection>
+  );
+}
+
+/** 배송비 정산 한 줄의 내용 */
+function freightText(row: ClaimFreightRow) {
+  return [
+    row.collectFreight > 0 && `착불 배송비 ${formatWon(row.collectFreight)}`,
+    row.prepaidFreight > 0 &&
+      `소비자가 낸 배송비 ${formatWon(row.prepaidFreight)}`,
+    row.initialFeeRestored > 0 &&
+      `최초 배송비 ${formatWon(row.initialFeeRestored)}`,
+    row.returnFeeRestored > 0 &&
+      `반품 배송비 ${formatWon(row.returnFeeRestored)}`,
+    row.settledVia === "BANK_TRANSFER" && "계좌로 보냄",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function InspectionSection(props: { detail: ClaimDetail }) {
+  const { data: policy } = usePolicyValues();
+  const { inspection } = props.detail.claim;
+  if (!inspection) return null;
+  return (
+    <DetailSection title="검수">
+      <KvList labelWidth={128}>
+        {inspection.result && (
+          <KvRow label="결과">
+            {inspection.result === "REASON_OVERTURNED"
+              ? "사유 변경 · 배송비 부담을 소비자로 바꿈"
+              : inspection.resultLabel}
+          </KvRow>
+        )}
+        {inspection.explanation && (
+          <KvRow label="사유를 바꾼 이유">{inspection.explanation}</KvRow>
+        )}
+        {inspection.autoReceived && (
+          <KvRow label="입고 확인">
+            자동 · 돌려받은 뒤{" "}
+            {policyDaysText(policy, "claimAutoReceiveBusinessDays")} 지남
+          </KvRow>
+        )}
+        {inspection.overturnFee !== null && (
+          <KvRow label="소비자 추가 결제">
+            {formatWon(inspection.overturnFee)}
+            <Note>재발송비 + 착불 배송비</Note>
+          </KvRow>
+        )}
+        {inspection.freight.map((row, index) => (
+          <KvRow key={`${row.trigger}-${index}`} label="배송비 정산">
+            {row.direction === "CHARGE_CONSUMER"
+              ? "소비자가 부담"
+              : "소비자에게 돌려줌"}{" "}
+            · {freightText(row)}
+            <span className="block text-[12px] text-sz-n-600">
+              브랜드 정산에 {row.signedAmount >= 0 ? "+" : "−"}
+              {formatWon(Math.abs(row.signedAmount))}
+            </span>
+          </KvRow>
+        ))}
+      </KvList>
+    </DetailSection>
+  );
+}
+
+/** 상세 왼쪽 — 상품 · 브랜드와 소비자의 글 · 신청 내용 · 회수 · 환불 금액 */
+export function ClaimMain(props: {
+  detail: ClaimDetail;
+  /** 브랜드 · 공구 · 소비자 링크에 쓰는 주문 상세 */
+  order: AdminOrderDetail | undefined;
+  inquiry: InquiryDetail | undefined;
+  verdict: Verdict | null;
+}) {
+  const { detail, order, inquiry, verdict } = props;
+  const { claim, dispute } = detail;
+  const { rejection } = claim;
+  const row = claim.summary;
+  const { collection } = row;
+  const group = order?.groups.find(
+    (item) => item.deliveryGroupId === detail.deliveryGroupId
+  );
+  const [photos, setPhotos] = useState<Array<PhotoSide> | null>(null);
+
+  const consumerPhotos = [
+    ...(dispute?.imageUrls ?? []),
+    ...claim.consumerAttachments,
+  ];
+  const openPhotos = (brandStart: number, consumerStart: number) =>
+    setPhotos([
+      {
+        title: "브랜드 사진",
+        urls: claim.sellerEvidences,
+        start: brandStart,
+      },
+      { title: "소비자 사진", urls: consumerPhotos, start: consumerStart },
+    ]);
+  const isReturn = row.type === "RETURN";
+  const isSettled = row.outcome !== null;
+  const amounts = refundRows(detail);
+
+  const rejectSection = rejection && (
+    <DetailSection title="브랜드 반려" action={formatEventTime(row.rejectedAt)}>
+      <QuoteBox>
+        {rejection.consumerMessage || "소비자에게 보낸 글이 없습니다"}
+      </QuoteBox>
+      <PhotoStrip
+        urls={claim.sellerEvidences}
+        label="브랜드 사진"
+        onOpen={(index) => openPhotos(index, 0)}
+      />
+      <div className="mt-2.5">
+        <KvList labelWidth={92}>
+          <KvRow label="반려 사유">{row.rejectReasonLabel ?? "—"}</KvRow>
+          <KvRow label="법적 근거">{rejection.legalBasisLabel ?? "—"}</KvRow>
+          <KvRow label="반려한 수량">
+            {row.quantity}개
+            {rejection.splitFromClaimNumber && (
+              <Note>{rejection.splitFromClaimNumber}에서 나뉨</Note>
+            )}
+          </KvRow>
+          {rejection.faultChangedToSeller && (
+            <KvRow label="배송비 부담">브랜드로 바뀜</KvRow>
+          )}
+          {claim.rejectDetail && (
+            <KvRow label="내부 메모">{claim.rejectDetail}</KvRow>
+          )}
+        </KvList>
+      </div>
+    </DetailSection>
+  );
+
+  return (
+    <DetailBody>
+      <section className="pb-5 pt-[18px]">
+        <DealHeading
+          deal={
+            group ?? {
+              brandName: detail.brandName,
+              marketId: null,
+              groupBuyId: null,
+              groupBuyTitle: null,
+              creatorId: null,
+              creatorName: null,
+            }
+          }
+        />
+        <ProductTable
+          title={isReturn ? "반품할 상품" : "교환할 상품"}
+          rows={row.orderItems
+            .filter((item) => item.claimedQuantity > 0)
+            .map((item, index) => ({
+              key: index,
+              name: item.productName,
+              optionName: row.exchangeOptionName
+                ? `${item.optionName ?? "—"} → ${row.exchangeOptionName}`
+                : item.optionName,
+              quantity: `${item.claimedQuantity}개`,
+              amount: item.price * item.claimedQuantity,
+              note:
+                item.orderedQuantity !== item.claimedQuantity
+                  ? `주문한 ${item.orderedQuantity}개 가운데`
+                  : undefined,
+            }))}
+        />
+      </section>
+
+      {rejectSection &&
+        (dispute ? (
+          <TwoColumns>
+            {rejectSection}
+            <DetailSection
+              title="소비자 이의"
+              action={formatEventTime(dispute.createdAt)}
+            >
+              <QuoteBox>{dispute.content}</QuoteBox>
+              <PhotoStrip
+                urls={consumerPhotos}
+                label="소비자 사진"
+                onOpen={(index) => openPhotos(0, index)}
+              />
+              <div className="mt-2.5">
+                <KvList labelWidth={92}>
+                  <KvRow label="처음 낸 사유">{row.reasonLabel}</KvRow>
+                  <KvRow label="1:1 문의">
+                    <PanelLink to={inquiryPath(dispute.inquiryId)}>
+                      {inquiry?.inquiryNumber ?? `#${dispute.inquiryId}`}
+                    </PanelLink>
+                    {dispute.answered && (
+                      <Note>답변 {formatEventTime(dispute.answeredAt)}</Note>
+                    )}
+                  </KvRow>
+                </KvList>
+              </div>
+            </DetailSection>
+          </TwoColumns>
+        ) : (
+          rejectSection
+        ))}
+
+      {claimTaskKind(detail) === "DISPUTE" && (
+        <VerdictTable detail={detail} verdict={verdict} />
+      )}
+
+      <DetailSection title="신청 내용">
+        <KvList labelWidth={128}>
+          <KvRow label="사유">
+            {row.reasonLabel}
+            {claim.reasonDetail && (
+              <span className="block text-sz-n-700">{claim.reasonDetail}</span>
+            )}
+          </KvRow>
+          <KvRow label="배송비 부담">
+            {detail.feeBearer === "SELLER" ? "브랜드" : "소비자"}
+          </KvRow>
+          <KvRow label="신청 일시">{formatFullDateTime(row.requestedAt)}</KvRow>
+          {row.openedByOperator && (
+            <KvRow label="접수">
+              운영자가 접수{row.openReason && ` · ${row.openReason}`}
+            </KvRow>
+          )}
+          {row.type === "EXCHANGE" && claim.reshipFeeCharged !== null && (
+            <KvRow label="교환 배송비">
+              {claim.reshipFeeCharged
+                ? row.reshipFee
+                  ? `${formatWon(row.reshipFee.amount)} · ${row.reshipFee.statusLabel}`
+                  : "소비자가 냄"
+                : "없음"}
+            </KvRow>
+          )}
+          <KvRow label="주문">
+            <PanelLink to={orderDetailPath(detail.orderId)}>
+              {claim.orderNumber}
+            </PanelLink>
+          </KvRow>
+          <KvRow label="소비자">
+            {row.consumerName}{" "}
+            {order && (
+              <PanelLink to={consumerPath(order.consumer.userId)}>
+                소비자 상세
+              </PanelLink>
+            )}
+          </KvRow>
+        </KvList>
+        {!dispute && (
+          <PhotoStrip
+            urls={consumerPhotos}
+            label="소비자 사진"
+            onOpen={(index) => openPhotos(0, index)}
+          />
+        )}
+      </DetailSection>
+
+      <InspectionSection detail={detail} />
+
+      <TwoColumns>
+        <DetailSection title="회수">
+          <KvList labelWidth={92}>
+            <KvRow label="회수 송장">
+              {collection?.trackingNumber ? (
+                <>
+                  {collection.carrierLabel} {collection.trackingNumber}
+                  <CopyButton text={collection.trackingNumber} />
+                </>
+              ) : (
+                "아직 등록되지 않음"
+              )}
+            </KvRow>
+            {collection?.lastTrackingAt && (
+              <KvRow label="마지막 기록">
+                {[
+                  collection.lastTrackingLabel,
+                  formatEventTime(collection.lastTrackingAt),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </KvRow>
+            )}
+            {collection?.arrivedAt && (
+              <KvRow label="돌려받음">
+                {formatEventTime(collection.arrivedAt)}
+              </KvRow>
+            )}
+            {row.receivedAt && (
+              <KvRow label="입고 확인">{formatEventTime(row.receivedAt)}</KvRow>
+            )}
+            {claim.sameBoxClaims.map((item) => (
+              <KvRow key={item.claimId} label="같은 상자">
+                <PanelLink to={claimDetailPath(item.claimId)}>
+                  {item.claimNumber}
+                </PanelLink>{" "}
+                · {item.statusLabel}
+                <span className="block text-[12px] text-sz-n-600">
+                  {itemName(item)} {item.quantity}개
+                </span>
+              </KvRow>
+            ))}
+          </KvList>
+        </DetailSection>
+        {isReturn && amounts.length > 0 ? (
+          <DetailSection title="환불 금액">
+            <AmountTable
+              rows={amounts}
+              totalLabel={isSettled ? "환불" : "통과하면 환불"}
+              total={claim.refund?.requestExpectedAmount ?? 0}
+            />
+            {detail.deductionReason && (
+              <p className="mt-2 break-keep text-[12px] leading-[18px] text-sz-n-600">
+                {detail.deductionReason}
+              </p>
+            )}
+          </DetailSection>
+        ) : (
+          <DetailSection title="재발송">
+            <KvList labelWidth={92}>
+              <KvRow label="보낼 상품">
+                {/* 검수 전에는 서버가 보낼 상품을 주지 않는다 — 바꿀 옵션으로 적는다 */}
+                {row.shipLabel ??
+                  [row.productName, row.exchangeOptionName ?? row.optionName]
+                    .filter(Boolean)
+                    .join(" / ")}
+              </KvRow>
+              <KvRow label="송장">
+                {row.reshipTrackingNumber ? (
+                  <>
+                    {row.reshipCarrierLabel} {row.reshipTrackingNumber}
+                    <CopyButton text={row.reshipTrackingNumber} />
+                  </>
+                ) : (
+                  "아직 등록되지 않음"
+                )}
+              </KvRow>
+              {claim.result?.reshipDeliveredAt && (
+                <KvRow label="도착">
+                  {formatEventTime(claim.result.reshipDeliveredAt)}
+                </KvRow>
+              )}
+            </KvList>
+          </DetailSection>
+        )}
+      </TwoColumns>
+
+      {/* 반품 반려로 원래 상품을 돌려보낼 때 */}
+      {isReturn && row.reshipReason && (
+        <DetailSection title="재발송">
+          <KvList labelWidth={128}>
+            <KvRow label={row.reshipReasonLabel ?? "보낼 상품"}>
+              {row.shipLabel ?? row.productLabel}
+            </KvRow>
+            <KvRow label="송장">
+              {row.reshipTrackingNumber
+                ? `${row.reshipCarrierLabel} ${row.reshipTrackingNumber}`
+                : "아직 등록되지 않음"}
+            </KvRow>
+          </KvList>
+        </DetailSection>
+      )}
+
+      {photos && <PhotoDialog sides={photos} onClose={() => setPhotos(null)} />}
+    </DetailBody>
+  );
+}

@@ -69,14 +69,45 @@ export type RefundExecuteOutcome = "DONE" | "FAILED" | "UNKNOWN" | "SKIPPED";
 
 // ------------------------------------------------------------------ 목록
 
-export interface RefundListParams extends PageParams {
+/** `GET /v1/admin/refunds` 조건 */
+export interface RefundListQuery extends PageParams {
   tab: RefundTab;
-  route: RefundRouteFilter;
-  /** 환불번호 · 주문번호 · PG 거래번호 — 서버가 셋 다 본다 */
-  keyword: string;
+  route?: RefundRoute;
+  /** 환불번호 · 주문번호 · 결제번호 · PG 거래번호 — 모두 같아야 찾는다 */
+  keyword?: string;
   sort: RefundSort;
-  /** 소비자 상세(13)의 칩에서 넘어온 진입 — 그 소비자의 환불만(56 C1). 화면 필터에는 없다 */
+  /** 완료 탭만 — 며칠 전까지(서버 기본 30) */
+  days?: number;
+  userId?: number;
+}
+
+/** 맨 위 글자 줄 */
+export type RefundListTab = "TASK" | "WAITING" | "DONE" | "VOID" | "ALL";
+
+/** 처리한 날 — 환불 완료 · 전체에만 있다 */
+export type RefundPeriod = "DAY" | "WEEK" | "MONTH" | "YEAR";
+
+/** 주소창에 남는 목록 조건 — 비어 있으면 들어온 경로에 맞춰 채운다 */
+export interface RefundListParams extends PageParams {
+  tab: string;
+  route: string;
+  period: string;
+  sort: string;
+  keyword: string;
+  /** 소비자 상세(13)에서 넘어온 진입 — 그 소비자의 환불만 */
   userId: string;
+}
+
+/** 바로잡은 목록 조건 */
+export interface RefundListState {
+  tab: RefundListTab;
+  route: RefundRouteFilter;
+  period: RefundPeriod;
+  sort: RefundSort;
+  keyword: string;
+  userId: string;
+  page: number;
+  size: number;
 }
 
 /** `AdminRefundListItem` — 목록 한 행 + 액션 가능 여부 */
@@ -409,4 +440,13 @@ export interface RefundManualCompleteRequest {
   pgCancellationId?: string | null;
   /** 1~500자 */
   note: string;
+}
+
+/** 보낼 계좌 입력 */
+export interface TransferDraft {
+  bankCode: string;
+  accountNumber: string;
+  holderName: string;
+  /** 은행에서 보냈다고 체크함 */
+  isSent: boolean;
 }

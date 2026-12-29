@@ -23,7 +23,10 @@ export function PanelToolbar<T extends string>(props: {
 
   return (
     <div className="flex h-[46px] shrink-0 items-center gap-1 border-b border-sz-n-200 px-3 text-[13px]">
-      <div role="tablist" className="flex min-w-0 gap-1">
+      <div
+        role="tablist"
+        className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]"
+      >
         {tabs.map((tab) => {
           const isOn = tab.value === value;
           return (
