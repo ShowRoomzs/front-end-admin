@@ -55,19 +55,16 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "order",
         label: "주문 관리",
         path: "/order/list",
-        isTitleInShell: true,
       },
       {
         id: "claim",
         label: "반품·교환",
         path: "/order/claim",
-        isTitleInShell: true,
       },
       {
         id: "refund",
         label: "환불 관리",
         path: "/order/refund",
-        isTitleInShell: true,
       },
       {
         id: "settlement",

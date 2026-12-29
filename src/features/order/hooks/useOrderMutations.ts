@@ -3,6 +3,7 @@ import { orderService } from "@/features/order/services/orderService";
 import type {
   AdminOrderDetail,
   CancelCommand,
+  CancelRequestApproveCommand,
   CorrectDeliveredAtRequest,
   DefectClaimRequest,
   OperatorRefundRequest,
@@ -17,7 +18,7 @@ interface GroupVariables<B> {
 }
 
 /**
- * 운영자 조치 — 서버가 돌려준 상세로 모달을 바로 바꾸고, 목록 · 탭 건수 · 상세를 다시 받는다.
+ * 운영자 조치 — 서버가 돌려준 상세로 화면을 바로 바꾸고, 목록 · 탭 건수 · 상세를 다시 받는다.
  * 상태 · 이력 · 가능한 조치를 서버가 다시 계산하므로 낙관적 갱신은 쓰지 않는다.
  */
 function useSettle() {
@@ -29,7 +30,8 @@ function useSettle() {
     queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.DETAIL] });
     queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.LIST] });
     queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.SUMMARY] });
-    queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.DELAY_COUNT] });
+    queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.TASKS] });
+    queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.ISSUES] });
   };
 }
 
@@ -76,5 +78,17 @@ export function useOpenDefectClaim() {
     mutationFn: (v: GroupVariables<DefectClaimRequest>) =>
       orderService.openDefectClaim(v.deliveryGroupId, v.body),
     onSuccess: (_, v) => settle(v.orderId),
+  });
+}
+
+export function useApproveCancelRequest() {
+  const settle = useSettle();
+  return useMutation({
+    mutationFn: (v: {
+      orderId: number;
+      cancelRequestId: number;
+      body: CancelRequestApproveCommand;
+    }) => orderService.approveCancelRequest(v.cancelRequestId, v.body),
+    onSuccess: (detail, v) => settle(v.orderId, detail),
   });
 }

@@ -22,6 +22,8 @@ interface PanelTableProps<R> {
   selectedKey: number | null;
   /** 줄을 눌렀을 때 — 요약을 바꾸거나 상세로 간다 */
   onSelect: (key: number) => void;
+  /** 줄을 누르면 상세 화면으로 간다 — 위 · 아래 화살표는 초점만 옮기고 Enter로 연다 */
+  opensDetail?: boolean;
   /** 줄이 없을 때(불러오는 중 · 빈 목록 · 오류) 표 대신 그린다 */
   placeholder: ReactNode;
   /** 값이 바뀌면 맨 위로 되돌린다 — 탭 · 검색 · 정렬 · 쪽을 이어 붙인 문자열 */
@@ -39,6 +41,7 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     rowKey,
     selectedKey,
     onSelect,
+    opensDetail = false,
     placeholder,
     scrollKey,
   } = props;
@@ -65,7 +68,7 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     ) as HTMLTableRowElement | null;
     if (!next) return;
     next.focus();
-    onSelect(Number(next.dataset.key));
+    if (!opensDetail) onSelect(Number(next.dataset.key));
   };
 
   if (rows.length === 0) {

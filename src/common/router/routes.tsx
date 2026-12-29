@@ -36,10 +36,13 @@ import GroupBuyManagement from "@/features/groupBuy/pages/GroupBuyManagement";
 import GroupBuyDetail from "@/features/groupBuy/pages/GroupBuyDetail";
 import SettlementManagement from "@/features/settlement/pages/SettlementManagement";
 import SettlementDetail from "@/features/settlement/pages/SettlementDetail";
-import OrderManagement from "@/features/order/pages/OrderManagement";
-import ClaimManagement from "@/features/claim/pages/ClaimManagement";
-import RefundManagement from "@/features/refund/pages/RefundManagement";
-import ExceptionManagement from "@/features/exception/pages/ExceptionManagement";
+import OrderList from "@/features/order/pages/OrderList";
+import OrderBulk from "@/features/order/pages/OrderBulk";
+import OrderDetail from "@/features/order/pages/OrderDetail";
+import ClaimList from "@/features/claim/pages/ClaimList";
+import ClaimDetail from "@/features/claim/pages/ClaimDetail";
+import RefundList from "@/features/refund/pages/RefundList";
+import RefundDetail from "@/features/refund/pages/RefundDetail";
 import ThreadPage from "@/features/thread/pages/ThreadPage";
 import AdminHome from "@/features/home/pages/AdminHome";
 import MetricsPage from "@/features/metrics/pages/MetricsPage";
@@ -225,25 +228,37 @@ export const mainRoutes: Array<RouteObject> = [
           },
         ],
       },
-      // 거래 관리 — 주문 조회 · 반품·교환 · 환불 관리 · 예외 관리(ui-admin-06a~06d)
+      // 거래 — 주문 관리 · 반품·교환 · 환불 관리(ui-admin-06a~06c)
       {
         path: "order",
         children: [
           {
             path: "list",
-            element: <OrderManagement />,
+            element: <OrderList />,
+          },
+          {
+            path: "list/shipments",
+            element: <OrderBulk />,
+          },
+          {
+            path: "list/:orderId",
+            element: <OrderDetail />,
           },
           {
             path: "claim",
-            element: <ClaimManagement />,
+            element: <ClaimList />,
+          },
+          {
+            path: "claim/:claimId",
+            element: <ClaimDetail />,
           },
           {
             path: "refund",
-            element: <RefundManagement />,
+            element: <RefundList />,
           },
           {
-            path: "exception",
-            element: <ExceptionManagement />,
+            path: "refund/:refundTaskId",
+            element: <RefundDetail />,
           },
         ],
       },
