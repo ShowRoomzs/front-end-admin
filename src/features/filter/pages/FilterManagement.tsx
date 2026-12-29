@@ -11,7 +11,7 @@ import type {
 import { PlusIcon } from "lucide-react";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 const DEFAULT_FILTER_ITEM: Omit<Filter, "id" | "sortOrder"> = {
   filterKey: "",

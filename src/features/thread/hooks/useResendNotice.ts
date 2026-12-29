@@ -7,10 +7,10 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /**
- * 재발송 요청 카드의 [재발송 완료 알림 보내기].
+ * 재발송 요청 카드의 [재발송 알림 보내기].
  *
  * 응답의 굳은 카드(`card`)로 화면의 카드를 바꾸고 자동 안내 말풍선(`notice`)을 붙인다.
  * 다른 운영자가 먼저 눌렀으면(`alreadyNotified`) 서버는 아무것도 보내지 않고 현재 상태를 준다 —
@@ -46,9 +46,9 @@ export function useResendNotice(threadId: number) {
         }
       );
       if (data.alreadyNotified) {
-        toast("다른 운영자가 이미 재발송 완료 알림을 보냈습니다.");
+        toast.info("다른 운영자가 먼저 처리했습니다.");
       } else {
-        toast.success("재발송 완료 알림을 보냈습니다.");
+        toast.success("재발송 알림을 보냈습니다.");
       }
     },
     onError: () => queryClient.invalidateQueries({ queryKey: messagesKey }),

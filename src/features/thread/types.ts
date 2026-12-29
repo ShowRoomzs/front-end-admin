@@ -534,8 +534,17 @@ export interface OutgoingAttachment {
   summary?: AttachmentSummary;
 }
 
-/** 아직 서버에 저장되지 않은 운영자 메시지 — 실패해도 [재전송]/[취소] 전까지 남는다 */
+/** 답변할 요청 카드 */
+export interface ReplyTarget {
+  messageId: number;
+  title: string;
+}
+
+/** 아직 서버에 저장되지 않은 운영자 메시지 — 실패해도 [다시 보내기]/[지우기] 전까지 남는다 */
 export interface OutgoingMessage {
+  threadId: number;
+  /** 어느 요청에 대한 답변인지 — 서버 대기(AJ-51) */
+  reply: ReplyTarget | null;
   clientMessageId: string;
   content: string | null;
   attachments: Array<OutgoingAttachment>;

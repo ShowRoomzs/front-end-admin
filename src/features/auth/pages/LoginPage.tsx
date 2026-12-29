@@ -8,7 +8,7 @@ import { INPUT_LG_CLASS } from "@/common/constants/dsStyle";
 import { authService } from "@/features/auth/services/authService";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 /** 오류 입력 — 위험색 테두리 · 포커스 링도 위험색 바탕(UnlistModal 상세 사유와 같은 값) */
 const INPUT_ERROR_CLASS =

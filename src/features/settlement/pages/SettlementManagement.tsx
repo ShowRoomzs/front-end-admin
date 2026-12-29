@@ -1,569 +1,548 @@
-import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper";
-import Pagination from "@/common/components/Pagination/Pagination";
 import {
-  policyDaysText,
-  usePolicyValues,
-} from "@/common/hooks/usePolicyValues";
-import { usePaginationInfo } from "@/common/hooks/usePaginationInfo";
-import { useParams } from "@/common/hooks/useParams";
-import type { PageInfo } from "@/common/types/page";
+  PageTitleBar,
+  PanelSearch,
+} from "@/common/components/Panel/PageTitleBar";
 import {
-  SELECT_TOOLBAR_CLASS,
-  TAB_CLASS,
-  TAB_ON_CLASS,
-} from "@/common/constants/dsStyle";
-import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
-import Btn from "@/features/contract/components/shared/Btn";
+  PanelEmpty,
+  PanelPager,
+  PanelTable,
+} from "@/common/components/Panel/PanelTable";
 import {
-  CashReceiptOverdueTable,
-  ClawbackTable,
-  EvidenceTable,
-  SettlementTable,
-} from "@/features/settlement/components/list/ListTables";
-import { WithholdingReportModal } from "@/features/settlement/components/modals/SettlementModals";
-import { TSub } from "@/features/settlement/components/shared/StlParts";
+  PanelSelect,
+  PanelToolbar,
+} from "@/common/components/Panel/PanelToolbar";
+import { LINK_CLASS, PANEL_BTN } from "@/common/components/Panel/panelStyle";
+import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
+import { useFormatDue } from "@/common/hooks/useDue";
+import { useListUrlState } from "@/common/hooks/useListUrlState";
+import toast from "@/common/lib/toast";
+import { ResultBar } from "@/features/settlement/components/list/Cells";
 import {
-  ALL_SORT_OPTIONS,
-  EVIDENCE_SORT_OPTIONS,
-  FIXED_SORT_LABEL,
-  INFLUENCER_DETAIL_PATH,
-  PAGE_SIZES,
-  PARTY_FILTER_TABS,
-  SETTLEMENT_INITIAL_PARAMS,
+  PAYABLE_COLUMNS,
+  paidColumns,
+  REFUND_COLUMNS,
+  searchColumns,
+  todoColumns,
+} from "@/features/settlement/components/list/columns";
+import {
+  PAGE_SIZE,
+  SETTLEMENT_LIST_DEFAULTS,
   SETTLEMENT_LIST_PATH,
-  SETTLEMENT_NO_PREFIX,
-  SETTLEMENT_ROW_TABS,
-  SETTLEMENT_TABS,
-  PAYEE_LABEL,
+  toSettlementView,
+  type SettlementView,
 } from "@/features/settlement/constants/params";
 import {
-  useGetAdminCashReceiptOverdueList,
-  useGetAdminClawbackList,
-  useGetAdminEvidenceList,
-  useGetAdminSettlementList,
-  useGetAdminSettlementSummary,
-} from "@/features/settlement/hooks/useAdminSettlement";
-import type {
-  SettlementListItem,
-  SettlementListParams,
-  SettlementListResponse,
-  SettlementPayee,
-  SettlementSort,
-  SettlementSummary,
-  SettlementTab,
-  SettlementToolbar,
-} from "@/features/settlement/types";
-import { md, won } from "@/features/settlement/utils/format";
-import { normalizeListParams } from "@/features/settlement/utils/listParams";
-import { cn } from "@/lib/utils";
-import { Loader2 } from "lucide-react";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+  useSettlementBoard,
+  useSettlementSearch,
+  useTodoDetails,
+} from "@/features/settlement/hooks/useSettlementBoard";
+import type { SettlementListItem } from "@/features/settlement/types";
+import {
+  buildPaid,
+  buildPayables,
+  buildRefunds,
+  buildTodos,
+  claimKey,
+  isClaimable,
+  paidMonth,
+  payableGroupSum,
+  todoAmount,
+  type SettlementBoard,
+  type SettlementTodo,
+} from "@/features/settlement/utils/board";
+import { won } from "@/features/settlement/utils/format";
+import { useCallback, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-/** 시안 `.inp` — 32px · 13px · 6px 10px */
-const INPUT_CLASS =
-  "h-8 w-[300px] rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-1.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:bg-sz-n-50";
+const EMPTY_BOARD: SettlementBoard = {
+  settlements: [],
+  evidence: [],
+  clawbacks: [],
+  overdueReceipts: [],
+  undeliveredAmount: 0,
+  isTruncated: false,
+};
 
-/** 빈 상태 문구 — 확인 기간 영업일은 서버 정책값(`settlementReviewBusinessDays` · 없으면 「N영업일」) */
-const emptyText = (
-  reviewDays: string
-): Record<SettlementTab, { title: string; desc: string }> => ({
-  ALL: {
-    title: "정산이 없습니다",
-    desc: "정산은 공구의 주문이 모두 종결되면 생성됩니다.",
-  },
-  REVIEWING: {
-    title: "정산 확인 중인 회차가 없습니다",
-    desc: `주문이 모두 종결되면 금액이 공개되고 ${reviewDays} 확인 기간이 시작됩니다.`,
-  },
-  ADJUSTING: {
-    title: "조정 협의 중인 회차가 없습니다",
-    desc: "확인 기간에 정산 조정 요청이 들어오면 이 탭에 모입니다.",
-  },
-  PAYOUT_FAILED: {
-    title: "분배 실패 건이 없습니다",
-    desc: "PG 3자 분배에서 반환된 몫이 생기면 이 탭에 모입니다.",
-  },
-  EVIDENCE: {
-    title: "처리할 증빙이 없습니다",
-    desc: "세금계산서 확인 · 브랜드 세금계산서 발행 건이 이 탭에 모입니다.",
-  },
-  CASH_RECEIPT_OVERDUE: {
-    title: "제출 기한이 지난 현금영수증이 없습니다",
-    desc: "지급 뒤 기한 안에 현금영수증을 올리지 않은 간이과세자 인플루언서가 이 탭에 모입니다.",
-  },
-  CLAWBACK: {
-    title: "차감 건이 없습니다",
-    desc: "정산이 끝난 뒤 환불된 건이 생기면 이 탭에 모입니다.",
-  },
-});
+const EMPTY_TEXT: Record<SettlementView, string> = {
+  TODO: "처리할 일이 없습니다",
+  PAYABLE: "지급할 정산이 없습니다",
+  PAID: "지급한 정산이 없습니다",
+  REFUND: "지급 뒤 환불이 없습니다",
+};
 
-const b = (value: ReactNode, className?: string) => (
-  <b className={cn("font-semibold text-sz-n-900", className)}>{value}</b>
-);
+/** 금액순은 줄마다 상세를 불러야 한다(목록에 금액이 없음 · AI-26) — 할 일이 이보다 많으면 고를 수 없다 */
+const AMOUNT_SORT_LIMIT = 60;
+
+const sortOptions = (todoCount: number) => [
+  { value: "DUE", label: "기한 가까운 순" },
+  todoCount > AMOUNT_SORT_LIMIT
+    ? {
+        value: "AMOUNT",
+        label: `금액 큰 순 · ${AMOUNT_SORT_LIMIT}건까지`,
+        disabled: true,
+      }
+    : { value: "AMOUNT", label: "금액 큰 순" },
+];
+
+/** 이름만 있는 필터 선택지 — 가나다순 */
+function nameOptions(allLabel: string, names: Array<string | null>) {
+  const unique = [...new Set(names.filter((name) => name !== null))];
+  return [
+    { value: "", label: allLabel },
+    ...unique
+      .sort((a, b) => a.localeCompare(b, "ko"))
+      .map((name) => ({ value: name, label: name })),
+  ];
+}
+
+const sumOf = (
+  rows: Array<SettlementListItem>,
+  key: "brandPayoutAmount" | "creatorPayoutAmount" | "confirmedSalesAmount"
+) => won(rows.reduce((sum, row) => sum + row[key], 0));
 
 /**
- * 실패 수취자가 한 종류뿐이면 그 이름 — 서버 구조값 `failedPayeeCounts`(C11 · 5d6789ec)로 가른다.
- * 한 종류면 시안 L4처럼 「인플루언서 몫만 반환」, 여럿이면 서버 문구 `failedPayeeLabel`(「인플루언서 2 · 브랜드 1」).
- */
-function singleFailedPayee(
-  toolbar: SettlementToolbar | null | undefined
-): string | null {
-  const payees = Object.entries(toolbar?.failedPayeeCounts ?? {})
-    .filter(([, count]) => (count ?? 0) > 0)
-    .map(([payee]) => payee as SettlementPayee);
-  return payees.length === 1 ? PAYEE_LABEL[payees[0]] : null;
-}
-
-/** 증빙 운영자 조치 나눔 「(대조 1 · 발행 3)」(시안 07a L5 · 어-24) — 서버가 나눠 주지 않으면(옛 응답) 비운다 */
-function evidenceActionSplit(
-  toolbar: SettlementToolbar | null | undefined
-): string | null {
-  const verify = toolbar?.verifyPendingCount;
-  const issue = toolbar?.issuePendingCount;
-  if (verify === undefined || issue === undefined) return null;
-  return `(확인 ${verify} · 발행 ${issue}) `;
-}
-
-/** 툴바 요약 한 줄 — 서버 toolbar · 탭 숫자로 그린다(07a) */
-function toolbarLine(input: {
-  tab: SettlementTab;
-  total: number | undefined;
-  toolbar: SettlementToolbar | null | undefined;
-  summary: SettlementSummary | undefined;
-  hasKeyword: boolean;
-  /** 브랜드 상세에서 `?marketId=`로 들어왔을 때 그 브랜드명(행에서 읽는다) */
-  brandFilterName: string | null;
-  /** 인플루언서 상세에서 `?creatorId=`로 들어왔을 때 그 쇼룸명(행에서 읽는다) */
-  creatorFilterName: string | null;
-}): ReactNode {
-  const {
-    tab,
-    total,
-    toolbar,
-    summary,
-    hasKeyword,
-    brandFilterName,
-    creatorFilterName,
-  } = input;
-  if (total === undefined) return null;
-  switch (tab) {
-    case "EVIDENCE":
-      return (
-        <>
-          증빙 처리 {b(toolbar?.count ?? total)}건 · 운영자 조치{" "}
-          {b(toolbar?.operatorActionCount ?? 0)}건{" "}
-          <TSub>
-            {evidenceActionSplit(toolbar)}· 지급 보류{" "}
-            {toolbar?.payoutBlockedCount ?? 0}건
-          </TSub>
-        </>
-      );
-    case "CASH_RECEIPT_OVERDUE":
-      return (
-        <>
-          현금영수증 미제출 {b(toolbar?.count ?? total)}건{" "}
-          <TSub>
-            · 인플루언서에게 연락해 제출을 요청하세요 — 파일을 올리면 목록에서
-            빠집니다
-          </TSub>
-          {brandFilterName && <TSub> · 브랜드 {brandFilterName}</TSub>}
-          {creatorFilterName && <TSub> · 인플루언서 {creatorFilterName}</TSub>}
-        </>
-      );
-    case "CLAWBACK": {
-      const unrecoverable = toolbar?.unrecoverableCount ?? 0;
-      return (
-        <>
-          차감 {b(toolbar?.count ?? total)}건 · 미회수 {b(unrecoverable)}건{" "}
-          {unrecoverable > 0 && (
-            <>{b(won(toolbar?.unrecoverableAmount ?? 0), "tabular-nums")}원</>
-          )}
-        </>
-      );
-    }
-    case "REVIEWING":
-      return (
-        <>
-          정산 확인 중 {b(total)}건{" "}
-          <TSub>· 마감까지 조정 요청이 없으면 자동 확정</TSub>
-        </>
-      );
-    case "ADJUSTING":
-      return (
-        <>
-          조정 협의 {b(total)}건
-          {total > 0 && (
-            <>
-              {" "}
-              · 보류 {b(won(toolbar?.heldAmount ?? 0), "tabular-nums")}원 기준
-              전액{" "}
-              {toolbar?.earliestDeadlineAt && (
-                <TSub>· 최단 합의 기한 {md(toolbar.earliestDeadlineAt)}</TSub>
-              )}
-            </>
-          )}
-        </>
-      );
-    case "PAYOUT_FAILED": {
-      const days = toolbar?.elapsedDays;
-      const onlyPayee = singleFailedPayee(toolbar);
-      return (
-        <>
-          분배 실패 {b(total)}건
-          {total > 0 && (
-            <>
-              {" "}
-              · 미전달 {b(won(toolbar?.undeliveredAmount ?? 0), "tabular-nums")}
-              원{" "}
-              <TSub>
-                {onlyPayee
-                  ? `· ${onlyPayee} 몫만 반환 `
-                  : toolbar?.failedPayeeLabel &&
-                    `· 실패 수취자 ${toolbar.failedPayeeLabel} `}
-                {days !== undefined &&
-                  (total > 1 ? `· 최장 ${days}일 경과` : `· ${days}일 경과`)}
-              </TSub>
-            </>
-          )}
-        </>
-      );
-    }
-    default: {
-      // 탭 숫자는 검색 · 브랜드 · 인플루언서 필터와 무관한 전체 기준이라 걸러 볼 때는 총 건수만 보인다
-      const filtered =
-        hasKeyword || brandFilterName !== null || creatorFilterName !== null;
-      const adjusting = filtered ? 0 : (summary?.tabCounts.ADJUSTING ?? 0);
-      const failed = filtered ? 0 : (summary?.tabCounts.PAYOUT_FAILED ?? 0);
-      return (
-        <>
-          총 {b(total)}건{adjusting > 0 && <> · 조정 협의 {b(adjusting)}건</>}
-          {failed > 0 && <> · 분배 실패 {b(failed)}건</>}
-          {brandFilterName && <TSub> · 브랜드 {brandFilterName}</TSub>}
-          {creatorFilterName && <TSub> · 인플루언서 {creatorFilterName}</TSub>}
-        </>
-      );
-    }
-  }
-}
-
-/**
- * L1~L7 — 어드민 공구 정산 목록(ui-admin-07a rev.2 · `GET /v1/admin/settlements`).
- *
- * 조회 화면이다 — 관리 열 · 체크박스 · 일괄 액션 · 확정 버튼이 없고 행 클릭으로 상세(07b)에 간다.
- * 필터는 탭 + 검색 한 칸 + 초기화 한 줄이고 기간 필터를 두지 않는다(공구당 정산 1건이라 회차가 드물다).
+ * `/settlement/group-buy` — 정산 관리 목록(ui-admin-07a A1 · A2). 처리할 일 · 지급할 정산 · 지급 내역 ·
+ * 지급 뒤 환불 네 목록 가운데 하나만 보인다. 줄을 누르면 상세로 간다.
  */
 export default function SettlementManagement() {
   const navigate = useNavigate();
   const location = useLocation();
-  const {
-    params: rawParams,
-    localParams,
-    update,
-    updateParam,
-    updateParams,
-    updateLocalParam,
-  } = useParams<SettlementListParams>(SETTLEMENT_INITIAL_PARAMS);
-  // 주소에서 읽은 값(문자열 · 예전 탭 이름)을 서버가 받는 값으로 고른다
-  const params = useMemo(() => normalizeListParams(rawParams), [rawParams]);
-  const [reportOpen, setReportOpen] = useState(false);
-  const { data: policy } = usePolicyValues();
-  const EMPTY_TEXT = emptyText(
-    policyDaysText(policy, "settlementReviewBusinessDays")
+  const { params, setParams } = useListUrlState(SETTLEMENT_LIST_DEFAULTS);
+  const { keyword, brand, creator, month, marketId, creatorId } = params;
+  const view = toSettlementView(params.tab);
+  const isReceiptOnly =
+    params.receipt === "Y" || params.tab === "CASH_RECEIPT_OVERDUE";
+  const isParty = Boolean(marketId || creatorId);
+  const isSearching = Boolean(keyword) || isParty;
+
+  const query = useSettlementBoard();
+  const search = useSettlementSearch({ keyword, marketId, creatorId });
+  const formatDue = useFormatDue();
+  const board = query.data ?? EMPTY_BOARD;
+
+  const all = useMemo(
+    () => ({
+      todos: buildTodos(board),
+      payables: buildPayables(board),
+      paid: buildPaid(board),
+      refunds: buildRefunds(board),
+    }),
+    [board]
   );
 
-  const tab = params.tab;
-  const isSettlementRowTab = SETTLEMENT_ROW_TABS.includes(tab);
-  const { data: summary } = useGetAdminSettlementSummary();
-  const settlementQuery = useGetAdminSettlementList(params, isSettlementRowTab);
-  const evidenceQuery = useGetAdminEvidenceList(params, tab === "EVIDENCE");
-  const cashReceiptQuery = useGetAdminCashReceiptOverdueList(
-    params,
-    tab === "CASH_RECEIPT_OVERDUE"
+  // 브랜드로 좁히면 위의 숫자도 함께 바뀐다
+  const inBrand = (name: string | null) => !brand || name === brand;
+  const brandTodos = all.todos.filter((todo) => inBrand(todo.brandName));
+  const payables = all.payables.filter(({ row }) => inBrand(row.brandName));
+  const refunds = all.refunds.filter((row) => inBrand(row.brandName));
+  const overdue = new Map(
+    board.overdueReceipts.map((row) => [row.settlementId, row])
   );
-  const clawbackQuery = useGetAdminClawbackList(params, tab === "CLAWBACK");
+  const paidInBrand = all.paid.filter(
+    (row) =>
+      inBrand(row.brandName) &&
+      (!creator || row.showroomName === creator) &&
+      (!month || paidMonth(row) === month)
+  );
+  const receiptRows = paidInBrand.filter((row) =>
+    overdue.has(row.settlementId)
+  );
+  const paid = isReceiptOnly ? receiptRows : paidInBrand;
 
-  const active: {
-    data: SettlementListResponse<unknown> | undefined;
-    isLoading: boolean;
-    isError: boolean;
-  } =
-    tab === "EVIDENCE"
-      ? evidenceQuery
-      : tab === "CASH_RECEIPT_OVERDUE"
-        ? cashReceiptQuery
-        : tab === "CLAWBACK"
-          ? clawbackQuery
-          : settlementQuery;
-  const pageData: PageInfo | undefined = active.data?.pageInfo;
-  const rowCount = active.data?.content.length ?? 0;
-  const pageInfo = usePaginationInfo({
-    data: pageData,
-    onPageChange: (page) => updateParam("page", page),
-  });
+  // 금액순은 줄마다 금액을 알아야 해서 전부, 기한순은 보이는 쪽만 상세를 읽는다
+  const pageSlice = <T,>(rows: Array<T>) =>
+    rows.slice((params.page - 1) * PAGE_SIZE, params.page * PAGE_SIZE);
+  const isTodoOpen = view === "TODO" && !isSearching;
+  const byAmount =
+    params.sort === "AMOUNT" && brandTodos.length <= AMOUNT_SORT_LIMIT;
+  const details = useTodoDetails(
+    isTodoOpen
+      ? (byAmount ? brandTodos : pageSlice(brandTodos)).map(
+          (todo) => todo.settlementId
+        )
+      : []
+  );
+  const amountOf = (todo: SettlementTodo) =>
+    Math.abs(todoAmount(todo, details.get(todo.settlementId)) ?? 0);
+  const todos = byAmount
+    ? [...brandTodos].sort((a, b) => amountOf(b) - amountOf(a))
+    : brandTodos;
 
-  const goDetail = useCallback(
-    (settlementId: number) => {
-      // 목록 조건을 들고 간다 — 상세가 이 순서로 이전/다음을 계산하고 [목록]은 같은 자리로 돌아온다
-      navigate({
-        pathname: `${SETTLEMENT_LIST_PATH}/${settlementId}`,
-        search: location.search,
-      });
+  const isTodoUrgent = brandTodos.some(
+    (todo) =>
+      todo.kind === "RESEND" ||
+      (todo.dueAt !== null && formatDue(todo.dueAt).tone === "over")
+  );
+  const isReady = query.isSuccess;
+  const tabs = [
+    {
+      value: "TODO" as const,
+      label: "처리할 일",
+      count: isReady ? brandTodos.length : undefined,
+      isUrgent: isTodoUrgent,
     },
+    {
+      value: "PAYABLE" as const,
+      label: "지급할 정산",
+      count: isReady ? payables.length : undefined,
+    },
+    {
+      value: "PAID" as const,
+      label: "지급 내역",
+      count: isReady ? paid.length : undefined,
+    },
+    {
+      value: "REFUND" as const,
+      label: "지급 뒤 환불",
+      count: isReady ? refunds.length : undefined,
+    },
+  ];
+
+  const openDetail = useCallback(
+    (settlementId: number, todoKey?: string) =>
+      navigate(
+        `${SETTLEMENT_LIST_PATH}/${settlementId}${todoKey ? `?todo=${encodeURIComponent(todoKey)}` : ""}`,
+        { state: { listSearch: location.search } }
+      ),
     [navigate, location.search]
   );
 
-  const changeTab = (value: SettlementTab) =>
-    updateParams({
-      tab: value,
-      sort: value === "ALL" ? "SCHEDULE_DESC" : "",
-      page: 1,
-    });
+  const handleSearch = (value: string) => {
+    if (value.length === 1) {
+      toast.info("두 글자부터 찾을 수 있습니다.");
+      return;
+    }
+    // 정산번호를 끝까지 넣었으면 바로 상세를 연다
+    const exact = board.settlements.find(
+      (row) => row.settlementNumber === value.toUpperCase()
+    );
+    if (exact) {
+      openDetail(exact.settlementId);
+      return;
+    }
+    setParams({ keyword: value, marketId: "", creatorId: "" });
+  };
 
-  const resetAll = () => updateParams(SETTLEMENT_INITIAL_PARAMS);
+  const clearSearch = () =>
+    setParams({ keyword: "", marketId: "", creatorId: "" });
 
-  // 증빙 탭은 서버가 검색어를 받지 않는다 — 입력을 막고 검색 결과 없음 문구도 쓰지 않는다
-  const searchable = tab !== "EVIDENCE";
-  const keyword = searchable ? params.keyword.trim() : "";
-  const showPager =
-    rowCount > 0 && (tab === "ALL" || (pageData?.totalPages ?? 0) > 1);
-  const showSizeSelect = isSettlementRowTab;
-  // 브랜드 · 인플루언서로 걸러지는 탭이면 이름을 첫 행에서 읽는다(증빙 · 차감 탭은 서버가 전체를 준다)
-  const partyRow = PARTY_FILTER_TABS.includes(tab)
-    ? tab === "CASH_RECEIPT_OVERDUE"
-      ? cashReceiptQuery.data?.content[0]
-      : settlementQuery.data?.content[0]
-    : undefined;
-
-  return (
-    <ListViewWrapper>
-      {/* 시안 `.filter` — 탭 · 검색 · 초기화 한 줄 */}
-      <div className="mb-4 flex items-center justify-between gap-4 rounded-[8px] border border-sz-n-200 bg-white px-4 py-3 leading-[1.6]">
-        <div className="flex">
-          {SETTLEMENT_TABS.map((item) => {
-            const isActive = item.value === tab;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => changeTab(item.value)}
-                aria-pressed={isActive}
-                className={cn(
-                  TAB_CLASS,
-                  "flex items-center gap-1.5",
-                  isActive && TAB_ON_CLASS
-                )}
-              >
-                {item.label}
-                <span
-                  className={cn(
-                    "rounded-[8px] px-[5px] text-[10px]",
-                    isActive
-                      ? "bg-sz-accent-50 text-sz-accent-600"
-                      : "bg-sz-n-100 text-sz-n-600"
-                  )}
-                >
-                  {summary?.tabCounts[item.value] ?? 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex gap-1.5">
-          <input
-            className={INPUT_CLASS}
-            aria-label="정산 검색"
-            placeholder={
-              searchable
-                ? tab === "CLAWBACK"
-                  ? "차감번호 · 정산번호 · 주문번호 · 브랜드명 · 쇼룸명 입력"
-                  : "공구명 · 브랜드명 · 쇼룸명 · 정산번호 입력"
-                : "증빙 처리 탭은 검색 없이 기한 순으로 봅니다"
+  const renderTable = (): ReactNode => {
+    if (isSearching) return renderSearch();
+    if (query.isError) return <LoadError onRetry={() => query.refetch()} />;
+    const placeholder = query.isPending ? (
+      <PanelEmpty>불러오는 중…</PanelEmpty>
+    ) : (
+      <PanelEmpty title={EMPTY_TEXT[view]} />
+    );
+    const scrollKey = JSON.stringify(params);
+    if (view === "TODO") {
+      const rows = pageSlice(todos);
+      return (
+        <>
+          <PanelTable
+            columns={todoColumns(details)}
+            rows={rows}
+            rowKey={(todo) => rows.indexOf(todo)}
+            selectedKey={null}
+            opensDetail
+            onSelect={(index) =>
+              openDetail(rows[index].settlementId, rows[index].key)
             }
-            disabled={!searchable}
-            value={searchable ? localParams.keyword : ""}
-            onChange={(event) =>
-              updateLocalParam("keyword", event.target.value)
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Enter") update();
+            placeholder={placeholder}
+            scrollKey={scrollKey}
+          />
+          {renderPager(todos.length)}
+        </>
+      );
+    }
+    if (view === "PAYABLE") {
+      return (
+        <>
+          <PanelTable
+            columns={PAYABLE_COLUMNS}
+            rows={pageSlice(payables)}
+            rowKey={({ row }) => row.settlementId}
+            selectedKey={null}
+            opensDetail
+            onSelect={(id) => openDetail(id)}
+            placeholder={placeholder}
+            scrollKey={scrollKey}
+            groupOf={(item) => {
+              // 쪽이 나뉘어도 합계는 그 묶음 전체다
+              const sum = payableGroupSum(
+                payables.filter((other) => other.groupKey === item.groupKey),
+                brand ? null : board.undeliveredAmount
+              );
+              return {
+                key: item.groupKey,
+                label: (
+                  <>
+                    <b className="mr-3.5 text-[13px]">{item.groupTitle}</b>
+                    {sum && (
+                      <>
+                        {sum.label} <b>{sum.amount}</b>
+                      </>
+                    )}
+                  </>
+                ),
+              };
             }}
           />
-          <Btn variant="secondary" onClick={update} disabled={!searchable}>
-            검색
-          </Btn>
-          <Btn variant="secondary" onClick={resetAll}>
-            초기화
-          </Btn>
-        </div>
-      </div>
-
-      <div className="flex flex-col overflow-hidden rounded-[8px] border border-sz-n-200 bg-white leading-[1.6] text-sz-n-900">
-        <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
-          <span className="text-[12px] text-sz-n-600">
-            {toolbarLine({
-              tab,
-              total: pageData?.totalResults,
-              toolbar: active.data?.toolbar,
-              summary,
-              hasKeyword: keyword !== "",
-              brandFilterName: params.marketId
-                ? (partyRow?.brandName ?? null)
-                : null,
-              creatorFilterName: params.creatorId
-                ? (partyRow?.showroomName ?? null)
-                : null,
-            })}
-          </span>
-          <div className="flex items-center gap-2">
-            {tab === "ALL" && rowCount > 0 && (
-              <Btn variant="secondary" onClick={() => setReportOpen(true)}>
-                원천세 신고 자료
-              </Btn>
-            )}
-            <select
-              aria-label="정렬"
-              className={SELECT_TOOLBAR_CLASS}
-              style={MODAL_SELECT_CHEVRON_STYLE}
-              value={params.sort}
-              onChange={(event) =>
-                updateParams({
-                  sort: event.target.value as SettlementSort,
-                  page: 1,
-                })
-              }
-            >
-              {tab === "ALL" ? (
-                ALL_SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))
-              ) : tab === "EVIDENCE" ? (
-                EVIDENCE_SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))
-              ) : (
-                <option value="">{FIXED_SORT_LABEL[tab]}</option>
-              )}
-            </select>
-            {showSizeSelect && (
-              <select
-                aria-label="표시 건수"
-                className={SELECT_TOOLBAR_CLASS}
-                style={MODAL_SELECT_CHEVRON_STYLE}
-                value={params.size}
-                onChange={(event) =>
-                  updateParams({ size: Number(event.target.value), page: 1 })
-                }
-              >
-                {PAGE_SIZES.map((size) => (
-                  <option key={size} value={size}>
-                    {size}건씩
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-
-        {tab === "EVIDENCE" ? (
-          <EvidenceTable
-            rows={evidenceQuery.data?.content ?? []}
-            onRowClick={(row) => goDetail(row.settlementId)}
+          {renderPager(payables.length)}
+        </>
+      );
+    }
+    if (view === "PAID") {
+      return (
+        <>
+          <PanelTable
+            columns={paidColumns(isReceiptOnly ? overdue : null)}
+            rows={pageSlice(paid)}
+            rowKey={(row) => row.settlementId}
+            selectedKey={null}
+            opensDetail
+            onSelect={(id) => openDetail(id)}
+            placeholder={placeholder}
+            scrollKey={scrollKey}
+            footer={{
+              paidAt: "합계",
+              brandAmount: sumOf(paid, "brandPayoutAmount"),
+              creatorAmount: sumOf(paid, "creatorPayoutAmount"),
+              sales: sumOf(paid, "confirmedSalesAmount"),
+            }}
           />
-        ) : tab === "CASH_RECEIPT_OVERDUE" ? (
-          <CashReceiptOverdueTable
-            rows={cashReceiptQuery.data?.content ?? []}
-            onRowClick={(row) => goDetail(row.settlementId)}
-            onOpenCreator={(row) =>
-              navigate(`${INFLUENCER_DETAIL_PATH}/${row.creatorId}`)
+          {renderPager(paid.length)}
+        </>
+      );
+    }
+    const rows = pageSlice(refunds);
+    return (
+      <>
+        <PanelTable
+          columns={REFUND_COLUMNS}
+          rows={rows}
+          rowKey={(row) => rows.indexOf(row)}
+          selectedKey={null}
+          opensDetail
+          onSelect={(index) =>
+            openDetail(
+              rows[index].originSettlementId,
+              isClaimable(rows[index])
+                ? claimKey(rows[index].clawbackNumber)
+                : undefined
+            )
+          }
+          placeholder={placeholder}
+          scrollKey={scrollKey}
+        />
+        {renderPager(refunds.length)}
+      </>
+    );
+  };
+
+  const renderPager = (total: number) => (
+    <PanelPager
+      page={params.page}
+      totalPages={Math.ceil(total / PAGE_SIZE)}
+      onChange={(page) => setParams({ page })}
+    />
+  );
+
+  const renderSearch = () => {
+    if (search.isError) return <LoadError onRetry={() => search.refetch()} />;
+    if (!search.data || search.isPlaceholderData)
+      return <PanelEmpty>불러오는 중…</PanelEmpty>;
+    // 차감번호 · 환불한 주문으로 찾은 것은 그 환불이 난 정산을 보인다
+    const found = new Map(
+      search.data.settlements.map((row) => [row.settlementId, row])
+    );
+    const origins = new Set(
+      search.data.clawbacks.map((row) => row.originSettlementId)
+    );
+    board.settlements
+      .filter((row) => origins.has(row.settlementId))
+      .forEach((row) => found.set(row.settlementId, row));
+    const rows = [...found.values()];
+    const partyName = marketId ? rows[0]?.brandName : rows[0]?.showroomName;
+    const clearLabel = isParty ? "조건 지우기" : "검색 지우기";
+    if (rows.length === 0) {
+      return (
+        <PanelEmpty
+          title={
+            isParty
+              ? "이 회원의 정산이 없습니다"
+              : `「${keyword}」에 맞는 정산이 없습니다`
+          }
+          action={
+            <button type="button" className={PANEL_BTN} onClick={clearSearch}>
+              {clearLabel}
+            </button>
+          }
+        >
+          {!isParty &&
+            "정산번호, 공구 · 브랜드 · 인플루언서 이름, 차감번호로 찾습니다"}
+        </PanelEmpty>
+      );
+    }
+    return (
+      <>
+        <ResultBar
+          title={
+            isParty
+              ? `${partyName}의 정산 ${rows.length}건`
+              : `「${keyword}」 검색 결과 ${rows.length}건`
+          }
+          note="전체 기간에서 찾았습니다"
+          clearLabel={clearLabel}
+          onClear={clearSearch}
+        />
+        <PanelTable
+          columns={searchColumns(keyword)}
+          rows={pageSlice(rows)}
+          rowKey={(row) => row.settlementId}
+          selectedKey={null}
+          opensDetail
+          onSelect={(id) => openDetail(id)}
+          placeholder={null}
+          scrollKey={`${keyword}-${params.page}`}
+        />
+        {renderPager(rows.length)}
+      </>
+    );
+  };
+
+  const brandSelect = (
+    <PanelSelect
+      ariaLabel="브랜드"
+      value={brand}
+      options={nameOptions("브랜드 전체", [
+        ...all.todos.map((todo) => todo.brandName),
+        ...board.settlements.map((row) => row.brandName),
+        ...all.refunds.map((row) => row.brandName),
+      ])}
+      onChange={(value) => setParams({ brand: value })}
+    />
+  );
+  const hasPaidFilter = Boolean(brand || creator || month || isReceiptOnly);
+
+  return (
+    <>
+      <PageTitleBar title="정산 관리">
+        <PanelSearch
+          key={keyword}
+          keyword={keyword}
+          placeholder="정산번호 · 공구 · 브랜드 · 인플루언서 · 차감번호"
+          ariaLabel="정산 검색"
+          onSearch={handleSearch}
+        />
+      </PageTitleBar>
+      <SplitPanel layout="single">
+        <PanelMain>
+          <PanelToolbar
+            tabs={tabs}
+            // 검색 중에는 네 목록 가운데 고른 것이 없다
+            value={isSearching ? ("" as SettlementView) : view}
+            onChange={(tab) =>
+              setParams({
+                ...SETTLEMENT_LIST_DEFAULTS,
+                tab,
+                brand,
+              })
             }
-          />
-        ) : tab === "CLAWBACK" ? (
-          <ClawbackTable
-            rows={clawbackQuery.data?.content ?? []}
-            onRowClick={(row) => goDetail(row.originSettlementId)}
-          />
-        ) : (
-          <SettlementTable
-            rows={settlementQuery.data?.content ?? []}
-            footer={settlementQuery.data?.footer ?? null}
-            onRowClick={(row: SettlementListItem) => goDetail(row.settlementId)}
-          />
-        )}
+          >
+            {isReady && !isSearching && (
+              <>
+                {view === "PAID" && hasPaidFilter && (
+                  <button
+                    type="button"
+                    className={`${LINK_CLASS} mr-2 text-[12px]`}
+                    onClick={() =>
+                      setParams({ ...SETTLEMENT_LIST_DEFAULTS, tab: "PAID" })
+                    }
+                  >
+                    조건 지우기
+                  </button>
+                )}
+                {view === "PAID" && (
+                  <PanelSelect
+                    ariaLabel="지급한 달"
+                    value={month}
+                    options={[
+                      { value: "", label: "지급한 달 전체" },
+                      ...[...new Set(all.paid.map(paidMonth))]
+                        .filter(Boolean)
+                        .map((value) => ({
+                          value,
+                          label: value.replace("-", "."),
+                        })),
+                    ]}
+                    onChange={(value) => setParams({ month: value })}
+                  />
+                )}
+                {brandSelect}
+                {view === "PAID" && (
+                  <>
+                    <PanelSelect
+                      ariaLabel="인플루언서"
+                      value={creator}
+                      options={nameOptions(
+                        "인플루언서 전체",
+                        all.paid.map((row) => row.showroomName)
+                      )}
+                      onChange={(value) => setParams({ creator: value })}
+                    />
+                    <PanelSelect
+                      ariaLabel="현금영수증"
+                      value={isReceiptOnly ? "Y" : ""}
+                      options={[
+                        { value: "", label: "현금영수증 전체" },
+                        {
+                          value: "Y",
+                          label: `현금영수증 미제출 ${receiptRows.length}건`,
+                        },
+                      ]}
+                      onChange={(value) =>
+                        setParams({ tab: "PAID", receipt: value })
+                      }
+                    />
+                  </>
+                )}
+                {view === "TODO" && (
+                  <PanelSelect
+                    ariaLabel="정렬"
+                    value={params.sort}
+                    options={sortOptions(brandTodos.length)}
+                    onChange={(value) => setParams({ sort: value })}
+                  />
+                )}
+              </>
+            )}
+          </PanelToolbar>
+          {renderTable()}
+          {board.isTruncated && !isSearching && view !== "TODO" && (
+            <p className="shrink-0 border-t border-sz-n-200 px-5 py-2.5 text-[12px] text-sz-n-600">
+              최근 정산 {board.settlements.length.toLocaleString()}건까지
+              보입니다. 더 오래된 정산은 검색으로 찾아 주세요.
+            </p>
+          )}
+        </PanelMain>
+      </SplitPanel>
+    </>
+  );
+}
 
-        {rowCount === 0 &&
-          (active.isLoading ? (
-            <div className="flex justify-center py-12 text-sz-n-400">
-              <Loader2 className="size-5 animate-spin" aria-hidden />
-            </div>
-          ) : active.isError ? (
-            <div className="py-[18px] text-center">
-              <div className="text-[13px] font-medium text-sz-n-700">
-                정산 목록을 불러오지 못했습니다
-              </div>
-              <div className="mt-[5px] text-[12px] text-sz-n-500">
-                잠시 후 다시 시도해 주세요.
-              </div>
-            </div>
-          ) : keyword ? (
-            // L7 — 기간 필터가 없어 결과가 없으면 정말 없는 것이다 · 검색어는 지우지 않는다
-            <div className="py-[18px] text-center">
-              <div className="mb-2.5 text-[28px] text-sz-n-300">◎</div>
-              <div className="text-[13px] font-medium text-sz-n-700">
-                <span
-                  className={cn(
-                    keyword.toUpperCase().startsWith(SETTLEMENT_NO_PREFIX) &&
-                      "tabular-nums"
-                  )}
-                >
-                  {keyword}
-                </span>{" "}
-                {tab === "CLAWBACK"
-                  ? "차감 건이 없습니다"
-                  : tab === "CASH_RECEIPT_OVERDUE"
-                    ? "미제출 건이 없습니다"
-                    : "정산이 없습니다"}
-              </div>
-              <div className="mt-[5px] text-[12px] text-sz-n-500">
-                {tab === "CLAWBACK"
-                  ? "차감번호 · 원 정산번호 · 주문번호 · 브랜드명 · 쇼룸명 중 하나로 검색됩니다."
-                  : "정산번호 · 공구명 · 브랜드명 · 쇼룸명 중 하나로 검색됩니다."}{" "}
-                철자를 확인해 주세요.
-              </div>
-              <div className="mt-4">
-                <Btn
-                  variant="secondary"
-                  onClick={() => updateParams({ keyword: "", page: 1 })}
-                >
-                  검색 초기화
-                </Btn>
-              </div>
-            </div>
-          ) : (
-            <div className="py-[18px] text-center">
-              <div className="text-[13px] font-medium text-sz-n-700">
-                {EMPTY_TEXT[tab].title}
-              </div>
-              <div className="mt-[5px] text-[12px] text-sz-n-500">
-                {EMPTY_TEXT[tab].desc}
-              </div>
-            </div>
-          ))}
-
-        {showPager && (
-          <div className="flex justify-center border-t border-sz-n-100 py-[11px]">
-            <Pagination {...pageInfo} />
-          </div>
-        )}
-      </div>
-
-      {reportOpen && (
-        <WithholdingReportModal onClose={() => setReportOpen(false)} />
-      )}
-    </ListViewWrapper>
+function LoadError(props: { onRetry: () => void }) {
+  return (
+    <PanelEmpty
+      title="목록을 불러오지 못했습니다"
+      action={
+        <button type="button" className={PANEL_BTN} onClick={props.onRetry}>
+          다시 불러오기
+        </button>
+      }
+    >
+      잠시 뒤 다시 시도해 주세요
+    </PanelEmpty>
   );
 }

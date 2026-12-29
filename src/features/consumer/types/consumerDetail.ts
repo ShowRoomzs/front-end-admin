@@ -1,3 +1,4 @@
+import type { FromListState } from "@/common/components/Panel/PageTitleBar";
 import type {
   ConsumerProvider,
   ConsumerStatus,
@@ -284,7 +285,7 @@ export interface ConsumerOrderGroupSummary {
   statusLabel: string;
   statusTone: ServerTone;
   itemSummary: string;
-  /** 반품 · 교환 요약 — 상태 칸 「반품완료」 · 「교환완료」(56 C2). 없으면 null */
+  /** 반품·교환 요약 — 상태 칸 「반품완료」 · 「교환완료」(56 C2). 없으면 null */
   claim?: {
     claimId: number;
     claimNumber: string;
@@ -398,7 +399,7 @@ export interface ConsumerJudgement {
   orderCount: number | null;
   purchaseAmount: number | null;
   claimOrderCount: number | null;
-  /** 반품 · 교환률(%) 소수 1자리 — 주문이 없으면 null */
+  /** 반품·교환률(%) 소수 1자리 — 주문이 없으면 null */
   claimRate: number | null;
   sanctions: ConsumerSanctionHistory;
   sinceJoined: ConsumerElapsed | null;
@@ -523,4 +524,14 @@ export interface ConsumerTermsAgreement {
 /** `AdminUserDto.ConsentList` */
 export interface ConsumerTermsAgreementList {
   content: Array<ConsumerTermsAgreement>;
+}
+
+// ── 화면 ────────────────────────────────────────────────────
+
+/** 상세 위의 숫자 세 자리 */
+export type ConsumerStat = "ORDERS" | "CLAIMS" | "INQUIRIES";
+
+/** 목록에서 상세로 갈 때 함께 보내는 값 — 돌아갈 목록 주소와 먼저 열 자리 */
+export interface ConsumerDetailLinkState extends FromListState {
+  stat?: ConsumerStat;
 }

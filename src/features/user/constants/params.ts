@@ -1,10 +1,3 @@
-export const SOCIAL_PROVIDER_TYPE = {
-  KAKAO: "카카오",
-  NAVER: "네이버",
-  APPLE: "애플",
-  GOOGLE: "구글",
-} as const;
-
 export const DEVICE_TYPE = {
   ANDROID: "안드로이드",
   IPHONE: "아이폰",

@@ -1,4 +1,4 @@
-import type { BaseParams, PageInfo } from "@/common/types";
+import type { PageInfo } from "@/common/types";
 
 /** 유형 4종 — 서버 `TermsType`(운영정책은 백엔드 58 4단계에서 추가). **등록 후 문서 속성으로 고정**된다(§21-2) */
 export type TermsType =
@@ -6,8 +6,6 @@ export type TermsType =
   | "PRIVACY_POLICY"
   | "MARKETING_CONSENT"
   | "OPERATION_POLICY";
-
-export type TermsTypeFilter = "ALL" | TermsType;
 
 /**
  * 대상 4종 — 유형과 함께 **등록 후 고정**이다.
@@ -43,41 +41,15 @@ export interface TermsListItem {
   status: TermsDocumentStatus | null;
   statusName: string | null;
   effectiveDate: string | null;
-  /** 구버전 문서는 false — 그때 관리 열을 비운다(§21-3) */
   canRegisterNewVersion: boolean;
 }
-
-/** 서버 `AdminTermsTypeCount` — 탭 코드·표시명·건수를 담은 배열의 한 칸 */
-export interface TermsTypeCountItem {
-  type: TermsTypeFilter;
-  displayName: string;
-  count: number;
-}
-
-export interface RawTermsListResponse {
-  content: Array<TermsListItem>;
-  pageInfo: PageInfo;
-  typeCounts?: Array<TermsTypeCountItem>;
-  scheduledCount: number;
-  supersededCount: number;
-}
-
-export type TermsTypeCounts = Partial<Record<TermsTypeFilter, number>>;
 
 export interface TermsListResponse {
   content: Array<TermsListItem>;
   pageInfo: PageInfo;
-  typeCounts: TermsTypeCounts;
-  scheduledCount: number;
-  supersededCount: number;
 }
 
-export interface TermsListParams extends BaseParams {
-  type: TermsTypeFilter;
-  keyword: string;
-}
-
-/** 버전 이력 행 — 클릭하면 버전 상세로 간다 */
+/** 오른쪽 버전 목록 한 줄 */
 export interface TermsVersionHistoryItem {
   versionId: number;
   versionNumber: string;

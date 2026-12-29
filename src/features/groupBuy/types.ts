@@ -497,12 +497,6 @@ export interface AdminGroupBuyDetail {
   } | null;
 }
 
-export interface DetailNavParams {
-  tab?: string;
-  keyword?: string;
-  sort?: string;
-}
-
 // ── 실행 요청 · 응답 ──────────────────────────────────
 
 export interface ActionResponse {
@@ -570,9 +564,4 @@ export interface SuspensionWithdrawBody {
 export interface EmergencySuspensionBody {
   emergencyReason: EmergencySuspensionReason;
   body: string;
-}
-
-export interface IssueOpenBody {
-  issueType: GroupBuyIssueType;
-  content: string;
 }

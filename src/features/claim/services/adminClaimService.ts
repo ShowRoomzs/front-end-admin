@@ -24,7 +24,10 @@ export const adminClaimService = {
 
   /** KPI · 탭 · 유형 건수 · 반려 이의 건수(사이드바 배지) */
   getSummary: async () => {
-    const { data } = await apiInstance.get<ClaimSummary>(`${BASE}/summary`);
+    const { data } = await apiInstance.get<ClaimSummary>(`${BASE}/summary`, {
+      // 왼쪽 메뉴 숫자라 어느 화면에서든 부른다
+      suppressErrorToast: true,
+    });
     return data;
   },
 

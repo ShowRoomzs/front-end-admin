@@ -10,7 +10,8 @@ interface ModalShellProps {
   width?: number;
   onClose: () => void;
   children: ReactNode;
-  footer: ReactNode;
+  /** 비우면 버튼 줄이 없다(보기만 하는 창 — 닫기는 X · Esc) */
+  footer?: ReactNode;
   /** 본문 최대 높이를 넘기면 본문만 스크롤된다(시안 C5 표준 조항 전문) */
   bodyClassName?: string;
 }
@@ -28,7 +29,7 @@ export function ModalShell(props: ModalShellProps) {
   const {
     isOpen,
     title,
-    width = 560,
+    width = 520,
     onClose,
     children,
     footer,
@@ -62,31 +63,39 @@ export function ModalShell(props: ModalShellProps) {
   return (
     // 바깥 영역을 눌러도 닫지 않는다 — 체크·입력·파일 업로드까지 마친 폼이
     // 실수로 한 번 빗나간 클릭에 전부 날아가면 처음부터 다시 해야 한다.
-    // 닫는 경로는 헤더 X · [취소] 버튼 · Esc 세 가지로 충분하다.
+    // 닫는 경로는 헤더 X · [닫기] 버튼 · Esc 세 가지로 충분하다.
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
-        className="max-h-[90vh] overflow-hidden rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="max-h-[90vh] max-w-[calc(100vw-32px)] overflow-hidden rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]"
         style={{ width }}
       >
-        <div className="flex items-center justify-between border-b border-sz-n-200 px-[22px] py-4">
+        <div className="flex items-center justify-between border-b border-sz-n-200 px-5 py-3.5">
           <h2 className="text-[13px] font-semibold text-sz-n-900">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="text-sz-n-400 hover:text-sz-n-600"
+            className="-mr-1 flex size-5 items-center justify-center text-sz-n-500 hover:text-sz-n-900"
           >
             <X className="size-3.5" aria-hidden />
           </button>
         </div>
         <div
-          className={bodyClassName ?? "max-h-[70vh] overflow-y-auto p-[22px]"}
+          className={
+            bodyClassName ??
+            "max-h-[70vh] overflow-y-auto p-5 text-[12px] leading-[1.7] text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900"
+          }
         >
           {children}
         </div>
-        <div className="flex justify-end gap-2 border-t border-sz-n-200 px-[22px] py-3.5">
-          {footer}
-        </div>
+        {footer && (
+          <div className="flex justify-end gap-2 border-t border-sz-n-200 px-5 py-3">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

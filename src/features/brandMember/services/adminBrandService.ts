@@ -1,5 +1,4 @@
 import { apiInstance } from "@/common/lib/apiInstance";
-import { ApiNotReadyError, mockDelay } from "@/common/utils/devMock";
 import type {
   AdminBrandConnectedCreatorPage,
   AdminBrandDetail,
@@ -8,7 +7,6 @@ import type {
   AdminBrandMemoPage,
   AdminBrandRail,
   AdminBrandReasonOptions,
-  BrandRecentInquiry,
 } from "@/features/brandMember/types";
 import type {
   MemberListParams,
@@ -23,9 +21,6 @@ const BASE = "/admin/brands";
 /*
   어드민 브랜드 회원 API — 백엔드 `AdminBrandController`(origin/main)와 1:1. 개발 서버에 배포돼 DEV에서도 실호출만 한다
   (58 반영 · 목업 어댑터 삭제).
-
-  「최근 문의」(파트너센터 1:1 문의)만 서버에 아직 없다(§55 A-5 — 1:1 문의 목록에 브랜드 필터가 없다) —
-  DEV만 목업(`mocks/brandMock.ts`), 배포본은 ApiNotReadyError → 「준비 중」.
 */
 
 export const adminBrandService = {
@@ -37,6 +32,8 @@ export const adminBrandService = {
         page: params.page,
         size: params.size,
       },
+      // 화면이 실패를 직접 그리고, 왼쪽 메뉴 숫자도 이것으로 센다
+      suppressErrorToast: true,
     });
     return data;
   },
@@ -117,19 +114,6 @@ export const adminBrandService = {
     return data;
   },
 
-  updateMemo: async (marketId: number, memoId: number, content: string) => {
-    const { data } = await apiInstance.patch<MemberMemo>(
-      `${BASE}/${marketId}/memos/${memoId}`,
-      { content }
-    );
-    return data;
-  },
-
-  deleteMemo: async (marketId: number, memoId: number) => {
-    await apiInstance.delete(`${BASE}/${marketId}/memos/${memoId}`);
-    return null;
-  },
-
   /** 연결 인플루언서 전체 — 연결중 먼저 → 연결 종료 */
   getConnectedCreators: async (marketId: number) => {
     const { data } = await apiInstance.get<AdminBrandConnectedCreatorPage>(
@@ -137,17 +121,5 @@ export const adminBrandService = {
       { params: { page: 1, size: 100 } }
     );
     return data;
-  },
-
-  /** 최근 문의 — 서버 없음(백엔드 요청). 배포본은 「준비 중」 */
-  getRecentInquiries: async (
-    marketId: number
-  ): Promise<{ items: Array<BrandRecentInquiry>; total: number }> => {
-    if (import.meta.env.DEV) {
-      // 배포 빌드에서 목업 모듈이 청크로 남지 않게 상수 조건 안에서만 부른다
-      const { mockBrandRecentInquiries } = await import("../mocks/brandMock");
-      return mockDelay(mockBrandRecentInquiries());
-    }
-    throw new ApiNotReadyError(`브랜드 최근 문의(${marketId})`);
   },
 };

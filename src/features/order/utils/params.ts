@@ -1,135 +1,146 @@
+import { todayInKst } from "@/common/utils/dueText";
 import {
-  ORDER_DEFAULT_SORT,
-  ORDER_INITIAL_PARAMS,
-  ORDER_ISSUE_OPTIONS,
-  ORDER_PAGE_SIZES,
   ORDER_PAYMENT_METHODS,
-  ORDER_PERIOD_PRESETS,
-  ORDER_SEARCH_TYPES,
+  ORDER_PERIODS,
   ORDER_SORT_OPTIONS,
-  ORDER_STATUS_OPTIONS,
   ORDER_TABS,
+  TAB_ONLY_OPTIONS,
+  TAB_STATUS,
 } from "@/features/order/constants/params";
 import type {
   AdminOrderListQuery,
   AdminOrderSummaryQuery,
-  AdminOrderTab,
-  FulfillmentStatus,
   OrderListParams,
-  PaymentMethod,
-  TrackingAlert,
+  OrderListState,
+  OrderListTab,
+  OrderOnly,
 } from "@/features/order/types";
 
-/** 탭마다 같은 자리의 셀렉트가 다른 축을 받는다 — 상태 · 이상 유형 · (취소 탭은 없음) */
-const STATUS_VALUES: Record<AdminOrderTab, Array<string>> = {
-  ALL: ORDER_STATUS_OPTIONS.map((item) => item.value),
-  DELIVERY_ISSUE: ORDER_ISSUE_OPTIONS.map((item) => item.value),
-  CANCEL: [],
-};
-
-const ID_PATTERN = /^\d+$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** 예전 주소의 탭 이름 */
+const LEGACY_TAB: Record<string, OrderListTab> = { DELIVERY_ISSUE: "ISSUE" };
 
-/** 숫자 id만 남긴다 — 손으로 고친 주소가 400으로 화면을 비우지 않게 */
-function toId(value: string | undefined) {
-  const trimmed = (value ?? "").trim();
-  return ID_PATTERN.test(trimmed) && Number(trimmed) > 0 ? trimmed : "";
-}
+const toId = (value: string) => (/^[1-9]\d*$/.test(value) ? value : "");
+const pick = <T extends string>(
+  value: string,
+  options: Array<T>,
+  fallback: T
+) => options.find((option) => option === value) ?? fallback;
+const idOf = (value: string) => (value ? Number(value) : undefined);
 
-/**
- * 주소창에서 읽은 값은 전부 문자열이고 손으로 고칠 수도 있다 —
- * 서버 enum에 없는 값은 400이 되므로, 숫자로 바꾸고 모르는 값은 기본값으로 되돌린다.
- */
-export function normalizeOrderParams(params: OrderListParams) {
-  const page = Number(params.page);
-  const size = Number(params.size);
-  const initial = ORDER_INITIAL_PARAMS;
-  const tab = ORDER_TABS.some((item) => item.value === params.tab)
-    ? params.tab
-    : initial.tab;
-  const next: OrderListParams = {
-    ...params,
-    tab,
-    status: STATUS_VALUES[tab].includes(params.status) ? params.status : "",
-    searchType: ORDER_SEARCH_TYPES.some(
-      (item) => item.value === params.searchType
-    )
-      ? params.searchType
-      : initial.searchType,
-    keyword: params.keyword ?? "",
-    period:
-      params.period === "ALL" ||
-      ORDER_PERIOD_PRESETS.some((item) => item.value === params.period)
-        ? params.period
-        : initial.period,
-    from: DATE_PATTERN.test(params.from ?? "") ? params.from : "",
-    to: DATE_PATTERN.test(params.to ?? "") ? params.to : "",
-    marketId: toId(params.marketId),
-    // 공구는 브랜드에 종속 — 브랜드 없이 온 공구는 버린다
-    groupBuyId: toId(params.marketId) ? toId(params.groupBuyId) : "",
-    creatorId: toId(params.creatorId),
-    paymentMethod: ORDER_PAYMENT_METHODS.some(
-      (item) => item.value === params.paymentMethod
-    )
-      ? params.paymentMethod
-      : "",
-    // 탭마다 정렬 선택지가 다르다 — 이 탭에 없는 값이면 그 탭의 기본값으로 읽는다
-    sort: ORDER_SORT_OPTIONS[tab].includes(params.sort)
-      ? params.sort
-      : ORDER_DEFAULT_SORT[tab],
-    orderId: toId(params.orderId),
-    userId: toId(params.userId),
-    cancelRequested: params.cancelRequested === "true" ? "true" : "",
-    page: Number.isInteger(page) && page > 0 ? page : initial.page,
-    size: ORDER_PAGE_SIZES.includes(size) ? size : initial.size,
-  };
-  return next;
-}
+/** 주소에서 읽은 값을 바로잡고 빈 값을 채운다 — 모르는 값을 서버에 보내면 400이다 */
+export function resolveOrderParams(params: OrderListParams): OrderListState {
+  const marketId = toId(params.marketId);
+  const userId = toId(params.userId);
+  const isCancelRequested = params.cancelRequested === "true";
+  // 다른 화면에서 조건을 달고 왔으면 그 조건의 주문을 보여 준다
+  const landing: OrderListTab = isCancelRequested
+    ? "PREPARING"
+    : marketId || userId
+      ? "ALL"
+      : "TASK";
+  // 옛 「취소 요청」 진입은 취소 탭으로 왔다 — 아직 취소되지 않은 주문이라 상품준비중에서 본다
+  const tab = isCancelRequested
+    ? landing
+    : pick(LEGACY_TAB[params.tab] ?? params.tab, ORDER_TABS, landing);
+  const only = isCancelRequested ? "CANCEL_REQUESTED" : params.only;
+  const onlyOptions = TAB_ONLY_OPTIONS[tab]?.options ?? [];
 
-const optionalId = (value: string) => (value ? Number(value) : undefined);
-
-/** 요약과 목록이 함께 쓰는 조건 — 상세 조건 · 검색 · 결제일 */
-export function toSummaryQuery(
-  params: OrderListParams,
-  range: { from: string; to: string }
-): AdminOrderSummaryQuery {
-  const keyword = params.keyword.trim();
   return {
-    marketId: optionalId(params.marketId),
-    groupBuyId: optionalId(params.groupBuyId),
-    creatorId: optionalId(params.creatorId),
-    userId: optionalId(params.userId),
-    paymentMethod: (params.paymentMethod || undefined) as
-      PaymentMethod | undefined,
-    searchType: keyword ? params.searchType : undefined,
-    keyword: keyword || undefined,
-    from: range.from || undefined,
-    to: range.to || undefined,
-  };
-}
-
-/** 화면 조건 → `GET /v1/admin/orders` 쿼리 */
-export function toListQuery(
-  params: OrderListParams,
-  range: { from: string; to: string }
-): AdminOrderListQuery {
-  const query: AdminOrderListQuery = {
-    ...toSummaryQuery(params, range),
-    tab: params.tab,
-    sort: params.sort,
+    tab,
+    keyword: params.keyword.trim(),
+    period: pick(
+      params.period,
+      ORDER_PERIODS.map((item) => item.value),
+      userId ? "ALL" : "MONTH"
+    ),
+    from: DATE_PATTERN.test(params.from) ? params.from : "",
+    to: DATE_PATTERN.test(params.to) ? params.to : "",
+    marketId,
+    // 공구는 브랜드에 딸려 있다
+    groupBuyId: marketId ? toId(params.groupBuyId) : "",
+    creatorId: toId(params.creatorId),
+    paymentMethod:
+      ORDER_PAYMENT_METHODS.find((item) => item.value === params.paymentMethod)
+        ?.value ?? "",
+    only: onlyOptions.find((item) => item.value === only)?.value ?? "",
+    sort: pick(
+      params.sort,
+      ORDER_SORT_OPTIONS.map((item) => item.value),
+      "PAID_DESC"
+    ),
+    userId,
     page: params.page,
     size: params.size,
-    cancelRequested: params.cancelRequested === "true" || undefined,
   };
-  if (params.tab === "DELIVERY_ISSUE") {
-    // 이상 유형 셀렉트 — 반송 중만 상태 축으로 보낸다
-    if (params.status === "RETURNING") {
-      query.status = "RETURNING";
-    } else if (params.status) {
-      query.trackingAlert = params.status as TrackingAlert;
-    }
-  } else if (params.tab === "ALL" && params.status) {
-    query.status = params.status as FulfillmentStatus;
+}
+
+/** 결제일 조건 → yyyy-MM-dd(한국 날짜). 전체 기간이면 비운다 */
+function periodRange(state: OrderListState) {
+  if (state.period === "ALL") return {};
+  if (state.period === "CUSTOM") {
+    return { from: state.from || undefined, to: state.to || undefined };
   }
-  return query;
+  const days =
+    ORDER_PERIODS.find((item) => item.value === state.period)?.days ?? 30;
+  const today = todayInKst();
+  return {
+    from: today.subtract(days, "day").format("YYYY-MM-DD"),
+    to: today.format("YYYY-MM-DD"),
+  };
+}
+
+/** 모든 칸에 걸리는 조건 */
+export function toFilterQuery(state: OrderListState): AdminOrderSummaryQuery {
+  return {
+    marketId: idOf(state.marketId),
+    groupBuyId: idOf(state.groupBuyId),
+    creatorId: idOf(state.creatorId),
+    userId: idOf(state.userId),
+    paymentMethod: state.paymentMethod || undefined,
+  };
+}
+
+/** 상태 칸의 건수 — 고른 결제일 안에서 센다 */
+export function toSummaryQuery(state: OrderListState): AdminOrderSummaryQuery {
+  return { ...toFilterQuery(state), ...periodRange(state) };
+}
+
+function onlyQuery(only: OrderOnly): Partial<AdminOrderListQuery> {
+  switch (only) {
+    case "CANCEL_REQUESTED":
+      // 요청은 신규 주문에도 걸려 있을 수 있어 상태로 좁히지 않는다
+      return { cancelRequested: true, status: undefined };
+    case "RETURNING":
+      return { status: "RETURNING" };
+    case "PICKUP_UNCONFIRMED":
+    case "STALLED":
+      return { trackingAlert: only };
+    default:
+      return {};
+  }
+}
+
+/** 화면 조건 → `GET /v1/admin/orders`. 배송 이상은 결제일과 상관없이 전부, 오래된 순 */
+export function toListQuery(state: OrderListState): AdminOrderListQuery {
+  const { tab, page, size } = state;
+  if (tab === "ISSUE") {
+    return {
+      ...toFilterQuery(state),
+      tab: "DELIVERY_ISSUE",
+      sort: "ISSUE_OLDEST",
+      page,
+      size,
+      ...onlyQuery(state.only),
+    };
+  }
+  return {
+    ...toSummaryQuery(state),
+    tab: "ALL",
+    status: TAB_STATUS[tab],
+    sort: state.sort,
+    page,
+    size,
+    ...onlyQuery(state.only),
+  };
 }

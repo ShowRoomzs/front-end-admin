@@ -1,50 +1,68 @@
 import type {
   RefundListParams,
+  RefundListTab,
+  RefundPeriod,
   RefundRouteFilter,
   RefundSort,
-  RefundTab,
 } from "@/features/refund/types";
 
-/** 탭 3종 — 집행 대기 · 실패 · 완료(시안 A1~A3) */
-export const REFUND_TABS: Array<{ value: RefundTab; label: string }> = [
-  { value: "PENDING", label: "집행 대기" },
-  { value: "FAILED", label: "실패" },
-  { value: "DONE", label: "완료" },
-];
+export const REFUND_LIST_PATH = "/order/refund";
+export const refundDetailPath = (refundTaskId: number) =>
+  `${REFUND_LIST_PATH}/${refundTaskId}`;
 
+export const REFUND_TAB_LABEL: Record<RefundListTab, string> = {
+  TASK: "처리할 일",
+  WAITING: "기다리는 중",
+  DONE: "환불 완료",
+  VOID: "환불 거절",
+  ALL: "전체",
+};
+export const REFUND_TABS = Object.keys(
+  REFUND_TAB_LABEL
+) as Array<RefundListTab>;
+
+/** 환불 사유 묶음 */
 export const REFUND_ROUTE_OPTIONS: Array<{
   value: RefundRouteFilter;
   label: string;
 }> = [
-  { value: "", label: "경로 전체" },
+  { value: "", label: "사유 전체" },
   { value: "CANCEL", label: "취소" },
   { value: "RETURN", label: "반품" },
   { value: "RETURN_SHIPMENT", label: "반송" },
-  // 시안에는 없다 — 39 설계서 3-1 「교환 재발송비 환불이 속할 곳」으로 서버가 한 칸 더했다
   { value: "EXCHANGE", label: "교환" },
-  { value: "OPERATOR", label: "운영자 사유" },
-  // 1021 기-93 — 귀책 변경 운임 환급(PG 취소분 · 계좌 송금분)
-  { value: "FREIGHT", label: "운임 환급" },
+  { value: "OPERATOR", label: "운영자가 보낸 환불" },
+  { value: "FREIGHT", label: "배송비 돌려줌" },
 ];
+
+/** 처리한 날 — 서버는 지금부터 며칠 전까지로 센다 */
+export const REFUND_PERIODS: Array<{
+  value: RefundPeriod;
+  label: string;
+  days: number;
+}> = [
+  { value: "DAY", label: "최근 24시간", days: 1 },
+  { value: "WEEK", label: "최근 7일", days: 7 },
+  { value: "MONTH", label: "최근 1개월", days: 30 },
+  { value: "YEAR", label: "최근 1년", days: 365 },
+];
+/** 검색은 기간을 따지지 않는다 */
+export const REFUND_ALL_DAYS = 3650;
 
 export const REFUND_SORT_OPTIONS: Array<{ value: RefundSort; label: string }> =
   [
-    { value: "LATEST", label: "일시 최신순" },
-    { value: "AMOUNT_DESC", label: "환불액 높은순" },
+    { value: "LATEST", label: "최근 순" },
+    { value: "AMOUNT_DESC", label: "금액 많은 순" },
   ];
 
-export const REFUND_PAGE_SIZES = [20, 50];
-
-export const REFUND_INITIAL_PARAMS: RefundListParams = {
-  // 기본 진입은 집행 대기 — 운영자는 처리할 것을 찾으러 온다(시안 A1)
-  tab: "PENDING",
+/** 비어 있는 값은 `resolveRefundParams`가 들어온 경로에 맞춰 채운다 */
+export const REFUND_LIST_DEFAULTS: RefundListParams = {
+  tab: "",
   route: "",
+  period: "",
+  sort: "",
   keyword: "",
-  sort: "LATEST",
   userId: "",
   page: 1,
   size: 20,
 };
-
-/** 탭 카운트 · 사이드바 배지 폴링 간격(ms) */
-export const REFUND_SUMMARY_POLL_INTERVAL = 30_000;

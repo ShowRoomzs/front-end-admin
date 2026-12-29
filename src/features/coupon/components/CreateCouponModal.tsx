@@ -18,7 +18,7 @@ import {
 import { useCreateCoupon } from "@/features/coupon/hooks/useCreateCoupon";
 import type { CreateCouponRequest } from "@/features/coupon/types/coupon";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 interface CreateCouponModalProps {
   open: boolean;

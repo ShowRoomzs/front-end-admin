@@ -77,11 +77,15 @@ export const consumerDetailService = {
     return data;
   },
 
-  /** GET /v1/admin/users/{userId}/histories — 상세의 최신 5건을 넘을 때만 부른다 */
-  getHistories: async (userId: number): Promise<ConsumerHistoryPage> => {
+  /** GET /v1/admin/users/{userId}/histories */
+  getHistories: async (
+    userId: number,
+    page: number,
+    size: number
+  ): Promise<ConsumerHistoryPage> => {
     const { data } = await apiInstance.get<ConsumerHistoryPage>(
       `${BASE}/${userId}/histories`,
-      { params: { page: 1, size: 100 } }
+      { params: { page, size } }
     );
     return data;
   },
@@ -105,24 +109,6 @@ export const consumerDetailService = {
       body
     );
     return data;
-  },
-
-  /** PATCH /v1/admin/users/{userId}/memos/{memoId} — 작성자 본인 · 24시간 내 */
-  updateMemo: async (
-    userId: number,
-    memoId: number,
-    body: ConsumerMemoRequest
-  ): Promise<ConsumerMemo> => {
-    const { data } = await apiInstance.patch<ConsumerMemo>(
-      `${BASE}/${userId}/memos/${memoId}`,
-      body
-    );
-    return data;
-  },
-
-  /** DELETE /v1/admin/users/{userId}/memos/{memoId} — 작성자 본인 · 24시간 내 */
-  deleteMemo: async (userId: number, memoId: number): Promise<void> => {
-    await apiInstance.delete(`${BASE}/${userId}/memos/${memoId}`);
   },
 
   /** GET /v1/admin/users/{userId}/consents — 약관 동의 3행(이용 약관 · 개인정보 · 마케팅) */

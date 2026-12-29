@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@/common/constants";
 import { cookie, setAuthCookie } from "@/common/lib/cookie";
 import { authService } from "@/features/auth/services/authService";
 import axios from "axios";
-import toast from "react-hot-toast";
+import toast from "@/common/lib/toast";
 
 export const apiInstance = axios.create({
   baseURL: `${import.meta.env.VITE_API_URL}/v1`,

@@ -1,0 +1,56 @@
+import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
+import type { AdminCreatorDetail } from "@/features/influencerMember/types";
+import { instagramHandle } from "@/features/influencerMember/utils/view";
+import {
+  ChannelRow,
+  ContactSection,
+} from "@/features/memberShared/components/panel/MemberSections";
+import { threadPath } from "@/features/memberShared/constants/params";
+import { externalHref } from "@/features/memberShared/utils/format";
+
+/** 연락처 — 이름과 휴대폰은 서버가 아직 가려서 내린다(AF-41). 풀리면 [복사]가 저절로 나온다 */
+export function InfluencerContact(props: {
+  detail: AdminCreatorDetail;
+  /** 상세 화면 — 운영팀 채널까지 */
+  isFull?: boolean;
+}) {
+  const { detail, isFull = false } = props;
+  const { basic, identity, rail } = detail;
+  const links = [
+    basic.instagramUrl && {
+      label: `인스타그램 ${instagramHandle(basic.instagramUrl)}`,
+      url: basic.instagramUrl,
+    },
+    basic.showroomUrl && { label: "쇼룸 보기", url: basic.showroomUrl },
+  ].filter((link) => !!link);
+
+  return (
+    <ContactSection
+      title="연락처"
+      name={identity.name}
+      lastLoginAt={basic.lastLoginAt}
+      phone={identity.phone}
+      isMasked={identity.phone?.includes("*")}
+      email={basic.businessEmail}
+    >
+      {links.length > 0 && (
+        <span className="flex flex-wrap gap-x-4">
+          {links.map((link) => (
+            <a
+              key={link.label}
+              href={externalHref(link.url)}
+              target="_blank"
+              rel="noreferrer"
+              className={LINK_CLASS}
+            >
+              {link.label} ↗
+            </a>
+          ))}
+        </span>
+      )}
+      {isFull && rail.operatorChannelThreadId !== null && (
+        <ChannelRow to={threadPath(rail.operatorChannelThreadId)} />
+      )}
+    </ContactSection>
+  );
+}

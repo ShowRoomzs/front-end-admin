@@ -5,7 +5,7 @@ import type {
   RefundDetail,
   RefundExecuteResponse,
   RefundItem,
-  RefundListParams,
+  RefundListQuery,
   RefundManualCompleteRequest,
   RefundSummary,
   RefundTransferCompleteRequest,
@@ -14,24 +14,26 @@ import type {
 
 const BASE = "/admin/refunds";
 
-/**
- * 어드민 환불 API — 백엔드 `AdminRefundController`와 1:1.
- * 완료 탭 기간(`days`)은 보내지 않는다 — 목록 · 요약 모두 서버 기본(30일)을 써야 탭 숫자 = 목록 건수다.
- */
+/** 어드민 환불 API — 백엔드 `AdminRefundController`와 1:1 */
 export const adminRefundService = {
-  getList: async (params: RefundListParams) => {
+  getList: async (params: RefundListQuery) => {
     const { data } = await apiInstance.get<PageResponse<RefundItem>>(BASE, {
       params: paramsToSearchParams(params),
+      // 화면이 실패를 본문에 그리고, 왼쪽 메뉴 숫자로 어느 화면에서든 부른다
+      suppressErrorToast: true,
     });
     return data;
   },
 
   getSummary: async () => {
-    const { data } = await apiInstance.get<RefundSummary>(`${BASE}/summary`);
+    const { data } = await apiInstance.get<RefundSummary>(`${BASE}/summary`, {
+      // 왼쪽 메뉴 숫자라 어느 화면에서든 부른다
+      suppressErrorToast: true,
+    });
     return data;
   },
 
-  /** 다이얼로그가 실패를 본문에 직접 그리므로 공용 에러 토스트는 끈다 */
+  /** 상세 화면이 실패를 본문에 직접 그리므로 공용 에러 토스트는 끈다 */
   getDetail: async (refundTaskId: number) => {
     const { data } = await apiInstance.get<RefundDetail>(
       `${BASE}/${refundTaskId}`,
@@ -63,7 +65,7 @@ export const adminRefundService = {
     return data;
   },
 
-  /** 편입 철회 — 시안에 자리가 없어 화면에서는 아직 부르지 않는다 */
+  /** 환불 거절 */
   voidRefund: async (refundTaskId: number, body: RefundVoidRequest) => {
     const { data } = await apiInstance.post<RefundItem>(
       `${BASE}/${refundTaskId}/void`,
@@ -72,7 +74,7 @@ export const adminRefundService = {
     return data;
   },
 
-  /** 수동 완료 기록 — 시안에 자리가 없어 화면에서는 아직 부르지 않는다 */
+  /** 환불 완료 처리 — PG에서 이미 환불한 것을 기록만 한다 */
   manualComplete: async (
     refundTaskId: number,
     body: RefundManualCompleteRequest
