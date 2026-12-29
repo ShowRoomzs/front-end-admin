@@ -1,3 +1,4 @@
+import { BRAND_APPROVE_WARNING } from "@/features/memberShared/constants/withdrawalCopy";
 import {
   BRAND_REJECT_RESULT,
   BRAND_RELEASE_RESULT,
@@ -106,13 +107,7 @@ export function BrandActionModals(props: {
       requestedAt={review.requestedAt}
       dueAt={review.dueAt}
       conditions={brandConditions(review)}
-      warning={
-        <>
-          승인하면 계정이 바로 해지되고 <b>되돌릴 수 없습니다</b>. 담당자 정보와
-          브랜드 프로필은 바로 파기하고, 사업자 · 정산 정보와 거래 기록은 5년
-          동안 따로 보관합니다.
-        </>
-      }
+      warning={BRAND_APPROVE_WARNING}
       onSubmit={() => approve.mutate(review.requestId, callbacks)}
     />
   ) : (

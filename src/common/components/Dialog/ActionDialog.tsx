@@ -160,7 +160,7 @@ export function DialogBox(props: { isDanger?: boolean; children: ReactNode }) {
       className={cn(
         "mt-3 break-keep rounded-[6px] px-3 py-2.5 text-[11px] font-medium leading-[1.6]",
         isDanger
-          ? "bg-sz-danger-bg text-sz-danger-text"
+          ? "bg-sz-danger-bg text-sz-danger-text [&_b]:!text-sz-danger-text"
           : "bg-sz-n-100 text-sz-n-700"
       )}
     >

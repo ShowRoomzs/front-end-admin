@@ -12,10 +12,10 @@ import {
   getTypeLabel,
   resolveRequester,
 } from "@/features/changeRequest/utils/requester";
-import type { ReviewListRow } from "@/features/review/components/ReviewList";
 import ReviewListPane, {
   ReviewDetailEmpty,
   ReviewDetailStatus,
+  type ReviewListRow,
 } from "@/features/review/components/ReviewListPane";
 import ReviewShell, {
   ReviewEmpty,
@@ -57,7 +57,7 @@ function getProcessedText(item: ChangeRequestInfo) {
   return `${formatMonthDay(item.processedAt)} ${item.status === "APPROVED" ? "승인" : "반려"}`;
 }
 
-/** 변경 요청(시안 05) — 왼쪽 요청 목록과 오른쪽 서류 · 바뀌는 값이 한 화면이다 */
+/** 정보 변경 요청(시안 05) — 요청 목록 · 서류 · 바뀌는 값이 한 화면이다 */
 export default function ChangeRequestReviewPage() {
   const navigation = useReviewNavigation(BASE_PATH);
   const { selectedId, requestedTab, keyword, searchParams, go } = navigation;
@@ -109,8 +109,11 @@ export default function ChangeRequestReviewPage() {
       name: requester.name,
       deadline: pending ? getDeadline(item.requestedAt) : null,
       processed: pending ? null : getProcessedText(item),
-      meta: `${CHANGE_REQUESTER_LABELS[requester.type]} · ${getTypeLabel(item.type, item.typeLabel)}`,
-      date: `${formatSubmittedDate(item.requestedAt, pending)} 요청`,
+      meta: [
+        CHANGE_REQUESTER_LABELS[requester.type],
+        getTypeLabel(item.type, item.typeLabel),
+        `${formatSubmittedDate(item.requestedAt, pending)} 요청`,
+      ],
     };
   };
 
@@ -123,8 +126,8 @@ export default function ChangeRequestReviewPage() {
 
   return (
     <ReviewShell
-      title="변경 요청"
-      searchLabel="브랜드명, 쇼룸명"
+      title="정보 변경 요청"
+      searchLabel="브랜드명 · 쇼룸명"
       keyword={keyword}
       onSearch={(next) => go(null, { status: tab, keyword: next })}
       list={
@@ -192,7 +195,7 @@ function RequesterFilter(props: {
     <div
       role="group"
       aria-label="요청한 쪽"
-      className="flex h-[38px] shrink-0 items-center gap-3.5 border-b border-sz-n-200 px-4 text-[12px]"
+      className="flex h-[38px] shrink-0 items-center gap-3.5 border-b border-sz-n-200 px-5 text-[12px]"
     >
       {[undefined, ...REQUESTER_TYPES].map((type) => {
         const isOn = type === value;
@@ -203,7 +206,7 @@ function RequesterFilter(props: {
             aria-pressed={isOn}
             onClick={() => onChange(type)}
             className={cn(
-              "rounded-[3px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sz-accent-500",
+              "cursor-pointer rounded-[3px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sz-accent-500",
               isOn
                 ? "font-semibold text-sz-n-900"
                 : "text-sz-n-600 underline-offset-[5px] hover:text-sz-n-900 hover:underline"

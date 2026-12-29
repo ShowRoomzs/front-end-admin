@@ -30,7 +30,7 @@ interface UseReviewProcessParams {
 }
 
 /**
- * 승인 · 반려 한 건 — 끝나면 목록으로 돌아가지 않고 다음 대기 신청을 바로 연다.
+ * 승인 · 반려 한 건 — 끝나면 목록으로 돌아가지 않고 다음 처리할 신청을 바로 연다.
  * API 호출은 `suppressErrorToast`로 부르고 실패 알림은 여기서 한 번만 띄운다.
  */
 export function useReviewProcess(params: UseReviewProcessParams) {
@@ -83,7 +83,14 @@ export function useReviewProcess(params: UseReviewProcessParams) {
       return;
     }
 
-    toast.success(successMessage);
+    toast.success(successMessage, {
+      // 방금 처리한 신청을 다시 연다. 탭은 그 신청의 상태를 따라간다
+      action: {
+        label: "보기",
+        onClick: () =>
+          navigation.go(id, { status: "", keyword: "", requester: "" }),
+      },
+    });
     const nextId = getNextTaskId(pendingIds, id);
     await removePending(id);
     onSettled();

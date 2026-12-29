@@ -75,7 +75,7 @@ export function orderBrand(order: ConsumerRecentOrder): string {
     : first.brandName;
 }
 
-/** 반품 · 교환이 있으면 그 상태(「반품완료」), 없으면 배송 상태 */
+/** 반품·교환이 있으면 그 상태(「반품완료」), 없으면 배송 상태 */
 export function orderStatus(order: ConsumerRecentOrder): string {
   const group = order.groups[0];
   return group?.claim?.label ?? group?.statusLabel ?? "—";
@@ -83,9 +83,9 @@ export function orderStatus(order: ConsumerRecentOrder): string {
 
 // ── 문의 ─────────────────────────────────────────────────
 
-/** 상태 이름은 1:1 문의 화면과 같게 — 서버는 「답변 대기」 「답변 완료」로 준다 */
+/** 상태 이름은 1:1 문의 화면과 같게 — 서버는 「답변 대기」로 준다 */
 export const inquiryStatus = (row: ConsumerRecentInquiry) =>
-  row.status === "ANSWERED" ? "답변완료" : "접수";
+  row.status === "ANSWERED" ? "답변 완료" : "접수";
 
 /** 1:1 문의 · 상품 문의 건수 — 서버가 나눠 주지 않아(AF-51) 전부 받았을 때만 센다 */
 export function inquiryCounts(detail: ConsumerDetail) {
@@ -101,7 +101,7 @@ export const latestAppeal = (detail: ConsumerDetail) =>
 
 // ── 할 일 ─────────────────────────────────────────────────
 
-/** 브랜드가 멈춰 둔 반품 · 교환 — 입고된 상품을 확인하지 않았거나 새 상품을 보내지 않은 것 */
+/** 브랜드가 멈춰 둔 반품·교환 — 입고된 상품을 확인하지 않았거나 새 상품을 보내지 않은 것 */
 function claimTasks(
   userId: number,
   openClaims: Array<ClaimListItem>
@@ -130,7 +130,7 @@ function claimTasks(
 }
 
 /**
- * 할 일 — 서버의 진행 중 건수에서 만든다. 기한과 「발송 기한 경과」는 서버가 아직 내리지 않는다(AF-48 · 51).
+ * 할 일 — 서버의 진행 중 건수에서 만든다. 기한과 「발송 기한 지남」는 서버가 아직 내리지 않는다(AF-48 · 51).
  * 한 건이면 그 건으로, 여러 건이면 이 소비자로 거른 목록으로 간다.
  */
 export function consumerTasks(
@@ -197,7 +197,7 @@ export function consumerTasks(
       ...claimTasks(detail.userId, openClaims),
       ...task(
         "PRODUCT_INQUIRY",
-        "상품 문의 미답변",
+        "상품 문의 답변 대기",
         linkOf("OPEN_INQUIRY", "PRODUCT_INQUIRIES"),
         { onlyPath: waitingPath("PRODUCT") }
       ),
@@ -224,7 +224,7 @@ export function consumerHistoryEntry(
   const isAutoRelease =
     item.eventType === "SUSPENSION_RELEASED" && item.actorType === "SYSTEM";
   const label = isAutoRelease
-    ? "정지 기간이 끝나 자동 해제"
+    ? "정지 기간이 종료돼 자동 해제"
     : (HISTORY_LABELS[item.eventType] ?? item.label);
   return {
     key: `${item.historyId ?? item.eventType}-${item.occurredAt}-${index}`,
