@@ -72,7 +72,7 @@ import {
   type SignDrafts,
 } from "@/features/contract/utils/signature";
 import { isSignatureOverdue } from "@/features/contract/utils/view";
-import { objectParticle } from "@/features/groupBuy/utils/view";
+import { objectParticle } from "@/common/utils/particle";
 import axios from "axios";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";

@@ -233,9 +233,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
       {
         onSuccess: () => finish(`${title}의 게시물을 다시 노출했습니다.`),
         onError: (error) => {
-          if (
-            getApiErrorCode(error) === "GROUP_BUY_POST_CHANGED_SINCE_VIEW"
-          ) {
+          if (getApiErrorCode(error) === "GROUP_BUY_POST_CHANGED_SINCE_VIEW") {
             toast.info("그사이 인플루언서가 본문을 고쳤습니다.", {
               description: "바뀐 본문을 불러왔습니다. 다시 읽어 주세요.",
             });
@@ -316,9 +314,14 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
     actions = (
       <PanelActions
         note={
-          permissions.canExecuteSuspension
-            ? "중단 시각이 되었습니다"
-            : `${monthDayTime(adminSuspension.executeScheduledAt)}부터 중단할 수 있습니다`
+          permissions.canExecuteSuspension ? (
+            "중단 시각이 되었습니다"
+          ) : (
+            <span className="break-keep">
+              {monthDayTime(adminSuspension.executeScheduledAt)}부터 중단할 수
+              있습니다
+            </span>
+          )
         }
       >
         <button

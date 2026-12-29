@@ -33,7 +33,7 @@ import type {
   SuspensionNoticeBody,
   SuspensionReasonClause,
 } from "@/features/groupBuy/types";
-import { objectParticle } from "@/features/groupBuy/utils/view";
+import { objectParticle } from "@/common/utils/particle";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
