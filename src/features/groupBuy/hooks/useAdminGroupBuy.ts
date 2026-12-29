@@ -5,18 +5,26 @@ import {
 import { adminGroupBuyService } from "@/features/groupBuy/services/adminGroupBuyService";
 import type {
   AdminGroupBuyListParams,
-  DetailNavParams,
   EmergencySuspensionBody,
-  IssueOpenBody,
   OpenRejectBody,
   PostHideBody,
   SuspensionNoticeBody,
   SuspensionWithdrawBody,
 } from "@/features/groupBuy/types";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
-export function useGetAdminGroupBuyList(params: AdminGroupBuyListParams) {
+export function useGetAdminGroupBuyList(
+  params: AdminGroupBuyListParams,
+  enabled = true
+) {
   return useQuery({
+    enabled,
+    placeholderData: keepPreviousData,
     queryKey: [GROUP_BUY_QUERY_KEYS.LIST, params],
     queryFn: () => adminGroupBuyService.getList(params),
   });
@@ -32,19 +40,16 @@ export function useGetAdminGroupBuySummary() {
   });
 }
 
-export function useGetAdminGroupBuyDetail(
-  groupBuyId: number,
-  params: DetailNavParams
-) {
+export function useGetAdminGroupBuyDetail(groupBuyId: number) {
   return useQuery({
-    queryKey: [GROUP_BUY_QUERY_KEYS.DETAIL, groupBuyId, params],
-    queryFn: () => adminGroupBuyService.getDetail(groupBuyId, params),
+    queryKey: [GROUP_BUY_QUERY_KEYS.DETAIL, groupBuyId],
+    queryFn: () => adminGroupBuyService.getDetail(groupBuyId),
     enabled: Number.isFinite(groupBuyId) && groupBuyId > 0,
     retry: false,
   });
 }
 
-/** 사전 통지 모달(M6)을 열 때만 — 오늘 기준 3영업일 잠금은 서버가 계산한다 */
+/** 운영자 중단 창을 열 때만 — 오늘 기준 3영업일 잠금은 서버가 계산한다 */
 export function useGetNoticeOptions(groupBuyId: number, enabled: boolean) {
   return useQuery({
     queryKey: [GROUP_BUY_QUERY_KEYS.NOTICE_OPTIONS, groupBuyId],
@@ -54,7 +59,7 @@ export function useGetNoticeOptions(groupBuyId: number, enabled: boolean) {
   });
 }
 
-/** 본문 대조 모달을 열 때만 — 그사이 인플루언서가 고쳤을 수 있어 열 때마다 새로 받는다 */
+/** 고친 문장을 견줄 때만 — 그사이 인플루언서가 고쳤을 수 있어 열 때마다 새로 받는다 */
 export function useGetPostRevisions(groupBuyId: number, enabled: boolean) {
   return useQuery({
     queryKey: [GROUP_BUY_QUERY_KEYS.POST_REVISIONS, groupBuyId],
@@ -74,6 +79,9 @@ function useInvalidate() {
     queryClient.invalidateQueries({ queryKey: [GROUP_BUY_QUERY_KEYS.DETAIL] });
     queryClient.invalidateQueries({ queryKey: [GROUP_BUY_QUERY_KEYS.LIST] });
     queryClient.invalidateQueries({ queryKey: [GROUP_BUY_QUERY_KEYS.SUMMARY] });
+    queryClient.invalidateQueries({
+      queryKey: [GROUP_BUY_QUERY_KEYS.POST_REVISIONS],
+    });
   };
 }
 
@@ -169,24 +177,6 @@ export function useDecideRequest() {
             v.requestId,
             v.decisionReason
           ),
-    onSuccess: invalidate,
-  });
-}
-
-export function useOpenIssue() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: (v: { groupBuyId: number; body: IssueOpenBody }) =>
-      adminGroupBuyService.openIssue(v.groupBuyId, v.body),
-    onSuccess: invalidate,
-  });
-}
-
-export function useConfirmSettlement() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: (groupBuyId: number) =>
-      adminGroupBuyService.confirmSettlement(groupBuyId),
     onSuccess: invalidate,
   });
 }

@@ -1,10 +1,6 @@
+import type { PanelSelectOption } from "@/common/components/Panel/PanelToolbar";
 import type {
-  AdminGroupBuyListParams,
-  AdminGroupBuyQueue,
-  AdminGroupBuySort,
-  AdminGroupBuyTab,
   EmergencySuspensionReason,
-  GroupBuyTone,
   PostHideReason,
   PostRejectReason,
   SuspensionReasonClause,
@@ -13,33 +9,11 @@ import type {
 
 export const GROUP_BUY_LIST_PATH = "/group-buy";
 
-/** 어드민 소통 스레드(모니터링) — 계약 관리와 같은 목적지 */
-export const THREAD_PATH = "/monitoring/threads";
-
 /** 정산 관리 · 공구 정산 — 보류 해제·이체는 그 화면 소관이다 */
 export const SETTLEMENT_PATH = "/settlement/group-buy";
 
-/*
-  07 정산 흐름 · 직권 중단 소명 기한의 영업일(시안 rev.7 B5 · 1021 기-10 · 기-21)은 서버 정책값
-  `GET /v1/common/policy-values`(`usePolicyValues` · 58 계획 6-1)로 그린다 — 화면에 숫자를 박지 않는다.
-  - 정산 확인 기간 `settlementReviewBusinessDays` · 지급 `settlementPayoutBusinessDays`
-  - 직권 중단 소명 기한 「수신일 +N영업일」 `groupBuySuspensionAppealBusinessDays`
-  - 「집행 3영업일 전 통지」(제17조② · 서버 `group-buy.suspension.notice-business-days`)는 정책값 API에
-    없어 시안 문구 그대로 둔다(백엔드 요청).
-*/
-
-/**
- * B5a 정산 단계 배지 색 — 옛 배포 서버용 대체값. 서버가 `settlement.stageTone`을 내리면 그것을 쓴다
- * (2026-11-15 백엔드 반영 · 배포 서버가 올라간 뒤 지운다). 라벨 · 톤은 백엔드 SettlementStatus 표 그대로이고,
- * 모르는 라벨(「정산 대기」 포함)은 중립색.
- */
-export const SETTLEMENT_STAGE_TONE: Record<string, GroupBuyTone> = {
-  "정산 확인 중": "INFO",
-  "조정 협의": "WARNING",
-  "지급 예정": "NEUTRAL",
-  "지급 완료": "SUCCESS",
-  "분배 실패": "DANGER",
-};
+export const PRODUCT_INQUIRY_PATH = "/support/product-inquiry";
+export const ORDER_PATH = "/order/list";
 
 export const GROUP_BUY_QUERY_KEYS = {
   LIST: "adminGroupBuyList",
@@ -49,148 +23,148 @@ export const GROUP_BUY_QUERY_KEYS = {
   POST_REVISIONS: "adminGroupBuyPostRevisions",
 } as const;
 
-/**
- * 시안 A1 탭 6종 — 전체 · 조치 필요 · 진행중 · 종료 · 정산완료 · 중단.
- * 준비중·준비완료는 탭을 두지 않는다(시안) — 조치가 필요한 준비중(오픈 승인)은 조치 필요 탭이 잡는다.
- * 중단 예정은 진행중 탭 안에 배지로만 나타난다.
- */
-export const GROUP_BUY_TABS: Array<{ value: AdminGroupBuyTab; label: string }> =
-  [
-    { value: "ALL", label: "전체" },
-    { value: "ACTION_REQUIRED", label: "조치 필요" },
-    { value: "IN_PROGRESS", label: "진행중" },
-    { value: "ENDED", label: "종료" },
-    { value: "SETTLED", label: "정산완료" },
-    { value: "SUSPENDED", label: "중단" },
-  ];
+/** 처리할 일 · 시작 전 · 판매 중 · 종료 */
+export type GroupBuyListTab = "task" | "before" | "selling" | "closed";
 
-export const GROUP_BUY_SORT_OPTIONS: Array<{
-  value: AdminGroupBuySort;
-  label: string;
-}> = [
-  { value: "ACTION_REQUIRED_FIRST", label: "조치 필요 우선" },
-  { value: "CREATED_DESC", label: "최근 등록순" },
-  { value: "END_AT_ASC", label: "종료 임박순" },
-];
+export interface GroupBuyListState {
+  tab: GroupBuyListTab;
+  keyword: string;
+  page: number;
+  size: number;
+}
 
-export const GROUP_BUY_PAGE_SIZES = [20, 50];
-
-export const GROUP_BUY_INITIAL_PARAMS: AdminGroupBuyListParams = {
-  tab: "ALL",
+export const GROUP_BUY_LIST_DEFAULTS: GroupBuyListState = {
+  tab: "task",
   keyword: "",
-  sort: "ACTION_REQUIRED_FIRST",
   page: 1,
   size: 20,
 };
 
+/** 서버 목록을 한 번에 받는 개수 */
+export const GROUP_BUY_SERVER_MAX_SIZE = 50;
+
+/** 판매 금액 많은 순은 서버 목록에 금액이 없어 아직 고를 수 없다(AG-27) */
+const BY_AMOUNT = {
+  value: "amount",
+  label: "판매 금액 많은 순",
+  disabled: true,
+};
+
+export const GROUP_BUY_SORT: Record<
+  GroupBuyListTab,
+  Array<PanelSelectOption<string>>
+> = {
+  task: [{ value: "", label: "기한 가까운 순" }],
+  before: [{ value: "", label: "시작일 빠른 순" }],
+  selling: [{ value: "", label: "종료일 빠른 순" }, BY_AMOUNT],
+  closed: [{ value: "", label: "최근 순" }, BY_AMOUNT],
+};
+
+/** 판매 값은 보이는 줄마다 상세를 받아 채우므로 100개씩은 막는다(AG-27) */
+export const GROUP_BUY_SALES_SIZES: Array<PanelSelectOption<number>> = [
+  { value: 20, label: "20개씩" },
+  { value: 50, label: "50개씩" },
+  { value: 100, label: "100개씩", disabled: true },
+];
+
+/** 서버 @Size */
+export const DECISION_MAX = 1000;
+export const NOTICE_MAX = 2000;
+
 /** GNB 배지·조치 큐 폴링 간격 — 계약 관리와 같은 주기 */
 export const GROUP_BUY_SUMMARY_POLL_INTERVAL = 30_000;
 
-/** 조치 큐 라벨 — 툴바 요약 「오픈 승인 2 · 중단 요청 1 …」 */
-export const QUEUE_LABEL: Record<AdminGroupBuyQueue, string> = {
-  OPEN_REVIEW: "오픈 승인",
-  SUSPEND_REQUEST: "중단 요청",
-  EARLY_CLOSE_REQUEST: "조기 마감 요청",
-  APPEAL_REVIEW: "소명 검토",
-};
-
-export const QUEUE_ORDER: Array<AdminGroupBuyQueue> = [
-  "OPEN_REVIEW",
-  "SUSPEND_REQUEST",
-  "EARLY_CLOSE_REQUEST",
-  "APPEAL_REVIEW",
-];
-
 /** 시안 M1 반려 사유 7종 — 서버 GroupBuyPostRejectReason */
 export const REJECT_REASON_OPTIONS: Array<{
-  value: PostRejectReason;
+  code: PostRejectReason;
   label: string;
 }> = [
-  { value: "AD_EFFECT_ASSERTION", label: "표시광고법 위반 문구 — 효과 단정" },
+  { code: "AD_EFFECT_ASSERTION", label: "표시광고법 위반 문구 · 효과 단정" },
   {
-    value: "AD_MEDICAL_CLAIM",
-    label: "표시광고법 위반 문구 — 의료적 효능 표현",
+    code: "AD_MEDICAL_CLAIM",
+    label: "표시광고법 위반 문구 · 의료적 효능 표현",
   },
   {
-    value: "AD_SUPERLATIVE",
-    label: "표시광고법 위반 문구 — 최저가·최상급 표현",
+    code: "AD_SUPERLATIVE",
+    label: "표시광고법 위반 문구 · 최저가 · 최상급 표현",
   },
-  { value: "CONTRACT_PRODUCT_MISMATCH", label: "계약과 다른 상품 구성" },
-  { value: "CONTRACT_PRICE_MISMATCH", label: "계약과 다른 가격 표기" },
-  { value: "DISCLOSURE_DAMAGED", label: "대가관계 표시 훼손" },
-  { value: "ETC", label: "기타(직접 입력)" },
+  { code: "CONTRACT_PRODUCT_MISMATCH", label: "계약과 다른 상품 구성" },
+  { code: "CONTRACT_PRICE_MISMATCH", label: "계약과 다른 가격 표기" },
+  { code: "DISCLOSURE_DAMAGED", label: "대가관계 표시 훼손" },
+  { code: "ETC", label: "기타(직접 입력)" },
 ];
 
 /** 시안 M5 노출 중지 사유 7종 — 서버 GroupBuyPostHideReason(이름은 서버 그대로) */
 export const HIDE_REASON_OPTIONS: Array<{
-  value: PostHideReason;
+  code: PostHideReason;
   label: string;
 }> = [
-  { value: "AD_EFFECT_ASSERTION", label: "표시광고법 위반 문구 — 효과 단정" },
+  { code: "AD_EFFECT_ASSERTION", label: "표시광고법 위반 문구 · 효과 단정" },
   {
-    value: "AD_MEDICAL_CLAIM",
-    label: "표시광고법 위반 문구 — 의료적 효능 표현",
+    code: "AD_MEDICAL_CLAIM",
+    label: "표시광고법 위반 문구 · 의료적 효능 표현",
   },
   {
-    value: "AD_SUPERLATIVE",
-    label: "표시광고법 위반 문구 — 최저가·최상급 표현",
+    code: "AD_SUPERLATIVE",
+    label: "표시광고법 위반 문구 · 최저가 · 최상급 표현",
   },
-  { value: "DISCLOSURE_DAMAGED", label: "대가관계 표시 훼손" },
-  { value: "CONTRACT_MISMATCH", label: "계약과 다른 상품·가격 기재" },
-  { value: "FALSE_INFORMATION", label: "사실과 다른 정보" },
-  { value: "ETC", label: "기타(직접 입력)" },
+  { code: "DISCLOSURE_DAMAGED", label: "대가관계 표시 훼손" },
+  { code: "CONTRACT_MISMATCH", label: "계약과 다른 상품 · 가격 기재" },
+  { code: "FALSE_INFORMATION", label: "사실과 다른 정보" },
+  { code: "ETC", label: "기타(직접 입력)" },
 ];
 
-/** 시안 M6 직권 중단 사유 — 제17조① 1~4호(기타 없음) */
+/** 중단 예고 사유 — 파트너 이용약관 제17조① 1 ~ 4호(기타 없음) */
 export const CLAUSE_OPTIONS: Array<{
-  value: SuspensionReasonClause;
+  code: SuspensionReasonClause;
   label: string;
 }> = [
   {
-    value: "ART17_1_LAW",
-    label: "1호 — 법령 위반 (화장품법 · 표시광고법 · 전자상거래법)",
+    code: "ART17_1_LAW",
+    label: "1호 · 법령 위반(화장품법 · 표시광고법 · 전자상거래법 등)",
   },
   {
-    value: "ART17_2_IP_DEFECT",
-    label: "2호 — 지식재산권 침해 또는 상품의 중대한 하자·위해성",
+    code: "ART17_2_IP_DEFECT",
+    label: "2호 · 지식재산권 침해 또는 상품의 중대한 하자 · 위해성",
   },
   {
-    value: "ART17_3_BREACH",
-    label: "3호 — 게시물 무단 변경 · 공급불능 · 약관·계약서상 중대 의무 불이행",
+    code: "ART17_3_BREACH",
+    label: "3호 · 공급불능 또는 약관 · 계약서상 중대한 의무 불이행",
   },
   {
-    value: "ART17_4_DISPUTE",
-    label: "4호 — 분쟁 심화로 거래 이행 불가 · 플랫폼 신용·명예 훼손",
+    code: "ART17_4_DISPUTE",
+    label: "4호 · 분쟁 심화로 거래 이행 불가 또는 플랫폼 신용 · 명예 훼손",
   },
 ];
 
 /** 시안 M4 긴급 사유 3종 — 제17조③(기타 없음) */
 export const EMERGENCY_OPTIONS: Array<{
-  value: EmergencySuspensionReason;
+  code: EmergencySuspensionReason;
   label: string;
 }> = [
-  { value: "CONSUMER_HARM", label: "소비자 위해 방지" },
-  { value: "AUTHORITY_ORDER", label: "행정·사법기관의 명령" },
-  { value: "DAMAGE_SURGE", label: "피해 급증 우려" },
+  { code: "CONSUMER_HARM", label: "소비자 위해 방지" },
+  { code: "AUTHORITY_ORDER", label: "행정 · 사법기관의 명령" },
+  { code: "DAMAGE_SURGE", label: "피해 급증 우려" },
 ];
 
 /** 시안 M7 철회 사유 — 서버 SuspensionWithdrawReason */
 export const WITHDRAW_OPTIONS: Array<{
-  value: SuspensionWithdrawReason;
+  code: SuspensionWithdrawReason;
   label: string;
 }> = [
-  { value: "RECTIFIED", label: "지적 사항이 시정 완료됨" },
-  { value: "NOT_A_VIOLATION", label: "사실관계 오인 — 위반에 해당하지 않음" },
-  { value: "NOT_BRAND_FAULT", label: "귀책이 브랜드에 없음" },
-  { value: "ETC", label: "기타(직접 입력)" },
+  { code: "RECTIFIED", label: "지적한 내용을 모두 고침" },
+  { code: "NOT_A_VIOLATION", label: "사실관계 오인 · 위반이 아님" },
+  { code: "NOT_BRAND_FAULT", label: "브랜드의 잘못이 아님" },
+  { code: "ETC", label: "기타(직접 입력)" },
 ];
 
-export const ISSUE_TYPE_OPTIONS = [
-  { value: "CONTENT_FULFILLMENT", label: "콘텐츠 이행 문제" },
-  { value: "TERMS_INTERPRETATION", label: "계약 조건 해석 이견" },
-  { value: "SETTLEMENT_AMOUNT", label: "정산 금액 이견" },
-  { value: "ETC", label: "기타" },
-] as const;
+/** 상세에 적는 짧은 이름 */
+export const CLAUSE_SHORT: Record<SuspensionReasonClause, string> = {
+  ART17_1_LAW: "1호 · 법령 위반",
+  ART17_2_IP_DEFECT: "2호 · 지식재산권 침해 또는 상품 하자",
+  ART17_3_BREACH: "3호 · 중대한 의무 위반",
+  ART17_4_DISPUTE: "4호 · 분쟁 심화 또는 신용 훼손",
+};
 
 /** 시안 `.msel` — 선으로 그린 갈매기표(10×6 · 오른쪽 10px). 툴바 셀렉트는 공용 `MODAL_SELECT_CHEVRON_STYLE`을 쓴다 */
 export const MODAL_SELECT_CHEVRON_STYLE = {

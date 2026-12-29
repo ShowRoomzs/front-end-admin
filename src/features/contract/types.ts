@@ -490,6 +490,18 @@ export interface AdminContractCancelRequest {
   counterpartyConsentConfirmed: boolean;
 }
 
+/** 취소 동의 카드 — 카드는 `requesterType`의 상대에게 간다 */
+export interface AdminContractConsentCardRequest {
+  requesterType: "SELLER" | "CREATOR";
+  /** 필수 · 1000자 */
+  reasonSummary: string;
+}
+
+export interface AdminContractConsentCardResponse {
+  threadId: number;
+  messageId: number;
+}
+
 /** 해지 처리(C7) — 서버 `TerminateRequest` · POST /admin/contracts/{id}/terminate */
 export interface AdminContractTerminateRequest {
   reasonCode: ContractTerminationReasonCode;
