@@ -73,6 +73,8 @@ export function MemberTaskPane(props: {
   note?: string;
 }) {
   const { tasks, counterpartTitle, note } = props;
+  // 할 일이 한쪽뿐이면 위 숫자와 같은 말이라 제목을 적지 않는다
+  const hasBoth = tasks.operator.length > 0 && tasks.counterpart.length > 0;
   const columns = [
     { title: "처리할 일", items: tasks.operator },
     { title: counterpartTitle, items: tasks.counterpart },
@@ -85,9 +87,11 @@ export function MemberTaskPane(props: {
           <div key={column.title} className="min-w-0 px-5 py-3">
             {column.items.length > 0 && (
               <>
-                <h3 className="mb-1 text-[13px] font-semibold leading-6">
-                  {column.title}
-                </h3>
+                {(hasBoth || column.title === counterpartTitle) && (
+                  <h3 className="mb-1 text-[13px] font-semibold leading-6">
+                    {column.title}
+                  </h3>
+                )}
                 <MemberTaskList tasks={column.items} isWide />
               </>
             )}

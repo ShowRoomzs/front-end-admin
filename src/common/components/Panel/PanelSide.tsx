@@ -140,7 +140,7 @@ export function PanelActions(props: {
 /** 시안 13 · 15 · 18 `.sd .ac` — 상세 화면 오른쪽 칸 맨 아래 「계정 관리 [이용 정지]」(60px) */
 export function PanelFooterRow(props: { label: string; children: ReactNode }) {
   return (
-    <div className="flex h-[60px] shrink-0 items-center justify-between border-t border-sz-n-200 px-5 text-[13px] font-semibold text-sz-n-900">
+    <div className="flex h-[60px] shrink-0 items-center justify-between border-t border-sz-n-200 px-5 text-[13px] font-semibold text-sz-n-900 [&_button]:min-w-[92px]">
       {props.label}
       {props.children}
     </div>

@@ -16,16 +16,16 @@ export const PRODUCT_DISPLAY_STATUS: Record<ProductDisplayStatus, string> = {
 };
 
 export const PRODUCT_GROUP_BUY_STATUS: Record<ProductGroupBuyStatus, string> = {
-  PREPARING: "준비중",
-  READY: "준비완료",
-  IN_PROGRESS: "진행중",
+  PREPARING: "준비 중",
+  READY: "준비 완료",
+  IN_PROGRESS: "판매 중",
   NOT_CONNECTED: "연결 없음",
 };
 
 /**
  * 미진열 사유 4종 — 백엔드 ProductHideReasonType 그대로.
  * 어드민 상품의 미진열 사유는 브랜드에게 **공개**된다(§11-11) —
- * 인플루언서 입점 심사의 반려 사유(비공개)와 정반대이므로 문구를 섞어 쓰면 안 된다.
+ * 인플루언서 입점 신청의 반려 사유(비공개)와 정반대이므로 문구를 섞어 쓰면 안 된다.
  */
 export const PRODUCT_HIDE_REASONS: Array<{
   value: ProductHideReasonType;
@@ -53,13 +53,13 @@ export const PRODUCT_GROUP_BUY_OPTIONS: Array<
   PanelSelectOption<ProductGroupBuyStatus | "">
 > = [
   { value: "", label: "공구 전체" },
-  { value: "IN_PROGRESS", label: "공구 진행중" },
-  { value: "READY", label: "공구 준비완료" },
-  { value: "PREPARING", label: "공구 준비중" },
+  { value: "IN_PROGRESS", label: "공구 판매 중" },
+  { value: "READY", label: "공구 준비 완료" },
+  { value: "PREPARING", label: "공구 준비 중" },
   { value: "NOT_CONNECTED", label: "공구 연결 없음" },
 ];
 
-/** 시안의 기본값 「확인할 일 먼저」는 서버 정렬이 생기면(AF-56) 맨 앞에 넣고 기본값으로 바꾼다 */
+/** 시안의 기본값 「처리할 일 먼저」는 서버 정렬이 생기면(AF-56) 맨 앞에 넣고 기본값으로 바꾼다 */
 export const PRODUCT_SORT_OPTIONS: Array<
   PanelSelectOption<ProductListSortType>
 > = [

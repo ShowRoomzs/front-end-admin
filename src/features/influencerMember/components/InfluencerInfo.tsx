@@ -1,3 +1,5 @@
+import { withholdingRateOf } from "@/common/utils/withholding";
+import { WITHDRAWN_BUSINESS_NOTE } from "@/features/memberShared/constants/withdrawalCopy";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import {
   InfoArea,
@@ -30,7 +32,8 @@ import { Link } from "react-router-dom";
 const PAY_METHOD: Record<SettlementEvidenceType, [string, string]> = {
   TAX_INVOICE: ["세금계산서", "리워드에 부가세 포함"],
   CASH_RECEIPT: ["현금영수증", ""],
-  WITHHOLDING: ["3.3% 원천징수", "사업소득"],
+  // 세율은 서버 글(`withholdingLabel`)에 적힌 것을 앞에 붙인다
+  WITHHOLDING: ["원천징수", "사업소득"],
 };
 
 /** 사업자는 과세유형을 확인해야 증빙이 정해진다 */
@@ -51,6 +54,8 @@ function PayMethod({ business }: { business: AdminCreatorBusiness }) {
   const [label, note] = PAY_METHOD[evidence];
   return (
     <>
+      {evidence === "WITHHOLDING" &&
+        `${withholdingRateOf(business.withholdingLabel)} `}
       {label} {note && <small>{note}</small>}
     </>
   );
@@ -126,7 +131,7 @@ export function InfluencerInfo(props: {
             사업자 · 정산 정보
           </h3>
           <p className="py-1 text-[13px] leading-5 text-sz-n-600">
-            5년 동안 따로 보관한 뒤 파기합니다. 이 화면에서는 볼 수 없습니다.
+            {WITHDRAWN_BUSINESS_NOTE}
           </p>
         </section>
         {showroom}

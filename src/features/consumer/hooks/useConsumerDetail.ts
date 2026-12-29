@@ -26,7 +26,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
-/** 한 번에 받는 진행 중 반품 · 교환 */
+/** 한 번에 받는 진행 중 반품·교환 */
 const OPEN_CLAIM_SIZE = 100;
 
 const detailKey = (userId: number) => [CONSUMER_DETAIL_QUERY_KEY, userId];
@@ -67,7 +67,7 @@ export function useConsumerHistories(detail: ConsumerDetail) {
   });
 }
 
-/** 관리자 메모 — 상세 응답의 최신 3건으로 모자랄 때만 전체를 받는다 */
+/** 운영자 메모 — 상세 응답의 최신 3건으로 모자랄 때만 전체를 받는다 */
 export function useConsumerMemos(detail: ConsumerDetail) {
   const { data } = useQuery({
     queryKey: [CONSUMER_MEMOS_QUERY_KEY, detail.userId],
@@ -77,7 +77,7 @@ export function useConsumerMemos(detail: ConsumerDetail) {
   return data ?? detail.memos;
 }
 
-/** 최근 반품 · 교환 5건 — 상세 응답에 목록이 없어(AF-51) 반품 · 교환 관리의 목록을 거른다 */
+/** 최근 반품·교환 5건 — 상세 응답에 목록이 없어(AF-51) 반품·교환 관리의 목록을 거른다 */
 export function useConsumerClaims(userId: number, enabled: boolean) {
   return useQuery({
     queryKey: [CONSUMER_CLAIMS_QUERY_KEY, userId, "recent"],
@@ -93,7 +93,7 @@ export function useConsumerClaims(userId: number, enabled: boolean) {
   });
 }
 
-/** 끝나지 않은 반품 · 교환 — 「반품 검수 대기」 「교환 재발송 대기」를 센다 */
+/** 끝나지 않은 반품·교환 — 「반품 검수 대기」 「교환 재발송 대기」를 센다 */
 export function useConsumerOpenClaims(detail: ConsumerDetail) {
   const { data } = useQuery({
     queryKey: [CONSUMER_CLAIMS_QUERY_KEY, detail.userId, "open"],

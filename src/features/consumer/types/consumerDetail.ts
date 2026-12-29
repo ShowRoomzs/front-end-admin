@@ -285,7 +285,7 @@ export interface ConsumerOrderGroupSummary {
   statusLabel: string;
   statusTone: ServerTone;
   itemSummary: string;
-  /** 반품 · 교환 요약 — 상태 칸 「반품완료」 · 「교환완료」(56 C2). 없으면 null */
+  /** 반품·교환 요약 — 상태 칸 「반품완료」 · 「교환완료」(56 C2). 없으면 null */
   claim?: {
     claimId: number;
     claimNumber: string;
@@ -399,7 +399,7 @@ export interface ConsumerJudgement {
   orderCount: number | null;
   purchaseAmount: number | null;
   claimOrderCount: number | null;
-  /** 반품 · 교환률(%) 소수 1자리 — 주문이 없으면 null */
+  /** 반품·교환률(%) 소수 1자리 — 주문이 없으면 null */
   claimRate: number | null;
   sanctions: ConsumerSanctionHistory;
   sinceJoined: ConsumerElapsed | null;

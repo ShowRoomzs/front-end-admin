@@ -132,6 +132,7 @@ export function ConsumerIdentity({ detail }: { detail: ConsumerDetail }) {
       {isModalOpen && (
         <UnmaskModal
           nickname={detail.nickname}
+          isNameMasked={!!identity.name?.includes("*")}
           defaultReason={session.isExpired ? unmask.lastReason : null}
           isSubmitting={session.isOpening}
           onClose={() => setIsModalOpen(false)}

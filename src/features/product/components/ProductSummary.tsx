@@ -111,7 +111,7 @@ function ChangesSection(props: {
   );
 }
 
-/** 미진열한 이유 — 재검토 대기면 브랜드 수정일과 결정 기한까지 */
+/** 미진열 사유 — 재검토 대기면 브랜드 수정일과 결정 기한까지 */
 function HideReasonSection(props: { detail: AdminProductDetail }) {
   const { detail } = props;
   const isReview = detail.displayStatus === "PENDING_REVIEW";
@@ -125,7 +125,7 @@ function HideReasonSection(props: { detail: AdminProductDetail }) {
   if (!hide && !isReview) return null;
 
   return (
-    <PanelSection title={isReview ? "미진열했던 이유" : "미진열한 이유"}>
+    <PanelSection title="미진열 사유">
       <KvList labelWidth={116}>
         {hide?.reason && <KvRow label="사유">{hide.reason}</KvRow>}
         {hide?.detail && <KvRow label="상세 사유">{hide.detail}</KvRow>}

@@ -1,3 +1,4 @@
+import { withholdingRateOf } from "@/common/utils/withholding";
 import type { ChangeRequestDetailInfo } from "@/features/changeRequest/services/changeRequestService";
 import {
   findRow,
@@ -24,13 +25,10 @@ export function getHoldSentence(detail: ChangeRequestDetailInfo) {
     : null;
 }
 
-/** 2027-01-01 지급분부터의 원천징수 세율(지방소득세 포함) */
-const WITHHOLDING_RATE = "2.2%";
-
 /** 서버가 「지급 방식」 줄에 적어 주는 세율(「원천징수 2.2%」). 없으면 지금 세율 */
 function getWithholdingRate(detail: ChangeRequestDetailInfo) {
   const label = findRow(detail, "PAYOUT_METHOD")?.requestedValue;
-  return label?.match(/\d+(\.\d+)?%/)?.[0] ?? WITHHOLDING_RATE;
+  return withholdingRateOf(label);
 }
 
 /** 「승인하면」 — 승인 창에서도 같은 문장을 한 번 더 보여 준다 */

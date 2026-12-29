@@ -1,3 +1,5 @@
+import { INFLUENCER_APPROVE_WARNING } from "@/features/memberShared/constants/withdrawalCopy";
+import { CashReceiptNotice } from "@/features/influencerMember/components/CashReceipt";
 import {
   INFLUENCER_REJECT_RESULT,
   INFLUENCER_RELEASE_RESULT,
@@ -104,14 +106,12 @@ export function InfluencerActionModals(props: {
       requestedAt={review.requestedAt}
       dueAt={review.dueDate}
       conditions={creatorConditions(review)}
-      warning={
-        <>
-          승인하면 쇼룸과 게시물이 바로 비공개되고 <b>되돌릴 수 없습니다</b>.
-          이름 · 휴대폰 번호 같은 본인확인 정보와 인스타그램 주소, 업무 이메일은
-          바로 파기하고, 사업자 · 정산 정보와 거래 기록은 5년 동안 따로
-          보관합니다. 소비자 계정과 소비자의 주문 내역은 그대로 남습니다.
-        </>
+      notice={
+        review.pendingCashReceipt && (
+          <CashReceiptNotice receipt={review.pendingCashReceipt} />
+        )
       }
+      warning={INFLUENCER_APPROVE_WARNING}
       onSubmit={() => approve.mutate(review.requestId, callbacks)}
     />
   ) : (

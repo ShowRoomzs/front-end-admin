@@ -23,16 +23,16 @@ import {
 
 /** 서버 칩 → 시안의 할 일 이름. 적힌 순서대로 그린다 */
 const OPERATOR_CHIPS: Record<string, string> = {
-  BRAND_TAX_INVOICE_PENDING: "수수료 세금계산서 발행",
-  OPERATOR_THREAD_UNREAD: "운영팀 채널 안 읽음",
+  BRAND_TAX_INVOICE_PENDING: "수수료 세금계산서 등록",
+  OPERATOR_THREAD_UNREAD: "운영팀 채널 답변",
 };
 const BRAND_CHIPS: Record<string, string> = {
-  SHIP_OVERDUE: "발송 기한 경과",
+  SHIP_OVERDUE: "발송 기한 지남",
   CANCEL_RESPONSE_PENDING: "취소 요청 응답 대기",
   INSPECTION_PENDING: "검수 대기",
   RESHIP_PENDING: "재발송 대기",
   SETTLEMENT_ADJUSTING: "조정 협의",
-  PRODUCT_INQUIRY_UNANSWERED: "상품 문의 미답변",
+  PRODUCT_INQUIRY_UNANSWERED: "상품 문의 답변 대기",
 };
 
 function chipPath(chip: AdminBrandPendingChip, marketId: number) {
@@ -95,22 +95,22 @@ export function brandConditions(
   return [
     {
       short: "공구",
-      label: "진행 중 공구",
+      label: "남은 공구",
       count: counts?.activeGroupBuys ?? 0,
     },
     {
       short: "계약",
-      label: "체결 전 계약",
+      label: "남은 계약",
       count: counts?.contractsBeforeConclusion ?? 0,
     },
     {
       short: "주문",
-      label: "미종결 주문",
+      label: "남은 주문",
       count: counts?.unclosedOrders ?? 0,
     },
     {
       short: "정산",
-      label: "진행 중 정산",
+      label: "남은 정산",
       count: counts?.unsettled ?? 0,
     },
   ];

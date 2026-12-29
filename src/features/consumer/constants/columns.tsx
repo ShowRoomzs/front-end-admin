@@ -60,7 +60,7 @@ export function consumerColumns(
     },
     {
       key: "task",
-      header: "확인할 일",
+      header: "처리할 일",
       render: (row) => (
         <TaskCell status={consumerStatus(row.status)} topTask={row.topTask} />
       ),

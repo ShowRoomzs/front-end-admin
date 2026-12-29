@@ -15,7 +15,7 @@ import {
 import { LINK_CLASS, PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import { useListUrlState } from "@/common/hooks/useListUrlState";
-import { objectParticle } from "@/features/groupBuy/utils/view";
+import { objectParticle, withParticle } from "@/common/utils/particle";
 import {
   HideModal,
   KeepHiddenModal,
@@ -153,7 +153,7 @@ export default function ProductManagement() {
   } else if (list.isSuccess && keyword) {
     placeholder = (
       <PanelEmpty
-        title={`「${keyword}」에 맞는 상품이 없습니다`}
+        title={`「${keyword}」${withParticle(keyword)} 맞는 상품이 없습니다`}
         action={
           <button
             type="button"
@@ -180,7 +180,7 @@ export default function ProductManagement() {
   return (
     <>
       <PageTitleBar
-        title="상품"
+        title="상품 관리"
         aside={
           <Link
             to={CATEGORY_NOTICE_PATH}

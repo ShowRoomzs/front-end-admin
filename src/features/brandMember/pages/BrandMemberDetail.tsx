@@ -1,17 +1,13 @@
 import { HistorySection } from "@/common/components/Panel/HistorySection";
 import { MemoSection } from "@/common/components/Panel/MemoSection";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
-import {
-  PanelFooterRow,
-  PanelSide,
-  PanelSideBody,
-} from "@/common/components/Panel/PanelSide";
-import { PANEL_BTN } from "@/common/components/Panel/panelStyle";
+import { PanelSide, PanelSideBody } from "@/common/components/Panel/PanelSide";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import {
   BrandActionModals,
   type BrandModalKind,
 } from "@/features/brandMember/components/BrandActionModals";
+import { BrandActions } from "@/features/brandMember/components/BrandActions";
 import { BrandHandling } from "@/features/brandMember/components/BrandHandling";
 import { BrandInfo } from "@/features/brandMember/components/BrandInfo";
 import { BrandStats } from "@/features/brandMember/components/BrandStats";
@@ -39,7 +35,7 @@ import { eventDate } from "@/features/memberShared/utils/format";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
-/** 오른쪽 칸 — 처리 → 담당자 → 메모 → 처리 이력, 맨 아래 계정 관리 */
+/** 오른쪽 칸 — 처리 → 담당자 → 메모 → 처리 이력, 맨 아래 결정 버튼 */
 function BrandSide(props: {
   detail: AdminBrandDetail;
   onOpen: (kind: BrandModalKind) => void;
@@ -54,7 +50,7 @@ function BrandSide(props: {
   return (
     <PanelSide>
       <PanelSideBody>
-        <BrandHandling detail={detail} isFull onOpen={onOpen} />
+        <BrandHandling detail={detail} isFull />
         {!isWithdrawn && (
           <ContactSection
             title="담당자"
@@ -86,17 +82,7 @@ function BrandSide(props: {
           onLoadMore={histories.onLoadMore}
         />
       </PanelSideBody>
-      {rail.currentStatus.actions.canSuspend && (
-        <PanelFooterRow label="계정 관리">
-          <button
-            type="button"
-            className={PANEL_BTN}
-            onClick={() => onOpen("suspend")}
-          >
-            이용 정지
-          </button>
-        </PanelFooterRow>
-      )}
+      <BrandActions detail={detail} isFull onOpen={onOpen} />
     </PanelSide>
   );
 }
@@ -132,7 +118,7 @@ export default function BrandMemberDetail() {
         backLabel="브랜드 목록으로"
         meta={
           <>
-            <MemberStatusText status={brandStatus(detail)} isStrong />
+            <MemberStatusText status={brandStatus(detail)} isTitle />
             {[
               detail.brandNo,
               joinedAt && `${eventDate(joinedAt)} 가입`,
