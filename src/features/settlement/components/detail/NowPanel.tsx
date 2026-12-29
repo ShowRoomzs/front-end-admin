@@ -1,0 +1,585 @@
+import { CopyButton } from "@/common/components/Panel/CopyButton";
+import { DueText } from "@/common/components/Panel/DueText";
+import {
+  KvList,
+  KvRow,
+  PanelSection,
+} from "@/common/components/Panel/PanelSide";
+import { PANEL_BTN, TEXT_OVER } from "@/common/components/Panel/panelStyle";
+import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
+import {
+  policyDaysText,
+  usePolicyValues,
+} from "@/common/hooks/usePolicyValues";
+import { useGetBrandMemberDetail } from "@/features/brandMember/hooks/useBrandMember";
+import { ORDER_LIST_PATH } from "@/features/order/constants/params";
+import {
+  BRAND_SUSPENDED,
+  CREATOR_SUSPENDED,
+  HOMETAX_URL,
+  TAX_INVOICE_UNVERIFIED,
+} from "@/features/settlement/constants/params";
+import { AmountRow } from "@/features/settlement/components/detail/Amounts";
+import type {
+  ClawbackListItem,
+  SettlementDetail,
+  TaxDocument,
+} from "@/features/settlement/types";
+import { clawbackText, isRetryOver } from "@/features/settlement/utils/board";
+import {
+  kst,
+  maskAccount,
+  md,
+  mdhm,
+  minus,
+  won,
+  ymd,
+} from "@/features/settlement/utils/format";
+import type { DetailTask } from "@/features/settlement/utils/tasks";
+import {
+  activeBlockReasons,
+  cashReceiptOf,
+  creatorInvoiceOf,
+  documentStateText,
+  isInvoiceOpen,
+} from "@/features/settlement/utils/view";
+import { THREAD_PAGE_PATH } from "@/features/thread/constants/params";
+import type { ReactNode } from "react";
+
+const small = (text: string) => (
+  <small className="ml-2 text-[12px] text-sz-n-600">{text}</small>
+);
+
+/** 환불한 주문 — 주문 관리에서 그 번호로 찾는다 */
+function OrderLink(props: { orderNumber: string | null }) {
+  const { orderNumber } = props;
+  if (!orderNumber) return <>—</>;
+  return (
+    <PanelLink
+      to={`${ORDER_LIST_PATH}?keyword=${encodeURIComponent(orderNumber)}`}
+    >
+      {orderNumber}
+    </PanelLink>
+  );
+}
+
+/** 테두리 상자 안의 이름 · 값(시안 「보낼 계좌」 · 「발행할 내용」) */
+function ValueBox(props: {
+  rows: Array<{ label: string; value: ReactNode; copy?: string | null }>;
+}) {
+  return (
+    <dl className="mt-1 rounded-[8px] border border-sz-n-300 px-3.5">
+      {props.rows.map((row) => (
+        <div
+          key={row.label}
+          className="grid min-h-[39px] grid-cols-[64px_minmax(0,1fr)] items-center gap-x-3 border-t border-sz-n-100 py-2 first:border-t-0"
+        >
+          <dt className="text-[12px] text-sz-n-600">{row.label}</dt>
+          <dd className="text-[14px] leading-[22px] tabular-nums text-sz-n-900 [overflow-wrap:anywhere]">
+            {row.value}
+            {row.copy && <CopyButton text={row.copy} />}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** 오른쪽 맨 위 「지금」 — 고른 할 일, 없으면 정산이 지금 무엇을 기다리는지 */
+export function NowPanel(props: {
+  detail: SettlementDetail;
+  task: DetailTask | null;
+  refunds: Array<ClawbackListItem>;
+  isRevealed: boolean;
+}) {
+  const { detail, task, refunds, isRevealed } = props;
+  if (!task) return <NowWaiting detail={detail} />;
+  if (task.kind === "RESEND")
+    return <NowResend detail={detail} isRevealed={isRevealed} />;
+  if (task.kind === "VERIFY")
+    return <NowVerify detail={detail} document={task.document} />;
+  if (task.kind === "RECEIPT")
+    return (
+      <PanelSection title="지금">
+        <NowTitle>현금영수증 미제출</NowTitle>
+        <KvList labelWidth={116}>
+          <KvRow label="제출 기한">
+            <DueText dueAt={task.document.dueDate} isFull />
+          </KvRow>
+          <KvRow label="발급할 금액">{won(task.document.totalAmount)}</KvRow>
+        </KvList>
+      </PanelSection>
+    );
+  if (task.kind === "CLAIM") return <NowClaim clawback={task.clawback} />;
+  return (
+    <NowInvoice detail={detail} document={task.document} refunds={refunds} />
+  );
+}
+
+/** 은행이 돌려보낸 지급 — 바뀐 계좌가 있으면 그 계좌로 보낸다 */
+function NowResend(props: { detail: SettlementDetail; isRevealed: boolean }) {
+  const { detail, isRevealed } = props;
+  const failed = detail.rail.failedPayout!;
+  const payout = detail.payouts?.rows.find(
+    (row) => row.payoutId === failed.payoutId
+  );
+  const current = payout?.currentProfileAccount;
+  const account = current?.accountNumber ? current : payout;
+  const isOver = isRetryOver(detail);
+  const isChanged =
+    !!current?.accountNumber && current.accountNumber !== payout?.accountNumber;
+  const number = account?.accountNumber;
+  return (
+    <>
+      <PanelSection title="지금">
+        <NowTitle>
+          {isOver ? `${failed.retryLimit}번 모두 지급 실패` : "지급 실패"}
+        </NowTitle>
+        <KvList labelWidth={116}>
+          <KvRow label="은행이 알려 준 사유">
+            {failed.failReason ?? failed.failCode ?? "—"}
+          </KvRow>
+          <KvRow label={isOver ? "마지막으로 실패한 때" : "실패한 때"}>
+            {mdhm(failed.failedAt)}
+          </KvRow>
+          <KvRow label="다시 보낸 횟수">
+            {failed.attempt}번
+            {small(isOver ? "더 보낼 수 없음" : `${failed.retryLimit}번까지`)}
+          </KvRow>
+        </KvList>
+      </PanelSection>
+      <PanelSection title={isOver ? "결제대행사에 요청할 내용" : "보낼 계좌"}>
+        <ValueBox
+          rows={[
+            { label: "은행", value: account?.bankName ?? "—" },
+            {
+              label: "계좌번호",
+              value: number
+                ? isRevealed
+                  ? number
+                  : maskAccount(number)
+                : "등록한 계좌 없음",
+              copy: isRevealed ? number : null,
+            },
+            {
+              label: "예금주",
+              value: (
+                <>
+                  {account?.accountHolder ?? "—"}
+                  {isChanged && small("실패한 뒤 바꾼 계좌")}
+                </>
+              ),
+            },
+            {
+              label: "금액",
+              value: won(failed.amount),
+              copy: isOver ? String(failed.amount) : null,
+            },
+          ]}
+        />
+      </PanelSection>
+    </>
+  );
+}
+
+function NowVerify(props: { detail: SettlementDetail; document: TaxDocument }) {
+  const { detail, document } = props;
+  const { data: policy } = usePolicyValues();
+  return (
+    <PanelSection title="지금">
+      <NowTitle>세금계산서 확인</NowTitle>
+      <KvList labelWidth={116}>
+        <KvRow label="제출한 때">{mdhm(document.submittedAt)}</KvRow>
+        {document.dueDate && (
+          <KvRow label="확인 기한">
+            <DueText dueAt={document.dueDate} unit="business" isFull />
+          </KvRow>
+        )}
+        <KvRow label="승인하면">
+          {policyDaysText(policy, "settlementPayoutBusinessDays")} 뒤에{" "}
+          {won(detail.rail.creatorPayoutAmount)} 지급
+        </KvRow>
+      </KvList>
+      <a
+        href={HOMETAX_URL}
+        target="_blank"
+        rel="noreferrer"
+        className={`${PANEL_BTN} mt-2`}
+      >
+        홈택스 열기 ↗
+      </a>
+    </PanelSection>
+  );
+}
+
+function NowClaim(props: { clawback: ClawbackListItem }) {
+  const { clawback } = props;
+  const fee = clawback.refundAmount - clawback.brandAmount;
+  return (
+    <PanelSection title="지금">
+      <NowTitle>브랜드에게 돌려받을 돈</NowTitle>
+      <KvList labelWidth={116}>
+        <KvRow label="환불한 주문">
+          <OrderLink orderNumber={clawback.orderNumber} />
+          {small(md(clawback.createdAt))}
+        </KvRow>
+        <KvRow label="환불 사유">{clawback.reasonLabel}</KvRow>
+        {clawback.unrecoverableReasonLabel && (
+          <KvRow label="뺄 수 없는 이유">
+            {clawback.unrecoverableReasonLabel}
+          </KvRow>
+        )}
+      </KvList>
+      <div className="mt-2.5">
+        <AmountRow label="환불 금액" value={won(clawback.refundAmount)} />
+        {fee > 0 && (
+          <AmountRow label="돌려받는 결제 수수료" value={minus(fee)} />
+        )}
+        <AmountRow
+          isTotal
+          label="청구할 금액"
+          value={won(clawback.brandAmount)}
+        />
+      </div>
+    </PanelSection>
+  );
+}
+
+/** 수수료 · 수정세금계산서 발행 전 — 홈택스에 넣을 값을 복사한다 */
+function NowInvoice(props: {
+  detail: SettlementDetail;
+  document: TaxDocument;
+  refunds: Array<ClawbackListItem>;
+}) {
+  const { detail, document, refunds } = props;
+  const isCredit = document.type === "BRAND_TAX_INVOICE_CREDIT";
+  // 서버의 공급받는자는 이 문서에서 운영사 정보라 브랜드 회원 정보를 쓴다
+  const { data: brand } = useGetBrandMemberDetail(detail.overview.marketId);
+  const number = brand?.businessInfo.businessRegistrationNumber;
+  const email = brand?.settlementInfo.taxEmail;
+  const original = detail.taxDocuments.find(
+    (doc) => doc.type === "BRAND_TAX_INVOICE"
+  );
+  // 어느 환불의 수정세금계산서인지 서버가 알려 주지 않는다 — 환불이 하나일 때만 적는다
+  const refund = isCredit && refunds.length === 1 ? refunds[0] : null;
+  const amount = (value: number) => (isCredit ? minus(value) : won(value));
+  const copyAmount = (value: number) =>
+    `${isCredit ? "-" : ""}${Math.abs(value)}`;
+  return (
+    <>
+      <PanelSection title="지금">
+        <NowTitle>
+          {isCredit ? "수정세금계산서 발행 전" : "수수료 세금계산서 발행 전"}
+        </NowTitle>
+        <KvList labelWidth={116}>
+          {refund && (
+            <KvRow label="환불한 주문">
+              <OrderLink orderNumber={refund.orderNumber} />
+              {small(md(refund.createdAt))}
+            </KvRow>
+          )}
+          {isCredit && (
+            <KvRow label="돌려준 수수료">
+              {won(Math.abs(document.totalAmount))}
+            </KvRow>
+          )}
+          <KvRow label="발행 기한">
+            {document.dueDate ? (
+              <DueText dueAt={document.dueDate} isFull />
+            ) : (
+              "—"
+            )}
+          </KvRow>
+        </KvList>
+        <a
+          href={HOMETAX_URL}
+          target="_blank"
+          rel="noreferrer"
+          className={`${PANEL_BTN} mt-2`}
+        >
+          홈택스 열기 ↗
+        </a>
+      </PanelSection>
+      <PanelSection title="발행할 내용">
+        <ValueBox
+          rows={[
+            {
+              label: "공급받는자",
+              value: number ?? "—",
+              copy: number,
+            },
+            { label: "이메일", value: email ?? "등록한 값 없음", copy: email },
+            ...(isCredit
+              ? [
+                  { label: "사유", value: "공급가액 변동" },
+                  ...(refund
+                    ? [
+                        {
+                          label: "작성일자",
+                          value: (
+                            <>
+                              {ymd(refund.createdAt)}
+                              {small("환불한 날")}
+                            </>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]
+              : [{ label: "품목", value: "결제 수수료", copy: "결제 수수료" }]),
+            {
+              label: "공급가액",
+              value: amount(document.supplyAmount),
+              copy: copyAmount(document.supplyAmount),
+            },
+            {
+              label: "세액",
+              value: amount(document.vatAmount),
+              copy: copyAmount(document.vatAmount),
+            },
+            ...(isCredit && original?.issuedDate
+              ? [
+                  {
+                    label: "비고",
+                    value: ymd(original.issuedDate),
+                    copy: ymd(original.issuedDate),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </PanelSection>
+    </>
+  );
+}
+
+/** 할 일이 없을 때 — 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 */
+function NowWaiting(props: { detail: SettlementDetail }) {
+  const { detail } = props;
+  const { rail, adjustment, overview, status, history } = detail;
+  const { data: policy } = usePolicyValues();
+  const payoutDays = policyDaysText(policy, "settlementPayoutBusinessDays");
+
+  if (status === "REVIEWING") {
+    const recalculated = history.find(
+      (row) => row.eventType === "RECALCULATED"
+    );
+    return (
+      <PanelSection title="지금">
+        <NowTitle>금액 확인 중</NowTitle>
+        <KvList labelWidth={116}>
+          <KvRow label="확인 마감">{mdhm(rail.reviewDueAt)}까지</KvRow>
+          <KvRow label="요청이 없으면">자동 확정, {payoutDays} 뒤 지급</KvRow>
+          {recalculated && (
+            <KvRow label="다시 확인하는 사유">
+              {recalculated.detail ??
+                `${md(recalculated.occurredAt)}에 환불이 있어 금액을 다시 계산`}
+            </KvRow>
+          )}
+        </KvList>
+      </PanelSection>
+    );
+  }
+
+  if (status === "ADJUSTING" && adjustment) {
+    const latest = [...adjustment.proposals].sort((a, b) => b.seq - a.seq)[0];
+    const responder =
+      latest?.status === "PENDING"
+        ? latest.proposerType === "SELLER"
+          ? overview.showroomName
+          : overview.brandName
+        : null;
+    const isToday = kst(adjustment.deadlineAt).isSame(
+      kst(new Date().toISOString()),
+      "day"
+    );
+    return (
+      <PanelSection title="지금">
+        <NowTitle>리워드 조정 협의 중</NowTitle>
+        <KvList labelWidth={116}>
+          {responder && <KvRow label="답할 쪽">{responder}</KvRow>}
+          <KvRow label="합의 기한">
+            <span
+              className={
+                isToday ? "font-semibold text-sz-warning-text" : undefined
+              }
+            >
+              {isToday
+                ? `오늘 ${kst(adjustment.deadlineAt).format("HH:mm")}까지`
+                : `${mdhm(adjustment.deadlineAt)}까지`}
+            </span>
+          </KvRow>
+          <KvRow label="합의가 없으면">
+            원래 금액으로 확정, {payoutDays} 뒤 지급
+          </KvRow>
+          {adjustment.threadId && (
+            <KvRow label="대화">
+              <PanelLink
+                to={`${THREAD_PAGE_PATH}?threadId=${adjustment.threadId}`}
+              >
+                이슈
+              </PanelLink>
+            </KvRow>
+          )}
+        </KvList>
+      </PanelSection>
+    );
+  }
+
+  const rowOf = (payee: "BRAND" | "CREATOR") =>
+    detail.payouts?.rows.find((row) => row.payee === payee);
+  const brandPaidAt = rowOf("BRAND")?.paidAt ?? null;
+  const creatorPaidAt = rowOf("CREATOR")?.paidAt ?? null;
+
+  if (status === "PAID") {
+    const receipt = cashReceiptOf(detail);
+    const isSplit =
+      brandPaidAt && creatorPaidAt && md(brandPaidAt) !== md(creatorPaidAt);
+    return (
+      <PanelSection title="지금">
+        <NowTitle>지급 완료</NowTitle>
+        <KvList labelWidth={116}>
+          {isSplit ? (
+            <>
+              <KvRow label="브랜드 지급">{md(brandPaidAt)} 완료</KvRow>
+              <KvRow label="인플루언서 지급">{md(creatorPaidAt)} 완료</KvRow>
+            </>
+          ) : (
+            <KvRow label="지급한 날">{md(rail.paidAt)}</KvRow>
+          )}
+          <KvRow label="확정한 날">{md(rail.confirmedAt)}</KvRow>
+          {receipt && (
+            <KvRow label="현금영수증">{documentStateText(receipt)}</KvRow>
+          )}
+        </KvList>
+      </PanelSection>
+    );
+  }
+
+  const reasons = activeBlockReasons(detail);
+  const isSuspended = reasons.some(
+    ({ code }) => code === BRAND_SUSPENDED || code === CREATOR_SUSPENDED
+  );
+  const others = reasons.filter(
+    ({ code }) =>
+      code !== TAX_INVOICE_UNVERIFIED &&
+      code !== BRAND_SUSPENDED &&
+      code !== CREATOR_SUSPENDED
+  );
+  const invoice = creatorInvoiceOf(detail);
+  const isWaitingInvoice = isInvoiceOpen(invoice?.status);
+  const isRejected = invoice?.status === "REJECTED";
+  const isStopped = isSuspended || others.length > 0;
+  return (
+    <PanelSection title="지금">
+      <NowTitle>
+        {isStopped
+          ? "지급 멈춤"
+          : isRejected
+            ? "세금계산서를 다시 기다리는 중"
+            : isWaitingInvoice
+              ? "세금계산서를 기다리는 중"
+              : "지급 예정"}
+      </NowTitle>
+      <KvList labelWidth={116}>
+        {isSuspended && (
+          <>
+            <KvRow label="멈춘 이유">
+              <span className={TEXT_OVER}>
+                {rail.suspensionPayee === "CREATOR" ? "인플루언서" : "브랜드"}{" "}
+                계정 정지
+              </span>
+              {rail.suspensionReasonLabel && ` · ${rail.suspensionReasonLabel}`}
+            </KvRow>
+            {(rail.suspendedByName || rail.suspendedAt) && (
+              <KvRow label="정지한 때">
+                {[
+                  rail.suspendedAt && mdhm(rail.suspendedAt),
+                  rail.suspendedByName,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </KvRow>
+            )}
+            <KvRow label="정지가 풀리면">다음 영업일에 자동으로 지급</KvRow>
+          </>
+        )}
+        {others.map((reason) => (
+          <KvRow key={reason.code} label="멈춘 이유">
+            {reason.label}
+          </KvRow>
+        ))}
+        {isRejected && invoice && (
+          <KvRow label="반려 사유">
+            {invoice.rejectReason ?? invoice.rejectReasonLabel ?? "—"}
+          </KvRow>
+        )}
+        {isWaitingInvoice && !isRejected && invoice?.dueDate && (
+          <KvRow label="제출 기한">
+            <DueText dueAt={invoice.dueDate} isFull />
+          </KvRow>
+        )}
+        {brandPaidAt ? (
+          <KvRow label="브랜드 지급">{md(brandPaidAt)} 완료</KvRow>
+        ) : (
+          !isStopped && (
+            <KvRow label={isWaitingInvoice ? "브랜드 지급" : "지급하는 날"}>
+              {md(rail.payoutDueDate)}
+            </KvRow>
+          )
+        )}
+        {isWaitingInvoice && (
+          <KvRow label="인플루언서 지급">
+            세금계산서를 승인하고 {payoutDays} 뒤
+          </KvRow>
+        )}
+        <KvRow label="확정한 날">{md(rail.confirmedAt)}</KvRow>
+      </KvList>
+    </PanelSection>
+  );
+}
+
+/** 「지급 뒤 환불」 — 이 정산에서 나간 환불과, 이 정산에서 뺀 앞선 환불 */
+export function RefundSection(props: {
+  detail: SettlementDetail;
+  refunds: Array<ClawbackListItem>;
+}) {
+  const { detail, refunds } = props;
+  const rows = [
+    ...refunds.map((row) => ({
+      number: row.clawbackNumber,
+      order: row.orderNumber,
+      amount: row.brandAmount,
+      text:
+        row.brandStatus === "APPLIED" && row.appliedSettlementNumber
+          ? `${row.appliedSettlementNumber}에서 뺌`
+          : clawbackText(row),
+    })),
+    ...detail.clawbacksApplied.map((row) => ({
+      number: row.clawbackNumber,
+      order: row.orderNumber,
+      amount: row.brandAmount,
+      text: "이 정산에서 뺌",
+    })),
+  ];
+  if (rows.length === 0) return null;
+  return (
+    <PanelSection title="지급 뒤 환불">
+      {rows.map((row) => (
+        <div
+          key={`${row.number}-${row.text}`}
+          className="border-t border-sz-n-100 py-1 first-of-type:border-t-0"
+        >
+          <KvList labelWidth={116}>
+            <KvRow label="차감번호">{row.number}</KvRow>
+            <KvRow label="환불한 주문">
+              <OrderLink orderNumber={row.order} />
+            </KvRow>
+            <KvRow label="돌려받을 금액">{won(row.amount)}</KvRow>
+            <KvRow label="지금">{row.text}</KvRow>
+          </KvList>
+        </div>
+      ))}
+    </PanelSection>
+  );
+}
