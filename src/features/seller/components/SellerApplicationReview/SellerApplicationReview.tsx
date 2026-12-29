@@ -1,32 +1,29 @@
-import { formatDateTimeShort } from "@/common/utils/formatDate";
+import { formatEventTime, type DueInfo } from "@/common/utils/dueText";
 import DocumentReader from "@/features/review/components/document/DocumentReader";
 import DocumentThumb, {
   DocumentMissing,
 } from "@/features/review/components/document/DocumentThumb";
 import { DueLabel } from "@/common/components/Panel/DueText";
+import { PanelMain } from "@/common/components/Panel/SplitPanel";
 import {
-  PreviousRejectionNote,
-  ReviewBody,
-  ReviewColumns,
+  PanelSection,
+  PanelSide,
+  PanelSideBody,
+} from "@/common/components/Panel/PanelSide";
+import { PanelLink } from "@/common/components/Panel/StatusBlocks";
+import {
+  PreviousRejectionSection,
+  ReviewActions,
   ReviewFields,
   ReviewHead,
   ReviewHistory,
-  ReviewNote,
   ReviewReason,
-  ReviewSection,
-  ReviewStatusChip,
   type ReviewField,
   type ReviewHistoryItem,
 } from "@/features/review/components/ReviewParts";
-import {
-  REVIEW_BTN,
-  REVIEW_BTN_DANGER,
-  REVIEW_BTN_PRIMARY,
-} from "@/features/review/constants/style";
 import type { useReviewNavigation } from "@/features/review/hooks/useReviewNavigation";
 import { useReviewProcess } from "@/features/review/hooks/useReviewProcess";
 import type { ReviewDocument, ReviewTab } from "@/features/review/types";
-import type { DueInfo } from "@/common/utils/dueText";
 import ApplicationApprovalModal from "@/features/seller/components/ApplicationApprovalModal/ApplicationApprovalModal";
 import ApplicationRejectionModal from "@/features/seller/components/ApplicationRejectionModal/ApplicationRejectionModal";
 import { SELLER_REJECTION_REASON_LABELS } from "@/features/seller/constants/params";
@@ -41,7 +38,6 @@ import {
   type SellerRegistrationInfo,
 } from "@/features/seller/services/sellerService";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 
 /** 통신판매업신고증 없이 신청할 수 있는 사업자 구분 — 서버 값이 평문이다 */
 const SIMPLIFIED_TAXPAYER = "간이과세자";
@@ -81,7 +77,7 @@ function toHistory(
   return items.reverse();
 }
 
-/** 오른쪽 신청 내용 — 신청 하나 */
+/** 가운데 신청 내용과 오른쪽 확인할 것 — 신청 하나 */
 export default function SellerApplicationReview(props: {
   detail: SellerRegistrationDetailInfo;
   /** 왼쪽 목록에 있는 같은 신청 */
@@ -133,49 +129,55 @@ export default function SellerApplicationReview(props: {
 
   const isPending = detail.status === "PENDING";
   const code = `BRD-${detail.applicationId}`;
-  const submitted = `${formatDateTimeShort(detail.applicationDate)} 신청`;
-  const processed = `${formatDateTimeShort(detail.processedDate)} ${detail.status === "APPROVED" ? "승인" : "반려"}`;
+  const submitted = `${formatEventTime(detail.applicationDate)} 신청`;
 
   if (detail.status === "REJECTED") {
     return (
       <>
-        <ReviewHead
-          name={detail.marketName}
-          chip={<ReviewStatusChip tone="closed">반려</ReviewStatusChip>}
-          meta={join(code, submitted, processed, detail.processorLoginId)}
-        />
-        <ReviewBody>
-          <ReviewNote>
-            신청 정보와 제출 서류는 반려와 함께 파기했습니다. 사업자등록번호는
-            되돌릴 수 없는 값으로만 1년 보관하고, 같은 번호로 다시 신청하면
-            「이전 반려」로 표시합니다.
-          </ReviewNote>
-          {detail.rejectionReason && (
+        <PanelMain hasLeftLine>
+          <ReviewHead
+            name={detail.marketName}
+            status={detail.status}
+            meta={[code, submitted]}
+          />
+          <PanelSideBody>
             <ReviewReason
-              label="반려 사유"
               reason={
-                SELLER_REJECTION_REASON_LABELS[detail.rejectionReason] ??
-                detail.rejectionReason
+                (detail.rejectionReason &&
+                  SELLER_REJECTION_REASON_LABELS[detail.rejectionReason]) ??
+                detail.rejectionReason ??
+                "사유 없음"
+              }
+              note={
+                <>
+                  신청 정보와 제출 서류는 반려와 함께 파기했습니다.
+                  사업자등록번호는 되돌릴 수 없는 값으로만 1년 보관하고, 같은
+                  번호로 다시 신청하면 「이전 반려」로 표시합니다.
+                </>
               }
             >
               {detail.rejectionReasonDetail}
             </ReviewReason>
-          )}
-          <ReviewSection title="남은 정보">
-            <ReviewFields
-              fields={[
-                { label: "브랜드명", value: detail.marketName },
-                { label: "신청번호", value: code },
-                { label: "통지", value: "이메일로 반려 사유 전달" },
-                {
-                  label: "다시 신청",
-                  value: "같은 이메일로 바로 가능 · 새 신청으로 접수",
-                },
-              ]}
-            />
-          </ReviewSection>
-          <ReviewHistory items={toHistory(detail)} />
-        </ReviewBody>
+            <PanelSection title="남은 정보">
+              <ReviewFields
+                fields={[
+                  { label: "브랜드명", value: detail.marketName },
+                  { label: "신청번호", value: code },
+                  { label: "통지", value: "이메일로 반려 사유 전달" },
+                  {
+                    label: "다시 신청",
+                    value: "같은 이메일로 바로 가능 · 새 신청으로 접수",
+                  },
+                ]}
+              />
+            </PanelSection>
+          </PanelSideBody>
+        </PanelMain>
+        <PanelSide>
+          <PanelSideBody>
+            <ReviewHistory items={toHistory(detail)} />
+          </PanelSideBody>
+        </PanelSide>
       </>
     );
   }
@@ -195,7 +197,6 @@ export default function SellerApplicationReview(props: {
       key: "mailOrderLicense",
       label: "통신판매업신고증",
       url: detail.mailOrderLicenseImageUrl,
-      missingNote: isSimplified ? SIMPLIFIED_TAXPAYER : undefined,
     },
     { key: "bankBook", label: "통장 사본", url: detail.bankBookImageUrl },
   ];
@@ -230,98 +231,59 @@ export default function SellerApplicationReview(props: {
 
   return (
     <>
-      <ReviewHead
-        name={detail.marketName}
-        chip={
-          isPending ? undefined : (
-            <ReviewStatusChip tone="approved">승인</ReviewStatusChip>
-          )
-        }
-        meta={
-          isPending ? (
-            <>
-              {join(code, submitted)}
-              {deadline && (
-                <>
-                  {" · "}
-                  <DueLabel due={deadline} />
-                </>
-              )}
-            </>
-          ) : (
-            join(code, submitted, processed, detail.processorLoginId)
-          )
-        }
-        actions={
-          isPending ? (
-            <>
-              <button
-                type="button"
-                className={REVIEW_BTN_DANGER}
-                onClick={() => setDialog("reject")}
-              >
-                반려
-              </button>
-              <button
-                type="button"
-                className={REVIEW_BTN_PRIMARY}
-                onClick={() => setDialog("approve")}
-              >
-                승인
-              </button>
-            </>
-          ) : (
-            row?.marketId && (
-              <Link to={`/market/list/${row.marketId}`} className={REVIEW_BTN}>
-                브랜드 상세 보기
-              </Link>
-            )
-          )
-        }
-      />
-
-      {documentIndex !== null ? (
-        <DocumentReader
-          documents={documents}
-          index={documentIndex}
-          onIndexChange={setDocumentIndex}
-          compareFields={compareFields}
-          onClose={() => setDocumentIndex(null)}
-          isPaused={dialog !== null}
+      <PanelMain hasLeftLine>
+        <ReviewHead
+          name={detail.marketName}
+          status={detail.status}
+          meta={[
+            code,
+            submitted,
+            isPending && deadline && <DueLabel due={deadline} />,
+            isPending &&
+              !!detail.previousRejections?.length &&
+              `이전 반려 ${detail.previousRejections.length}건`,
+            !isPending && row?.marketId && (
+              <PanelLink to={`/market/list/${row.marketId}`}>
+                브랜드 상세
+              </PanelLink>
+            ),
+          ]}
         />
-      ) : (
-        <ReviewBody>
-          <PreviousRejectionNote rejections={detail.previousRejections} />
-          <ReviewSection title="제출 서류" note={`${documents.length}종`}>
-            <div className="grid grid-cols-3 gap-4">
-              {slots.map((slot) => {
-                const index = documents.findIndex(
-                  (document) => document.key === slot.key
-                );
-                return index < 0 ? (
-                  <DocumentMissing
-                    key={slot.key}
-                    name={slot.label}
-                    note={slot.missingNote}
-                  />
-                ) : (
-                  <DocumentThumb
-                    key={slot.key}
-                    ref={(element) => {
-                      thumbRefs.current[index] = element;
-                    }}
-                    document={documents[index]}
-                    onOpen={() => {
-                      openedFromRef.current = index;
-                      setDocumentIndex(index);
-                    }}
-                  />
-                );
-              })}
-            </div>
-          </ReviewSection>
-          <ReviewColumns>
-            <ReviewSection title="사업자 정보">
+        {documentIndex !== null ? (
+          <DocumentReader
+            documents={documents}
+            index={documentIndex}
+            onIndexChange={setDocumentIndex}
+            onClose={() => setDocumentIndex(null)}
+            isPaused={dialog !== null}
+          />
+        ) : (
+          <PanelSideBody>
+            <PanelSection title="제출 서류">
+              <div className="grid grid-cols-3 gap-3 pt-1">
+                {slots.map((slot) => {
+                  const index = documents.findIndex(
+                    (document) => document.key === slot.key
+                  );
+                  return index < 0 ? (
+                    <DocumentMissing key={slot.key} name={slot.label} />
+                  ) : (
+                    <DocumentThumb
+                      key={slot.key}
+                      ref={(element) => {
+                        thumbRefs.current[index] = element;
+                      }}
+                      document={documents[index]}
+                      onOpen={() => {
+                        openedFromRef.current = index;
+                        setDocumentIndex(index);
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </PanelSection>
+            <PanelSection title="사업자 정보">
               <ReviewFields
                 fields={[
                   { label: "사업자 구분", value: detail.businessType },
@@ -351,32 +313,52 @@ export default function SellerApplicationReview(props: {
                   { label: "사업장 주소", value: address },
                 ]}
               />
-            </ReviewSection>
-            <div className="flex flex-col gap-3.5">
-              <ReviewSection title="정산 계좌">
-                <ReviewFields fields={accountFields} />
-              </ReviewSection>
-              <ReviewSection title="기본 정보">
-                <ReviewFields
-                  fields={[
-                    {
-                      label: "담당자",
-                      value: join(
-                        detail.sellerName ?? row?.name,
-                        row?.phoneNumber
-                      ),
-                    },
-                    { label: "고객센터 전화", value: detail.csNumber },
-                    { label: "계정 이메일", value: detail.email },
-                    { label: "세금계산서 이메일", value: detail.taxEmail },
-                  ]}
-                />
-              </ReviewSection>
-            </div>
-          </ReviewColumns>
-          <ReviewHistory items={toHistory(detail)} />
-        </ReviewBody>
-      )}
+            </PanelSection>
+            <PreviousRejectionSection rejections={detail.previousRejections} />
+          </PanelSideBody>
+        )}
+      </PanelMain>
+
+      <PanelSide>
+        {documentIndex !== null ? (
+          <PanelSideBody key="compare">
+            <PanelSection title="서류와 비교할 신청 내용">
+              <ReviewFields
+                fields={compareFields[documents[documentIndex].key] ?? []}
+              />
+            </PanelSection>
+          </PanelSideBody>
+        ) : (
+          <PanelSideBody key="info">
+            <PanelSection title="정산 계좌">
+              <ReviewFields fields={accountFields} />
+            </PanelSection>
+            <PanelSection title="기본 정보">
+              <ReviewFields
+                fields={[
+                  {
+                    label: "담당자",
+                    value: join(
+                      detail.sellerName ?? row?.name,
+                      row?.phoneNumber
+                    ),
+                  },
+                  { label: "고객센터", value: detail.csNumber },
+                  { label: "이메일", value: detail.email },
+                  { label: "세금계산서", value: detail.taxEmail },
+                ]}
+              />
+            </PanelSection>
+            <ReviewHistory items={toHistory(detail)} />
+          </PanelSideBody>
+        )}
+        {isPending && (
+          <ReviewActions
+            onReject={() => setDialog("reject")}
+            onApprove={() => setDialog("approve")}
+          />
+        )}
+      </PanelSide>
 
       {dialog === "approve" && (
         <ApplicationApprovalModal

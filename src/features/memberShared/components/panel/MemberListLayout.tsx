@@ -18,6 +18,7 @@ import {
 } from "@/common/components/Panel/PanelToolbar";
 import { PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
+import { withParticle } from "@/common/utils/particle";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 
@@ -110,7 +111,7 @@ export function MemberListLayout<R, T extends string, S extends string>(
   } else if (query.isSuccess && keyword) {
     placeholder = (
       <PanelEmpty
-        title={`「${keyword}」와 맞는 ${title}가 없습니다`}
+        title={`「${keyword}」${withParticle(keyword)} 맞는 ${title}가 없습니다`}
         action={
           <button
             type="button"

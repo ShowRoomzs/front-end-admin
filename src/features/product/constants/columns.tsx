@@ -87,13 +87,13 @@ export function productColumns(sortType: ProductListSortType): Array<Column> {
     {
       key: "due",
       header: "기한",
-      width: 82,
+      width: 76,
       render: renderDue,
     },
     {
       key: "groupBuy",
       header: "공구",
-      width: 68,
+      width: 78,
       render: (row) =>
         row.groupBuyStatus === "NOT_CONNECTED" ? (
           <span className={TEXT_QUIET}>없음</span>
@@ -103,7 +103,7 @@ export function productColumns(sortType: ProductListSortType): Array<Column> {
     },
     {
       key: "last",
-      width: 106,
+      width: 96,
       align: "right",
       ...LAST_COLUMN[sortType],
     },

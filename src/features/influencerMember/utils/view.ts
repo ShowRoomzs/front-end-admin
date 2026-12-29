@@ -102,15 +102,15 @@ export function creatorConditions(
   return [
     {
       short: "공구",
-      label: "끝나지 않은 공구",
+      label: "남은 공구",
       count: counts?.unfinishedGroupBuys ?? 0,
     },
     {
       short: "계약",
-      label: "끝나지 않은 계약",
+      label: "남은 계약",
       count: counts?.unfinishedContracts ?? 0,
     },
-    { short: "정산", label: "지급 전 정산", count: counts?.unsettled ?? 0 },
+    { short: "정산", label: "남은 정산", count: counts?.unsettled ?? 0 },
   ];
 }
 

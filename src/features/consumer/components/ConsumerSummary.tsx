@@ -40,6 +40,7 @@ import {
 import { MemberStatusText } from "@/features/memberShared/components/panel/memberCells";
 import {
   FactSection,
+  MemberActions,
   Sub,
   type MemberFact,
 } from "@/features/memberShared/components/panel/MemberSections";
@@ -170,7 +171,7 @@ export function ConsumerSummary(props: {
     facts.push(
       { label: "누적 구매액", value: won(judgement.purchaseAmount) },
       {
-        label: "반품 · 교환",
+        label: "반품·교환",
         value: `${(judgement.claimOrderCount ?? 0).toLocaleString()}건`,
         sub:
           !!judgement.claimOrderCount &&
@@ -202,11 +203,11 @@ export function ConsumerSummary(props: {
         }
       />
       <PanelSideBody key={userId}>
-        <ConsumerHandling detail={detail} onRelease={onRelease} />
+        <ConsumerHandling detail={detail} />
         {!isWithdrawn && (
           <>
             <ConsumerIdentitySummary detail={detail} keyword={keyword} />
-            <MemberTaskSection title="운영팀이 할 일" tasks={tasks.operator} />
+            <MemberTaskSection title="처리할 일" tasks={tasks.operator} />
             <MemberTaskSection
               title="브랜드가 할 일"
               tasks={tasks.counterpart}
@@ -225,6 +226,9 @@ export function ConsumerSummary(props: {
         )}
         <FactSection facts={facts} />
       </PanelSideBody>
+      <MemberActions
+        onRelease={detail.statusCard.actions.canRelease ? onRelease : undefined}
+      />
     </PanelSide>
   );
 }

@@ -1,3 +1,4 @@
+import { WITHDRAWN_BUSINESS_NOTE } from "@/features/memberShared/constants/withdrawalCopy";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import {
   InfoArea,
@@ -41,7 +42,7 @@ function Delivery({ policy }: { policy: AdminBrandDeliveryPolicy }) {
           : `${extras.map((fee) => won(fee ?? 0)).join(" · ")} 추가`}
       </InfoRow>
       <InfoRow label="발송 기한">
-        공구 마감 후 {policy.shipLeadBusinessDays}영업일
+        공구 종료 후 {policy.shipLeadBusinessDays}영업일
         {change && change.previousDays !== null && (
           <small>
             {" "}
@@ -66,7 +67,7 @@ export function BrandInfo({ detail }: { detail: AdminBrandDetail }) {
             사업자 · 정산 정보
           </h3>
           <p className="py-1 text-[13px] leading-5 text-sz-n-600">
-            5년 동안 따로 보관한 뒤 파기합니다. 이 화면에서는 볼 수 없습니다.
+            {WITHDRAWN_BUSINESS_NOTE}
           </p>
         </section>
         {deliveryPolicy && <Delivery policy={deliveryPolicy} />}

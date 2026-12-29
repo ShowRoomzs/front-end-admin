@@ -79,11 +79,13 @@ export function PanelSection(props: {
 
 const KV_COLUMNS = {
   92: "grid-cols-[92px_minmax(0,1fr)]",
+  // 신청 심사(02 · 03 · 05) — 줄 높이 30
+  104: "grid-cols-[104px_minmax(0,1fr)] [&>*]:py-[5px]",
   116: "grid-cols-[116px_minmax(0,1fr)]",
   128: "grid-cols-[128px_minmax(0,1fr)]",
 } as const;
 
-/** 시안 `.kv0` — 이름 · 값 두 열. 이름 폭은 요약 92 · 상세 오른쪽 116 · 상세 왼쪽 128 */
+/** 시안 `.kv0` — 이름 · 값 두 열. 이름 폭은 요약 92 · 심사 104 · 상세 오른쪽 116 · 상세 왼쪽 128 */
 export function KvList(props: {
   labelWidth?: keyof typeof KV_COLUMNS;
   children: ReactNode;
@@ -138,7 +140,7 @@ export function PanelActions(props: {
 /** 시안 13 · 15 · 18 `.sd .ac` — 상세 화면 오른쪽 칸 맨 아래 「계정 관리 [이용 정지]」(60px) */
 export function PanelFooterRow(props: { label: string; children: ReactNode }) {
   return (
-    <div className="flex h-[60px] shrink-0 items-center justify-between border-t border-sz-n-200 px-5 text-[13px] font-semibold text-sz-n-900">
+    <div className="flex h-[60px] shrink-0 items-center justify-between border-t border-sz-n-200 px-5 text-[13px] font-semibold text-sz-n-900 [&_button]:min-w-[92px]">
       {props.label}
       {props.children}
     </div>

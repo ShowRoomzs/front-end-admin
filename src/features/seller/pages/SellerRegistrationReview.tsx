@@ -4,10 +4,10 @@ import {
   resolveReviewTab,
   useReviewNavigation,
 } from "@/features/review/hooks/useReviewNavigation";
-import type { ReviewListRow } from "@/features/review/components/ReviewList";
 import ReviewListPane, {
   ReviewDetailEmpty,
   ReviewDetailStatus,
+  type ReviewListRow,
 } from "@/features/review/components/ReviewListPane";
 import ReviewShell from "@/features/review/components/ReviewShell";
 import type { ReviewTab } from "@/features/review/types";
@@ -43,7 +43,7 @@ const isPending = (item: SellerRegistrationInfo) => item.status === "PENDING";
 const getSubmittedAt = (item: SellerRegistrationInfo) => item.createdAt;
 const getProcessedAt = (item: SellerRegistrationInfo) => item.processedAt;
 
-/** 브랜드 입점 심사(시안 02) — 왼쪽 신청 목록과 오른쪽 신청 내용이 한 화면이다 */
+/** 브랜드 입점 신청(시안 02) — 신청 목록 · 신청 내용 · 확인할 것이 한 화면이다 */
 export default function SellerRegistrationReview() {
   const navigation = useReviewNavigation(BASE_PATH);
   const { selectedId, requestedTab, keyword, go } = navigation;
@@ -75,15 +75,16 @@ export default function SellerRegistrationReview() {
       processed: pending
         ? null
         : `${formatMonthDay(item.processedAt)} ${item.status === "APPROVED" ? "승인" : "반려"}`,
-      meta:
+      meta: [
         item.status === "REJECTED" ? "정보 파기됨" : (item.businessType ?? "—"),
-      date: `${formatSubmittedDate(item.createdAt, pending)} 신청`,
+        `${formatSubmittedDate(item.createdAt, pending)} 신청`,
+      ],
     };
   };
 
   return (
     <ReviewShell
-      title="브랜드 입점 심사"
+      title="브랜드 입점 신청"
       searchLabel="브랜드명"
       keyword={keyword}
       onSearch={(next) => go(null, { status: tab, keyword: next })}

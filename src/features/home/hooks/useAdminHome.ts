@@ -17,7 +17,7 @@ export function useGetAdminHome() {
   });
 }
 
-/** 판매 중인 공구 — 공구 목록의 진행중 탭에서 끝나는 날이 가까운 5건 */
+/** 판매 중인 공구 — 공구 목록의 판매 중 탭에서 끝나는 날이 가까운 5건 */
 export function useGetOnSaleGroupBuys() {
   return useQuery({
     queryKey: [HOME_QUERY_KEYS.ON_SALE],

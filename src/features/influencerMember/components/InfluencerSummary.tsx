@@ -1,3 +1,4 @@
+import { InfluencerActions } from "@/features/influencerMember/components/InfluencerActions";
 import { MemoSection } from "@/common/components/Panel/MemoSection";
 import type { FromListState } from "@/common/components/Panel/PageTitleBar";
 import {
@@ -84,7 +85,6 @@ export function InfluencerSummary(props: {
         <InfluencerHandling
           detail={detail}
           connectedCount={operations?.connectedBrandCount}
-          onOpen={onOpen}
         />
         {!isWithdrawn && <InfluencerContact detail={detail} />}
         {(!isWithdrawn || memoTotal > 0) && (
@@ -95,7 +95,7 @@ export function InfluencerSummary(props: {
             onCreate={isWithdrawn ? undefined : createMemo.mutateAsync}
           />
         )}
-        <MemberTaskSection title="운영팀이 할 일" tasks={tasks.operator} />
+        <MemberTaskSection title="처리할 일" tasks={tasks.operator} />
         <MemberTaskSection
           title="인플루언서가 할 일"
           tasks={tasks.counterpart}
@@ -126,6 +126,7 @@ export function InfluencerSummary(props: {
           ]}
         />
       </PanelSideBody>
+      <InfluencerActions detail={detail} onOpen={onOpen} />
     </PanelSide>
   );
 }

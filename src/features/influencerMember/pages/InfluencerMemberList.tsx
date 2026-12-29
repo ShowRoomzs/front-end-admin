@@ -68,7 +68,7 @@ export default function InfluencerMemberList() {
       <MemberListLayout
         title="인플루언서"
         searchPlaceholder="쇼룸명 · 번호 · 이메일"
-        searchHint="입점 심사 중인 인플루언서는 입점 관리에서 찾습니다"
+        searchHint="입점 심사 중인 인플루언서는 「인플루언서 입점 신청」에서 찾습니다"
         params={params}
         onChangeParams={setParams}
         tabs={memberTabs(list.data?.summary)}
