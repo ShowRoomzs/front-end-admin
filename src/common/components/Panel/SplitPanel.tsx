@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * 판을 나누는 폭(DS 14장)
  * - `single` 표 하나
  * - `side` 표 + 요약 360
- * - `three` 목록 320 + 내용 + 확인 360(신청을 하나씩 처리하는 화면)
+ * - `three` 목록 320 + 내용 + 확인 360(신청을 하나씩 처리하는 화면 · 약관). 창 폭 1350 아래에서는 280 · 320
  * - `editor` 목록 520 + 쓰는 칸(공지 · FAQ)
  * - `list` 목록 320 + 내용(약관 · 채널)
  * - `detail` 상세 + 요약 400
@@ -16,10 +16,11 @@ export type SplitPanelLayout =
 const COLUMNS: Record<SplitPanelLayout, string> = {
   single: "min-w-[720px] grid-cols-[minmax(0,1fr)]",
   side: "min-w-[962px] grid-cols-[minmax(0,1fr)_360px]",
-  three: "min-w-[1062px] grid-cols-[320px_minmax(0,1fr)_360px]",
+  three:
+    "min-w-[962px] grid-cols-[280px_minmax(0,1fr)_320px] min-[1350px]:min-w-[1062px] min-[1350px]:grid-cols-[320px_minmax(0,1fr)_360px]",
   editor: "min-w-[962px] grid-cols-[520px_minmax(0,1fr)]",
   list: "min-w-[800px] grid-cols-[320px_minmax(0,1fr)]",
-  detail: "min-w-[1002px] grid-cols-[minmax(0,1fr)_400px]",
+  detail: "min-w-[992px] grid-cols-[minmax(0,1fr)_400px]",
 };
 
 /**

@@ -268,6 +268,8 @@ export function RegisterDialog(props: {
   const [approvalNo, setApprovalNo] = useState("");
   const [isTouched, setIsTouched] = useState(false);
   const [issuedDate, setIssuedDate] = useState("");
+  // 등록한 뒤에는 바꿀 수 없고 서버가 날짜를 확인하지 않는다
+  const isFutureDate = issuedDate > TODAY();
   const isCredit = document.type === "BRAND_TAX_INVOICE_CREDIT";
   const digits = approvalDigits(approvalNo);
 
@@ -293,7 +295,7 @@ export function RegisterDialog(props: {
     <ActionDialog
       title={isCredit ? "수정세금계산서 등록" : "수수료 세금계산서 등록"}
       confirmLabel="등록"
-      canConfirm={!!file && !!digits && issuedDate !== ""}
+      canConfirm={!!file && !!digits && issuedDate !== "" && !isFutureDate}
       isSubmitting={isSubmitting}
       onClose={onClose}
       onConfirm={() =>
@@ -379,8 +381,12 @@ export function RegisterDialog(props: {
         id="invoice-date"
         type="date"
         value={issuedDate}
+        isInvalid={isFutureDate}
         onChange={setIssuedDate}
       />
+      {isFutureDate && (
+        <DialogHint isInvalid>오늘까지의 날짜를 입력해 주세요</DialogHint>
+      )}
     </ActionDialog>
   );
 }
