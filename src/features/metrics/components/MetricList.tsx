@@ -14,9 +14,10 @@ export default function MetricList(props: {
   selected: MetricId;
   values: MetricValues | null;
   previousValues: MetricValues | null;
+  hasFailed: boolean;
   onSelect: (id: MetricId) => void;
 }) {
-  const { selected, values, previousValues, onSelect } = props;
+  const { selected, values, previousValues, hasFailed, onSelect } = props;
   const listRef = useRef<HTMLDivElement>(null);
 
   const move = (id: MetricId, step: number) => {
@@ -53,7 +54,7 @@ export default function MetricList(props: {
                 type="button"
                 data-metric={id}
                 aria-pressed={isSelected}
-                className={`grid h-9 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_68px] items-center px-5 text-left text-[14px] text-sz-n-900 tabular-nums ${FOCUS_RING_INSET} ${
+                className={`grid h-9 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_80px] items-center px-5 text-left text-[14px] text-sz-n-900 tabular-nums ${FOCUS_RING_INSET} ${
                   isSelected ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
                 }`}
                 onClick={() => onSelect(id)}
@@ -74,6 +75,8 @@ export default function MetricList(props: {
                 </span>
                 {values ? (
                   <b className="font-semibold">{formatValue(id, values[id])}</b>
+                ) : hasFailed ? (
+                  <span className="text-sz-n-600">–</span>
                 ) : (
                   <span className="h-3.5 w-16 rounded-[4px] bg-sz-n-100" />
                 )}

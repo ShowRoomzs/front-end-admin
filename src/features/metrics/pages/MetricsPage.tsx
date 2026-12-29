@@ -107,6 +107,7 @@ export default function MetricsPage() {
           selected={metricId}
           values={result.values}
           previousValues={result.previousValues}
+          hasFailed={result.current.isError}
           onSelect={selectMetric}
         />
         {result.current.isError ? (
