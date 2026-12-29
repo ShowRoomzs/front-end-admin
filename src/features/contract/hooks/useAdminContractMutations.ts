@@ -3,6 +3,7 @@ import { adminContractService } from "@/features/contract/services/adminContract
 import type {
   AdminContractApproveRequest,
   AdminContractCancelRequest,
+  AdminContractConsentCardRequest,
   AdminContractRejectRequest,
   AdminContractSignatureRequest,
   AdminContractTerminateRequest,
@@ -70,11 +71,14 @@ export function useCreateGroupBuy() {
   });
 }
 
-export function useExpireContract() {
-  const invalidate = useInvalidate();
+/** 계약은 그대로이고 상대방의 운영팀 채널에 카드만 간다 */
+export function useSendCloseConsentCard() {
   return useMutation({
-    mutationFn: (contractId: number) => adminContractService.expire(contractId),
-    onSuccess: invalidate,
+    mutationFn: (v: { contractId: number } & AdminContractConsentCardRequest) =>
+      adminContractService.sendCloseConsentCard(v.contractId, {
+        requesterType: v.requesterType,
+        reasonSummary: v.reasonSummary,
+      }),
   });
 }
 
@@ -140,17 +144,6 @@ export function useUploadDocument() {
         sizeBytes: v.file.size,
       });
     },
-    onSuccess: invalidate,
-  });
-}
-
-export function useDeleteDocument() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: (v: {
-      contractId: number;
-      documentType: "SIGNED_PDF" | "AUDIT_TRAIL";
-    }) => adminContractService.deleteDocument(v.contractId, v.documentType),
     onSuccess: invalidate,
   });
 }

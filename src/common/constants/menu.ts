@@ -39,12 +39,7 @@ export const ADMIN_MENU: Array<MenuGroup> = [
     items: [
       { id: "product", label: "상품 관리", path: "/product/list" },
       { id: "contract", label: "계약 관리", path: "/contract" },
-      {
-        id: "group-buy",
-        label: "공구 관리",
-        path: "/group-buy",
-        isTitleInShell: true,
-      },
+      { id: "group-buy", label: "공구 관리", path: "/group-buy" },
     ],
   },
   {
