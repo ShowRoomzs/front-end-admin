@@ -120,7 +120,6 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "faq",
         label: "FAQ 관리",
         path: "/support/faq",
-        isTitleInShell: true,
       },
     ],
   },

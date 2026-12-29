@@ -15,7 +15,7 @@ import LoginHistoryManagement from "@/features/user/pages/LoginHistoryManagement
 import CouponManagement from "@/features/coupon/pages/CouponManagement";
 import NoticeManagement from "@/features/notice/pages/NoticeManagement";
 import NoticeFormPage from "@/features/notice/pages/NoticeFormPage";
-import FaqManagement from "@/features/faq/pages/FaqManagement";
+import FaqPage from "@/features/faq/pages/FaqPage";
 import CreatorApplicationReviewPage from "@/features/creator/pages/CreatorApplicationReviewPage";
 import CategoryNotice from "@/features/product/pages/CategoryNotice";
 import ProductLinkRedirect from "@/features/product/pages/ProductLinkRedirect";
@@ -300,14 +300,9 @@ export const mainRoutes: Array<RouteObject> = [
           /*
             [v0.29] 약관은 `/settings/terms`로 옮겼다(§21) — 여기에 다시 만들지 말 것.
           */
-          /*
-            FAQ는 등록·수정·삭제가 전부 모달이라 목록 라우트 하나뿐이다.
-            상세/등록 페이지를 다시 만들지 말 것 — 항목당 필드가 3개뿐이라
-            목록 → 상세 → 수정 3단계는 운영 비용만 늘린다(ui-admin-08-faq rev.2).
-          */
           {
             path: "faq",
-            element: <FaqManagement />,
+            element: <FaqPage />,
           },
           {
             path: "notice",
