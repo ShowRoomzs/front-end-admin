@@ -25,6 +25,8 @@ interface UseReviewProcessParams {
   /** 다른 사람이 먼저 처리했을 때 서버가 주는 코드 */
   staleCodes: Array<string>;
   staleMessage: string;
+  /** 왜 처리할 수 없는지 다시 읽어야 알 수 있을 때. 읽지 못하면 staleMessage를 쓴다 */
+  getStaleMessage?: () => Promise<string>;
   /** 승인 · 반려 창을 닫는다 */
   onSettled: () => void;
 }
@@ -43,6 +45,7 @@ export function useReviewProcess(params: UseReviewProcessParams) {
     queryKeys,
     staleCodes,
     staleMessage,
+    getStaleMessage,
     onSettled,
   } = params;
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -70,7 +73,9 @@ export function useReviewProcess(params: UseReviewProcessParams) {
         ? error.response?.data
         : undefined;
       if (body?.code && staleCodes.includes(body.code)) {
-        toast.error(staleMessage);
+        toast.error(
+          (await getStaleMessage?.().catch(() => null)) ?? staleMessage
+        );
         onSettled();
         refresh();
       } else {
@@ -86,8 +91,8 @@ export function useReviewProcess(params: UseReviewProcessParams) {
     onSettled();
     setIsSubmitting(false);
     if (nextId === null) {
-      // 남은 대기 신청이 없다(검색 중이었다면 검색을 풀고 남은 신청을 연다)
-      navigation.go(null, { status: "PENDING", keyword: "" });
+      // 남은 대기 신청이 없다(검색하거나 나눠 보는 중이었다면 풀고 남은 신청을 연다)
+      navigation.go(null, { status: "PENDING", keyword: "", requester: "" });
     } else {
       navigation.go(nextId, { status: tab });
     }

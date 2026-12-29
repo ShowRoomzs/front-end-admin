@@ -244,8 +244,13 @@ export function ReviewHistory({ items }: { items: Array<ReviewHistoryItem> }) {
 const COPIED_MS = 1200;
 
 /** 누르면 글자 자리에 체크가 1.2초 보였다가 돌아온다. 따로 알리지 않는다 */
-export function ReviewCopyButton(props: { value: string; children: ReactNode }) {
-  const { value, children } = props;
+export function ReviewCopyButton(props: {
+  value: string;
+  /** 버튼 크기 — 기본은 작은 버튼 */
+  className?: string;
+  children: ReactNode;
+}) {
+  const { value, className = REVIEW_BTN_SM, children } = props;
   const [isCopied, setIsCopied] = useState(false);
   const timerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
@@ -261,7 +266,7 @@ export function ReviewCopyButton(props: { value: string; children: ReactNode }) 
     <button
       type="button"
       onClick={handleClick}
-      className={cn(REVIEW_BTN_SM, "relative")}
+      className={cn(className, "relative")}
     >
       <span className={cn(isCopied && "invisible")}>{children}</span>
       {isCopied && (

@@ -42,9 +42,8 @@ export interface ChangeRequestParams extends BaseParams {
   status: ChangeRequestStatusFilter;
   /** 브랜드명 · 쇼룸명 부분 일치(서버가 둘 다 찾는다) */
   keyword: string;
-  /** 서버는 받지만 시안 목록에 필터 UI가 없다(rev.2에서 유형 필터 삭제) — 비워 둔다 */
+  /** 브랜드 · 인플루언서로 나눠 보기 */
   requesterType?: ChangeRequesterType;
-  type?: ChangeRequestType;
 }
 
 /** 요청자 — 백엔드 AdminChangeRequestDto.Requester와 1:1 */
@@ -145,12 +144,13 @@ export interface ChangeDiffRow {
 export interface ChangeRequestEvidence {
   /** 유형에서 파생되는 상수 — 사업자등록증 / 통장 사본 / 폐업사실증명원 */
   documentLabel: string;
-  fileName: string;
-  fileSizeBytes: number;
+  /** 서류를 받지 않는 과세유형 변경은 파일 정보가 모두 null이다 */
+  fileName: string | null;
+  fileSizeBytes: number | null;
   /** 소문자·점 없음. 없으면 빈 문자열 */
-  extension: string;
+  extension: string | null;
   /** 인증이 필요 없는 공개 S3 URL — 그대로 img src에 넣으면 된다 */
-  fileUrl: string;
+  fileUrl: string | null;
   uploadedAt: string;
 }
 
@@ -241,6 +241,11 @@ export interface ChangeRequestDetailInfo {
   /** 변경 항목 라벨 — 대조 확인 안내문을 조립할 때 쓴다 */
   changedFieldLabels: Array<string>;
   evidence: ChangeRequestEvidence;
+  /** 둘째 서류(통신판매업신고증). 서버에 아직 없는 값이라 이름은 백엔드 요청 AF-22가 나오면 맞춘다 */
+  additionalEvidences?: Array<ChangeRequestEvidence> | null;
+  /** 반려 사유 — 처리 응답과 같은 이름이다. 상세 응답에는 아직 없어 오면 그린다 */
+  rejectReason?: string | null;
+  rejectReasonDetail?: string | null;
   /** 변경 대상은 아니지만 함께 봐야 하는 값들(동일 사업자 · 예금주 대조 기준) */
   referenceItems: Array<ChangeRequestReferenceItem>;
   holderCheck: ChangeRequestHolderCheck | null;
@@ -285,7 +290,6 @@ export const changeRequestService = {
           // 빈 값은 보내지 않는다 — 필터를 안 건 것과 같다
           keyword: params.keyword || undefined,
           requesterType: params.requesterType || undefined,
-          type: params.type || undefined,
         },
       }
     );
@@ -310,20 +314,10 @@ export const changeRequestService = {
 
     return response;
   },
-  /**
-   * GET /v1/admin/change-requests/{requestId}?status=
-   * status는 조회 필터가 아니라 **이전/다음 계산 범위**다.
-   * 목록에서 보던 탭을 그대로 넘겨야 상세의 이동 순서가 목록과 어긋나지 않는다.
-   */
-  getChangeRequestDetail: async (
-    requestId: number,
-    status: ChangeRequestStatusFilter
-  ) => {
+  /** GET /v1/admin/change-requests/{requestId} */
+  getChangeRequestDetail: async (requestId: number) => {
     const { data: response } = await apiInstance.get<ChangeRequestDetailInfo>(
-      `/admin/change-requests/${requestId}`,
-      {
-        params: { status },
-      }
+      `/admin/change-requests/${requestId}`
     );
 
     return response;
@@ -332,7 +326,10 @@ export const changeRequestService = {
   approveChangeRequest: async (requestId: number) => {
     const { data: response } =
       await apiInstance.post<ChangeRequestProcessResponse>(
-        `/admin/change-requests/${requestId}/approve`
+        `/admin/change-requests/${requestId}/approve`,
+        undefined,
+        // 실패 알림은 심사 화면이 한 번만 띄운다(이미 처리된 요청이면 문구가 다르다)
+        { suppressErrorToast: true }
       );
 
     return response;
@@ -345,7 +342,8 @@ export const changeRequestService = {
     const { data: response } =
       await apiInstance.post<ChangeRequestProcessResponse>(
         `/admin/change-requests/${requestId}/reject`,
-        data
+        data,
+        { suppressErrorToast: true }
       );
 
     return response;
