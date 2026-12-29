@@ -1,498 +1,521 @@
-import RecordNav from "@/common/components/RecordNav/RecordNav";
-import Btn from "@/features/contract/components/shared/Btn";
+import { HistorySection } from "@/common/components/Panel/HistorySection";
 import {
-  ClosureCard,
-  ExtensionCard,
-  FulfillmentCard,
-  InfoCard,
-  ItemsCard,
-  NoticeCard,
-  OpenReviewCard,
-  PostCard,
-  RequestCard,
-  SalesCard,
-  SettlementCard,
-} from "@/features/groupBuy/components/detail/AdminCards";
+  DetailTitleBar,
+  type FromListState,
+} from "@/common/components/Panel/PageTitleBar";
 import {
-  AdminHistoryCard,
-  CurrentStateCard,
-  DecisionBasisCard,
-  OrderClosureCard,
-  SettlementPreviewCard,
-} from "@/features/groupBuy/components/detail/AdminRail";
-import { productPath } from "@/features/product/constants/params";
-import { GbBadge } from "@/features/groupBuy/components/shared/GbParts";
+  PanelActions,
+  PanelSection,
+  PanelSide,
+  PanelSideBody,
+} from "@/common/components/Panel/PanelSide";
 import {
-  ApproveOpenModal,
-  ConfirmSettlementModal,
-  DecideRequestModal,
-  EmergencyModal,
-  ExecuteModal,
-  HidePostModal,
-  IssueModal,
-  NoticeModal,
-  PostRevisionModal,
-  RejectOpenModal,
-  UnhidePostModal,
-  WithdrawModal,
-} from "@/features/groupBuy/components/modals/AdminModals";
+  PANEL_BTN,
+  PANEL_BTN_PRIMARY,
+} from "@/common/components/Panel/panelStyle";
+import { PanelEmpty } from "@/common/components/Panel/PanelTable";
+import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
+import { StepTrail } from "@/common/components/Panel/StatusBlocks";
+import toast from "@/common/lib/toast";
+import { getNextTaskId } from "@/common/utils/nextTask";
+import { objectParticle } from "@/common/utils/particle";
+import { useGetAdminContractDetail } from "@/features/contract/hooks/useAdminContractQueries";
 import {
-  GROUP_BUY_LIST_PATH,
-  SETTLEMENT_PATH,
-  THREAD_PATH,
-} from "@/features/groupBuy/constants/params";
+  getApiErrorCode,
+  getApiErrorMessage,
+} from "@/features/contract/utils/apiError";
+import { monthDayTime } from "@/features/contract/utils/datetime";
+import GroupBuyInfo from "@/features/groupBuy/components/detail/GroupBuyInfo";
+import GroupBuyStatus from "@/features/groupBuy/components/detail/GroupBuyStatus";
+import PostPaper from "@/features/groupBuy/components/detail/PostPaper";
+import PostToolbar, {
+  type DetailTab,
+} from "@/features/groupBuy/components/detail/PostToolbar";
+import SalesBoard from "@/features/groupBuy/components/detail/SalesBoard";
+import {
+  HidePostDialog,
+  NoteDialog,
+  OpenApproveDialog,
+  OpenRejectDialog,
+  WithdrawDialog,
+} from "@/features/groupBuy/components/dialogs/DecisionDialogs";
+import SuspendDialog from "@/features/groupBuy/components/dialogs/SuspendDialog";
+import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params";
 import {
   useApproveOpen,
-  useConfirmSettlement,
   useDecideRequest,
   useEmergencySuspend,
   useExecuteSuspension,
   useGetAdminGroupBuyDetail,
   useHidePost,
   useNoticeSuspension,
-  useOpenIssue,
   useRejectOpen,
   useUnhidePost,
   useWithdrawSuspension,
 } from "@/features/groupBuy/hooks/useAdminGroupBuy";
+import { useGroupBuyTasks } from "@/features/groupBuy/hooks/useGroupBuyTasks";
 import { adminGroupBuyService } from "@/features/groupBuy/services/adminGroupBuyService";
-import { adminView } from "@/features/groupBuy/utils/view";
-import { getApiErrorCode } from "@/features/contract/utils/apiError";
-import { useCallback, useMemo, useState } from "react";
-import toast from "@/common/lib/toast";
+import { toHistoryEntries } from "@/features/groupBuy/utils/history";
 import {
-  useLocation,
-  useNavigate,
-  useParams as useRouteParams,
-} from "react-router-dom";
+  hasOpened,
+  isPostExposureSuspended,
+  isSelling,
+  settlementTransferred,
+  taskOf,
+  type Detail,
+} from "@/features/groupBuy/utils/view";
+import { useState, type ReactNode } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-type ModalKind =
+type DialogKind =
   | "approveOpen"
   | "rejectOpen"
   | "hide"
-  | "unhide"
-  | "notice"
+  | "suspend"
   | "execute"
   | "withdraw"
-  | "emergency"
   | "approveRequest"
-  | "rejectRequest"
-  | "issue"
-  | "settlement"
-  | "revisions"
-  | null;
+  | "rejectRequest";
 
-/**
- * `/group-buy/:id` — 어드민 공구 상세 B1~B6. 서버가 상태·요청·통지·권한을 판정해 내려주고
- * 화면은 그 값으로 판정 카드를 고른다. 모든 판정은 모달을 거친다.
- */
+/** 오른쪽 위 — 지금 단계. 중단 · 해지로 끝나면 검정 한 단어 */
+function Progress({ detail }: { detail: Detail }) {
+  const { status } = detail.groupBuy;
+  if (status === "SUSPENDED" || status === "TERMINATED") {
+    return (
+      <p className="shrink-0 text-[13px] font-semibold text-sz-n-900">
+        {status === "SUSPENDED" ? "중단" : "해지"}
+      </p>
+    );
+  }
+  const current = settlementTransferred(detail)
+    ? 3
+    : status === "ENDED"
+      ? 2
+      : isSelling(detail)
+        ? 1
+        : 0;
+  return (
+    <StepTrail
+      steps={[
+        "시작 전",
+        status === "SUSPENSION_SCHEDULED" ? "중단 예정" : "판매 중",
+        "주문 완료",
+        "정산",
+      ]}
+      current={current}
+    />
+  );
+}
+
+/** 공구 상세(시안 17) — 왼쪽 소비자가 보는 게시물과 판매 현황, 오른쪽 지금 할 일과 공구 정보 */
 export default function GroupBuyDetail() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { id } = useRouteParams<{ id: string }>();
+  const { id } = useParams<{ id: string }>();
   const groupBuyId = Number(id);
+  const { data, isError, refetch } = useGetAdminGroupBuyDetail(groupBuyId);
 
-  const navParams = useMemo(() => {
-    const query = new URLSearchParams(location.search);
-    return {
-      tab: query.get("tab") ?? undefined,
-      keyword: query.get("keyword") || undefined,
-      sort: query.get("sort") ?? undefined,
-    };
-  }, [location.search]);
+  if (!data) {
+    return (
+      <>
+        <DetailTitleBar
+          title="공구"
+          listPath={GROUP_BUY_LIST_PATH}
+          backLabel="공구 목록으로"
+        />
+        <SplitPanel layout="single">
+          {isError || !(groupBuyId > 0) ? (
+            <PanelEmpty
+              title="공구를 불러오지 못했습니다"
+              action={
+                <button
+                  type="button"
+                  className={PANEL_BTN}
+                  onClick={() => refetch()}
+                >
+                  다시 불러오기
+                </button>
+              }
+            >
+              잠시 뒤 다시 시도해 주세요
+            </PanelEmpty>
+          ) : (
+            <PanelEmpty>불러오는 중…</PanelEmpty>
+          )}
+        </SplitPanel>
+      </>
+    );
+  }
+  // 다음 공구로 넘어가면 창 · 탭 · 스크롤을 새로 시작한다
+  return <Loaded key={groupBuyId} detail={data} onRefetch={refetch} />;
+}
 
-  const {
-    data: detail,
-    isLoading,
-    isError,
-  } = useGetAdminGroupBuyDetail(groupBuyId, navParams);
-  const [modal, setModal] = useState<ModalKind>(null);
+/** 판매 중이면 판매부터 보인다. 게시물을 읽고 판단할 일이 있으면 게시물부터 */
+function firstTab(detail: Detail): DetailTab {
+  return hasOpened(detail) &&
+    detail.groupBuy.status !== "SUSPENSION_SCHEDULED" &&
+    !(isSelling(detail) && isPostExposureSuspended(detail.post.status))
+    ? "sales"
+    : "post";
+}
+
+function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
+  const { detail, onRefetch } = props;
+  const { groupBuy, permissions, timeline, activeRequest, adminSuspension } =
+    detail;
+  const { groupBuyId, title, status } = groupBuy;
+  const titleObject = `${title}${objectParticle(title)}`;
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const tasks = useGroupBuyTasks("");
+
+  // 해지 요청 · 해지 결과는 계약 상세에만 있다(AG-12)
+  const needsContract = ["PREPARING", "READY", "TERMINATED"].includes(status);
+  const { data: contract } = useGetAdminContractDetail(
+    needsContract ? detail.contract.contractId : 0
+  );
+
+  const [pickedTab, setPickedTab] = useState(() => firstTab(detail));
+  const tab = hasOpened(detail) ? pickedTab : "post";
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
+  const closeDialog = () => setDialog(null);
 
   const approveOpen = useApproveOpen();
   const rejectOpen = useRejectOpen();
   const hidePost = useHidePost();
   const unhidePost = useUnhidePost();
-  const noticeSuspension = useNoticeSuspension();
-  const executeSuspension = useExecuteSuspension();
-  const withdrawSuspension = useWithdrawSuspension();
-  const emergencySuspend = useEmergencySuspend();
-  const decideRequest = useDecideRequest();
-  const openIssue = useOpenIssue();
-  const confirmSettlement = useConfirmSettlement();
+  const notice = useNoticeSuspension();
+  const emergency = useEmergencySuspend();
+  const execute = useExecuteSuspension();
+  const withdraw = useWithdrawSuspension();
+  const decide = useDecideRequest();
 
-  const closeModal = useCallback(() => setModal(null), []);
-  const done = useCallback(
-    (message: string) => () => {
-      setModal(null);
-      toast.success(message);
-    },
-    []
-  );
-
-  const goToList = useCallback(() => {
-    navigate({ pathname: GROUP_BUY_LIST_PATH, search: location.search });
-  }, [navigate, location.search]);
-
-  const goToRecord = useCallback(
-    (targetId: number) => {
-      navigate({
-        pathname: `${GROUP_BUY_LIST_PATH}/${targetId}`,
-        search: location.search,
-      });
-    },
-    [navigate, location.search]
-  );
-
-  if (isLoading) {
-    return (
-      <div className="rounded-[8px] border border-sz-n-200 bg-white px-5 py-10 text-center text-[12px] text-sz-n-500">
-        불러오는 중…
-      </div>
-    );
-  }
-
-  if (isError || !detail) {
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-[8px] border border-sz-n-200 bg-white px-5 py-10 text-center">
-        <div className="text-[13px] font-semibold text-sz-n-700">
-          공구를 찾을 수 없습니다
-        </div>
-        <div className="text-[12px] text-sz-n-500">
-          삭제되었거나 없는 공구입니다.
-        </div>
-        <Btn variant="secondary" onClick={() => navigate(GROUP_BUY_LIST_PATH)}>
-          목록
-        </Btn>
-      </div>
-    );
-  }
-
-  const view = adminView(detail);
-  const prevId = detail.navigation?.prevGroupBuyId ?? null;
-  const nextId = detail.navigation?.nextGroupBuyId ?? null;
-  const openThread = (threadId: number) =>
-    navigate(`${THREAD_PATH}?threadId=${threadId}`);
-  const openProduct = (productId: number) =>
-    window.open(productPath(productId), "_blank");
-  const goSales = () => navigate("/order/list");
-  // 시안 B5a [정산 상세 보기 ↗] — 정산 행이 생겼으면 그 상세로, 아직이면 정산 관리 목록으로
-  const settlementId = detail.afterEnd?.settlement?.settlementId ?? null;
-  const goSettlement = () =>
-    navigate(
-      settlementId !== null
-        ? `${SETTLEMENT_PATH}/${settlementId}`
-        : SETTLEMENT_PATH
-    );
-  const openAttachment = async (attachmentId: number) => {
-    const file = await adminGroupBuyService.getAppealAttachmentUrl(
-      groupBuyId,
-      attachmentId
-    );
-    window.open(file.url, "_blank");
+  /** 처리할 일이었으면 다음 할 일을 열고(없으면 목록), 아니면 이 자리에 머문다 */
+  const finish = (message: string, description?: string) => {
+    closeDialog();
+    const ids = tasks.rows.map((row) => row.item.groupBuyId);
+    if (!ids.includes(groupBuyId)) {
+      toast.success(message, { description });
+      return;
+    }
+    const from = state as FromListState | null;
+    const nextId = getNextTaskId(ids, groupBuyId);
+    toast.success(message, {
+      description,
+      action: {
+        label: "보기",
+        onClick: () =>
+          navigate(`${GROUP_BUY_LIST_PATH}/${groupBuyId}`, { state: from }),
+      },
+    });
+    if (nextId) {
+      navigate(`${GROUP_BUY_LIST_PATH}/${nextId}`, { state: from });
+    } else {
+      navigate(GROUP_BUY_LIST_PATH);
+    }
   };
 
-  const showSales =
-    view === "selling" ||
-    view === "extension" ||
-    view === "hidden" ||
-    view === "notice";
+  const handleApproveOpen = () =>
+    approveOpen.mutate(groupBuyId, {
+      onSuccess: (result) =>
+        finish(
+          `${titleObject} 승인했습니다.`,
+          result.status === "PREPARING"
+            ? "준비 물량이 확보되면 열립니다."
+            : undefined
+        ),
+    });
+
+  const handleUnhide = () =>
+    unhidePost.mutate(
+      {
+        groupBuyId,
+        expectedRevisionNo: detail.post.latestRevisionNo ?? 0,
+      },
+      {
+        onSuccess: () => finish(`${title}의 게시물을 다시 노출했습니다.`),
+        onError: (error) => {
+          if (
+            getApiErrorCode(error) === "GROUP_BUY_POST_CHANGED_SINCE_VIEW"
+          ) {
+            toast.info("그사이 인플루언서가 본문을 고쳤습니다.", {
+              description: "바뀐 본문을 불러왔습니다. 다시 읽어 주세요.",
+            });
+            onRefetch();
+            return;
+          }
+          toast.error(
+            getApiErrorMessage(error) ?? "게시물을 다시 노출하지 못했습니다."
+          );
+        },
+      }
+    );
+
+  /** 누른 순간 창을 먼저 열어야 팝업으로 막히지 않는다. 실패한 이유는 공용 알림이 띄운다 */
+  const openAttachment = async (attachmentId: number) => {
+    const popup = window.open("", "_blank");
+    try {
+      const { url } = await adminGroupBuyService.getAppealAttachmentUrl(
+        groupBuyId,
+        attachmentId
+      );
+      if (popup) popup.location.href = url;
+      else window.location.href = url;
+    } catch {
+      popup?.close();
+    }
+  };
+
+  const openButton = (label: string, kind: DialogKind, isPrimary = false) => (
+    <button
+      type="button"
+      className={isPrimary ? PANEL_BTN_PRIMARY : PANEL_BTN}
+      onClick={() => setDialog(kind)}
+    >
+      {label}
+    </button>
+  );
+
+  let actions: ReactNode = null;
+  if (activeRequest) {
+    actions = (
+      <PanelActions>
+        {permissions.canRejectRequest &&
+          openButton("요청 반려", "rejectRequest")}
+        {permissions.canApproveRequest &&
+          openButton(
+            activeRequest.type === "SUSPEND" ? "중단 승인" : "조기 마감 승인",
+            "approveRequest",
+            true
+          )}
+      </PanelActions>
+    );
+  } else if (detail.openReview) {
+    actions = (
+      <PanelActions
+        note={
+          timeline.startOverdue
+            ? "시작 시각이 지나 승인하면 바로 열립니다"
+            : `승인하면 ${monthDayTime(timeline.startAt)}에 판매가 시작됩니다`
+        }
+      >
+        {permissions.canRejectOpen && openButton("반려", "rejectOpen")}
+        <button
+          type="button"
+          className={PANEL_BTN_PRIMARY}
+          disabled={!permissions.canApproveOpen || approveOpen.isPending}
+          onClick={() =>
+            timeline.startOverdue
+              ? setDialog("approveOpen")
+              : handleApproveOpen()
+          }
+        >
+          오픈 승인
+        </button>
+      </PanelActions>
+    );
+  } else if (adminSuspension && status === "SUSPENSION_SCHEDULED") {
+    actions = (
+      <PanelActions
+        note={
+          permissions.canExecuteSuspension
+            ? "중단 시각이 되었습니다"
+            : `${monthDayTime(adminSuspension.executeScheduledAt)}부터 중단할 수 있습니다`
+        }
+      >
+        <button
+          type="button"
+          className={PANEL_BTN}
+          disabled={!permissions.canExecuteSuspension}
+          onClick={() => setDialog("execute")}
+        >
+          중단 집행
+        </button>
+        {permissions.canWithdrawSuspension &&
+          openButton("중단 철회", "withdraw", true)}
+      </PanelActions>
+    );
+  } else if (taskOf(detail) === "POST_EDITED") {
+    actions = (
+      <PanelActions note="노출 중지 유지는 준비 중입니다">
+        {/* 고친 본문을 거절하는 요청이 서버에 없다(AG-7) */}
+        <button type="button" className={PANEL_BTN} disabled>
+          노출 중지 유지
+        </button>
+        <button
+          type="button"
+          className={PANEL_BTN_PRIMARY}
+          disabled={!permissions.canUnhidePost || unhidePost.isPending}
+          onClick={handleUnhide}
+        >
+          다시 노출
+        </button>
+      </PanelActions>
+    );
+  }
+
+  const dialogProps = { detail, onClose: closeDialog };
+  const noteDialog = dialog === "approveRequest" || dialog === "rejectRequest";
 
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2.5 text-[20px] font-semibold text-sz-n-900">
-            {detail.groupBuy.title}
-            <GbBadge tone={detail.groupBuy.statusTone}>
-              {detail.groupBuy.statusLabel}
-            </GbBadge>
-          </h1>
-          <p className="mt-0.5 text-[12px] tabular-nums text-sz-n-600">
-            {detail.groupBuy.groupBuyNumber}
-          </p>
-        </div>
-        <RecordNav
-          onList={goToList}
-          onPrev={prevId !== null ? () => goToRecord(prevId) : undefined}
-          onNext={nextId !== null ? () => goToRecord(nextId) : undefined}
-        />
-      </div>
+      <DetailTitleBar
+        title={title}
+        listPath={GROUP_BUY_LIST_PATH}
+        backLabel="공구 목록으로"
+      >
+        <Progress detail={detail} />
+      </DetailTitleBar>
 
-      <div className="grid grid-cols-[1fr_320px] items-start gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
-          {(view === "openReview" || view === "preparing") && (
-            <OpenReviewCard
-              detail={detail}
-              onApprove={() => setModal("approveOpen")}
-              onReject={() => setModal("rejectOpen")}
-            />
+      <SplitPanel layout="detail">
+        <PanelMain>
+          <PostToolbar
+            detail={detail}
+            tab={tab}
+            onChangeTab={setPickedTab}
+            isUnhiding={unhidePost.isPending}
+            onHide={() => setDialog("hide")}
+            onUnhide={handleUnhide}
+          />
+          {tab === "post" ? (
+            <PostPaper detail={detail} />
+          ) : (
+            <SalesBoard detail={detail} />
           )}
-          {view === "notice" && (
-            <NoticeCard
+        </PanelMain>
+        <PanelSide>
+          <PanelSideBody>
+            <GroupBuyStatus
               detail={detail}
+              contract={contract}
               onOpenAttachment={openAttachment}
-              onOpenRevisions={() => setModal("revisions")}
-              onOpenThread={openThread}
             />
-          )}
-          {view === "extension" && <ExtensionCard detail={detail} />}
-          {view === "request" && <RequestCard detail={detail} />}
-          {view === "ended" && (
-            <>
-              <SettlementCard detail={detail} onGoSettlement={goSettlement} />
-              <FulfillmentCard
-                detail={detail}
-                onOpenIssue={() => setModal("issue")}
-                onOpenThread={openThread}
-                onGoSettlement={goSettlement}
-              />
-            </>
-          )}
-          {view === "suspended" && (
-            <ClosureCard detail={detail} onGoSales={goSales} />
-          )}
+            <GroupBuyInfo detail={detail} />
+            <HistorySection items={toHistoryEntries(detail)} />
+            {(permissions.canNoticeSuspension ||
+              permissions.canEmergencySuspend) && (
+              <PanelSection title="운영자 중단">
+                <p className="mb-2 text-[13px] leading-5 text-sz-n-900">
+                  법이나 약관을 어긴 공구를 운영팀이 멈춥니다.
+                </p>
+                {openButton("운영자 중단", "suspend")}
+              </PanelSection>
+            )}
+          </PanelSideBody>
+          {actions}
+        </PanelSide>
+      </SplitPanel>
 
-          {showSales && <SalesCard detail={detail} view={view} />}
-
-          <PostCard
-            detail={detail}
-            view={view}
-            onHide={() => setModal("hide")}
-            onUnhide={() => setModal("unhide")}
-            onOpenProduct={openProduct}
-          />
-          <InfoCard
-            detail={detail}
-            view={view}
-            onOpenContract={() =>
-              navigate(`/contract/${detail.contract.contractId}`)
-            }
-          />
-          <ItemsCard detail={detail} onOpenProduct={openProduct} />
-        </div>
-
-        <div className="sticky top-0 flex flex-col gap-4">
-          <CurrentStateCard
-            detail={detail}
-            view={view}
-            actions={{
-              onApproveOpen: () => setModal("approveOpen"),
-              onRejectOpen: () => setModal("rejectOpen"),
-              onNotice: () => setModal("notice"),
-              onEmergency: () => setModal("emergency"),
-              onUnhide: () => setModal("unhide"),
-              onExecute: () => setModal("execute"),
-              onWithdraw: () => setModal("withdraw"),
-              onApproveRequest: () => setModal("approveRequest"),
-              onRejectRequest: () => setModal("rejectRequest"),
-              onConfirmSettlement: () => setModal("settlement"),
-              onGoSettlement: goSettlement,
-            }}
-          />
-          {view === "request" && <DecisionBasisCard detail={detail} />}
-          {view === "ended" && (
-            <>
-              <OrderClosureCard detail={detail} />
-              <SettlementPreviewCard detail={detail} />
-            </>
-          )}
-          <AdminHistoryCard detail={detail} />
-        </div>
-      </div>
-
-      {modal === "approveOpen" && (
-        <ApproveOpenModal
-          detail={detail}
-          isPending={approveOpen.isPending}
-          onClose={closeModal}
-          onConfirm={() =>
-            approveOpen.mutate(groupBuyId, {
-              onSuccess: done("오픈 승인했습니다."),
-            })
-          }
+      {dialog === "approveOpen" && (
+        <OpenApproveDialog
+          {...dialogProps}
+          isSubmitting={approveOpen.isPending}
+          onConfirm={handleApproveOpen}
         />
       )}
-      {modal === "rejectOpen" && (
-        <RejectOpenModal
-          detail={detail}
-          isPending={rejectOpen.isPending}
-          onClose={closeModal}
+      {dialog === "rejectOpen" && (
+        <OpenRejectDialog
+          {...dialogProps}
+          isSubmitting={rejectOpen.isPending}
           onConfirm={(body) =>
             rejectOpen.mutate(
               { groupBuyId, body },
-              { onSuccess: done("오픈 승인을 반려했습니다.") }
+              { onSuccess: () => finish(`${title}의 게시물을 반려했습니다.`) }
             )
           }
         />
       )}
-      {modal === "hide" && (
-        <HidePostModal
-          detail={detail}
-          isPending={hidePost.isPending}
-          onClose={closeModal}
+      {dialog === "hide" && (
+        <HidePostDialog
+          {...dialogProps}
+          isSubmitting={hidePost.isPending}
           onConfirm={(body) =>
             hidePost.mutate(
               { groupBuyId, body },
               {
-                onSuccess: (result) => {
-                  setModal(null);
-                  toast.success(
+                onSuccess: (result) =>
+                  finish(
+                    `${title}의 게시물 노출을 중지했습니다.`,
                     result.revisionAdvanced
-                      ? "게시물 노출을 중지했습니다. 보고 있던 판본 이후 수정이 있었으니 최신 본문을 확인하세요."
-                      : "게시물 노출을 중지했습니다."
-                  );
-                },
+                      ? "그사이 인플루언서가 본문을 고쳤습니다. 바뀐 본문을 확인해 주세요."
+                      : undefined
+                  ),
               }
             )
           }
         />
       )}
-      {modal === "unhide" && (
-        <UnhidePostModal
-          detail={detail}
-          isPending={unhidePost.isPending}
-          onClose={closeModal}
-          onConfirm={() =>
-            unhidePost.mutate(
+      {dialog === "suspend" && (
+        <SuspendDialog
+          {...dialogProps}
+          isSubmitting={notice.isPending || emergency.isPending}
+          onNotice={(body) =>
+            notice.mutate(
+              { groupBuyId, body },
+              {
+                onSuccess: (result) =>
+                  finish(
+                    `${title}의 중단 예고를 보냈습니다.`,
+                    result.clauseCaution === "C2_POST_ALTERATION"
+                      ? "게시물 변경을 사유로 삼은 3호 예고는 브랜드가 소명하기 어려운 사유입니다."
+                      : undefined
+                  ),
+              }
+            )
+          }
+          onEmergency={(body) =>
+            emergency.mutate(
+              { groupBuyId, body },
+              { onSuccess: () => finish(`${titleObject} 중단했습니다.`) }
+            )
+          }
+        />
+      )}
+      {dialog === "execute" && (
+        <NoteDialog
+          {...dialogProps}
+          kind="execute"
+          isSubmitting={execute.isPending}
+          onConfirm={(executionNote) =>
+            execute.mutate(
+              { groupBuyId, executionNote },
+              { onSuccess: () => finish(`${titleObject} 중단했습니다.`) }
+            )
+          }
+        />
+      )}
+      {dialog === "withdraw" && (
+        <WithdrawDialog
+          {...dialogProps}
+          isSubmitting={withdraw.isPending}
+          onConfirm={(body) =>
+            withdraw.mutate(
+              { groupBuyId, body },
+              { onSuccess: () => finish(`${title}의 중단을 철회했습니다.`) }
+            )
+          }
+        />
+      )}
+      {noteDialog && activeRequest && (
+        <NoteDialog
+          {...dialogProps}
+          kind={dialog}
+          isSubmitting={decide.isPending}
+          onConfirm={(decisionReason) =>
+            decide.mutate(
               {
                 groupBuyId,
-                expectedRevisionNo: detail.post.latestRevisionNo ?? 0,
+                requestId: activeRequest.requestId,
+                decision: dialog === "approveRequest" ? "approve" : "reject",
+                decisionReason,
               },
               {
-                onSuccess: done(
-                  "노출 중지를 해제했습니다. 게시물이 다시 노출됩니다."
-                ),
-                onError: (error) => {
-                  if (
-                    getApiErrorCode(error) ===
-                    "GROUP_BUY_POST_CHANGED_SINCE_VIEW"
-                  ) {
-                    setModal(null);
-                    toast.error(
-                      "확인한 뒤 게시물이 다시 수정됐습니다. 최신 본문을 읽고 다시 해제하세요."
-                    );
-                  } else {
-                    toast.error("노출 중지를 해제하지 못했습니다.");
-                  }
-                },
-              }
-            )
-          }
-        />
-      )}
-      {modal === "notice" && (
-        <NoticeModal
-          detail={detail}
-          isPending={noticeSuspension.isPending}
-          onClose={closeModal}
-          onConfirm={(body) =>
-            noticeSuspension.mutate(
-              { groupBuyId, body },
-              {
-                onSuccess: (result) => {
-                  setModal(null);
-                  toast.success("직권 중단 사전 통지를 발송했습니다.");
-                  if (result.clauseCaution === "C2_POST_ALTERATION") {
-                    toast.info(
-                      "게시물 변경을 사유로 삼은 3호 통지는 브랜드가 소명하기 어려운 사유입니다."
-                    );
-                  }
-                },
-              }
-            )
-          }
-        />
-      )}
-      {modal === "execute" && (
-        <ExecuteModal
-          detail={detail}
-          isPending={executeSuspension.isPending}
-          onClose={closeModal}
-          onConfirm={(executionNote) =>
-            executeSuspension.mutate(
-              { groupBuyId, executionNote },
-              { onSuccess: done("직권 중단을 집행했습니다.") }
-            )
-          }
-        />
-      )}
-      {modal === "withdraw" && (
-        <WithdrawModal
-          detail={detail}
-          isPending={withdrawSuspension.isPending}
-          onClose={closeModal}
-          onConfirm={(body) =>
-            withdrawSuspension.mutate(
-              { groupBuyId, body },
-              { onSuccess: done("직권 중단을 철회했습니다.") }
-            )
-          }
-        />
-      )}
-      {modal === "emergency" && (
-        <EmergencyModal
-          detail={detail}
-          isPending={emergencySuspend.isPending}
-          onClose={closeModal}
-          onConfirm={(body) =>
-            emergencySuspend.mutate(
-              { groupBuyId, body },
-              { onSuccess: done("긴급 직권 중단을 집행했습니다.") }
-            )
-          }
-        />
-      )}
-      {(modal === "approveRequest" || modal === "rejectRequest") &&
-        detail.activeRequest && (
-          <DecideRequestModal
-            detail={detail}
-            decision={modal === "approveRequest" ? "approve" : "reject"}
-            isPending={decideRequest.isPending}
-            onClose={closeModal}
-            onConfirm={(decisionReason) =>
-              decideRequest.mutate(
-                {
-                  groupBuyId,
-                  requestId: detail.activeRequest!.requestId,
-                  decision: modal === "approveRequest" ? "approve" : "reject",
-                  decisionReason,
-                },
-                {
-                  onSuccess: done(
-                    modal === "approveRequest"
-                      ? "요청을 승인했습니다."
-                      : "요청을 반려했습니다."
+                onSuccess: () =>
+                  finish(
+                    dialog === "rejectRequest"
+                      ? `${title}의 ${activeRequest.type === "SUSPEND" ? "중단" : "조기 마감"} 요청을 반려했습니다.`
+                      : `${titleObject} ${activeRequest.type === "SUSPEND" ? "중단" : "마감"}했습니다.`
                   ),
-                }
-              )
-            }
-          />
-        )}
-      {modal === "issue" && (
-        <IssueModal
-          detail={detail}
-          isPending={openIssue.isPending}
-          onClose={closeModal}
-          onConfirm={(body) =>
-            openIssue.mutate(
-              { groupBuyId, body },
-              { onSuccess: done("이슈 스레드를 열었습니다.") }
+              }
             )
-          }
-        />
-      )}
-      {modal === "revisions" && (
-        <PostRevisionModal groupBuyId={groupBuyId} onClose={closeModal} />
-      )}
-      {modal === "settlement" && (
-        <ConfirmSettlementModal
-          detail={detail}
-          isPending={confirmSettlement.isPending}
-          onClose={closeModal}
-          onConfirm={() =>
-            confirmSettlement.mutate(groupBuyId, {
-              onSuccess: done("정산을 확인했습니다."),
-            })
           }
         />
       )}

@@ -7,9 +7,7 @@ import type {
   AdminGroupBuyListItem,
   AdminGroupBuyListParams,
   AdminGroupBuySummary,
-  DetailNavParams,
   EmergencySuspensionBody,
-  IssueOpenBody,
   NoticeOptions,
   OpenRejectBody,
   PostHideBody,
@@ -37,11 +35,9 @@ export const adminGroupBuyService = {
     return data;
   },
 
-  /** 목록 조건을 함께 넘긴다 — 서버가 그 범위로 이전/다음 ID를 계산한다 */
-  getDetail: async (groupBuyId: number, params: DetailNavParams) => {
+  getDetail: async (groupBuyId: number) => {
     const { data } = await apiInstance.get<AdminGroupBuyDetail>(
-      `${BASE}/${groupBuyId}`,
-      { params: paramsToSearchParams(params) }
+      `${BASE}/${groupBuyId}`
     );
     return data;
   },
@@ -61,7 +57,7 @@ export const adminGroupBuyService = {
     return data;
   },
 
-  /** 소명 첨부 — 누를 때 발급하는 짧은 수명의 다운로드 URL */
+  /** 의견 첨부 — 누를 때 발급하는 짧은 수명의 다운로드 URL */
   getAppealAttachmentUrl: async (groupBuyId: number, attachmentId: number) => {
     const { data } = await apiInstance.get<{
       attachmentId: number;
@@ -166,17 +162,5 @@ export const adminGroupBuyService = {
       { decisionReason }
     );
     return data;
-  },
-
-  openIssue: async (groupBuyId: number, body: IssueOpenBody) => {
-    const { data } = await apiInstance.post<{
-      issueId: number;
-      threadId: number | null;
-    }>(`${BASE}/${groupBuyId}/issues`, body);
-    return data;
-  },
-
-  confirmSettlement: async (groupBuyId: number) => {
-    await apiInstance.post(`${BASE}/${groupBuyId}/settlement/confirm`);
   },
 };
