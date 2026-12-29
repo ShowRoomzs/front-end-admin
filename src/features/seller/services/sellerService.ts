@@ -1,6 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type { BaseParams, PageInfo, PageResponse } from "@/common/types";
-import type { PreviousRejection } from "@/common/components/PreviousRejections/PreviousRejections";
+import type { PreviousRejection } from "@/features/review/types";
 import type { SELLER_REGISTRATION_STATUS } from "@/features/seller/constants/params";
 
 export type SellerRegistrationStatus =
