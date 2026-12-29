@@ -52,6 +52,15 @@ export const CLAIM_SORT_OPTIONS: Array<{ value: ClaimSort; label: string }> = [
   { value: "ELAPSED_ASC", label: "오래된 순" },
 ];
 
+/**
+ * 검수 기한이 지나면 — 반품은 시스템이 승인해 바로 환불하고(서버 배치, 매시 10분),
+ * 교환은 자동 승인이 없어 알림에 답이 없으면 운영자가 환불한다
+ */
+export const INSPECT_NEXT_LABEL: Record<ClaimType, string> = {
+  RETURN: "자동 승인",
+  EXCHANGE: "자동 알림 3회 뒤 운영자 환불",
+};
+
 /** 늦어진 신청이 따로 있는 칸 — 예외 관리의 유형 이름 */
 export const CLAIM_ISSUE_KIND = {
   COLLECTING: "COLLECTION_UNSCANNED",

@@ -6,11 +6,8 @@ import {
 } from "@/common/components/Panel/PanelSide";
 import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { useBusinessHolidays } from "@/common/hooks/useDue";
-import {
-  policyDaysText,
-  usePolicyValues,
-} from "@/common/hooks/usePolicyValues";
 import { formatEventTime } from "@/common/utils/dueText";
+import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
 import type { ClaimDetail } from "@/features/claim/types";
 import {
   collectDueAt,
@@ -40,7 +37,6 @@ export function ClaimNow(props: {
   const row = claim.summary;
   const { stage, reshipFee, outcome } = row;
   const holidays = useBusinessHolidays();
-  const { data: policy } = usePolicyValues();
   const isPaused = row.dispute?.deadlinePaused ?? false;
   const pausedAt = row.dispute?.filedAt ?? dispute?.createdAt ?? null;
   const group = order?.groups.find(
@@ -57,6 +53,7 @@ export function ClaimNow(props: {
         {note && <Note>{note}</Note>}
       </>
     );
+  const isReturn = row.type === "RETURN";
   const isRefund =
     outcome?.code === "REFUND_PENDING" || outcome?.code === "REFUNDED";
   const isByOperator = claim.history.some((item) =>
@@ -104,14 +101,7 @@ export function ClaimNow(props: {
                 <DueText dueAt={row.inspectDueAt} unit="business" isFull />
               </KvRow>
             )}
-            {row.status === "ARRIVED" && (
-              <KvRow label="입고 확인">
-                돌려받은 뒤{" "}
-                {policyDaysText(policy, "claimAutoReceiveBusinessDays")} 안에
-                확인하지 않으면 자동
-              </KvRow>
-            )}
-            {(row.overdue || inspectNotice.count > 0) && (
+            {(inspectNotice.count > 0 || (row.overdue && !isReturn)) && (
               <KvRow label="자동 알림">
                 {inspectNotice.count}회 · 답 없음
                 {inspectNotice.lastAt && (
@@ -119,12 +109,23 @@ export function ClaimNow(props: {
                 )}
               </KvRow>
             )}
+            {!detail.canRefundUnanswered && (
+              <KvRow
+                label={
+                  row.overdue && !isReturn ? "답이 없으면" : "기한이 지나면"
+                }
+              >
+                {INSPECT_NEXT_LABEL[row.type]}
+                {isReturn &&
+                  claim.refund &&
+                  ` · ${formatWon(claim.refund.requestExpectedAmount)} 환불`}
+              </KvRow>
+            )}
           </>
         )}
         {outcome === null &&
-          row.type === "RETURN" &&
-          stage !== "REJECT_HOLD" &&
-          stage !== "RESHIP" &&
+          isReturn &&
+          (stage === "COLLECT_WAIT" || stage === "COLLECTING") &&
           claim.refund && (
             <KvRow label="통과하면">
               {formatWon(claim.refund.requestExpectedAmount)} 환불

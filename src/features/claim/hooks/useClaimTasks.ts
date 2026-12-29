@@ -49,6 +49,8 @@ export function useOverdueClaims(query: ClaimListQuery, enabled: boolean) {
 
 /**
  * 처리할 일 — 소비자 이의 판정과 검수 무응답 환불. 기한이 가까운 순.
+ * 반품은 기한이 지나면 자동 승인되므로 검수 무응답은 사실상 교환이다. 자동 승인이 계속 실패해
+ * 알림 3회를 넘긴 반품은 서버가 운영자 환불을 열어 주므로 거르지 않는다.
  * 건수는 왼쪽 메뉴 숫자(`useClaimTaskCount`)와 같다.
  */
 export function useClaimTasks() {
