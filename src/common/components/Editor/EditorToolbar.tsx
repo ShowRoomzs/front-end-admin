@@ -1,9 +1,11 @@
-import { BTN_SM_SECONDARY } from "@/common/constants/buttonStyle";
 import {
-  POPOVER_CLASS,
-  SELECT_TOOLBAR_CLASS,
-} from "@/common/constants/dsStyle";
-import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
+  FOCUS_RING,
+  PANEL_BTN,
+  PANEL_BTN_PRIMARY,
+  PANEL_BTN_SM,
+} from "@/common/components/Panel/panelStyle";
+import { toSafeLink } from "@/common/utils/noticeHtml";
+import { cn } from "@/lib/utils";
 import type { Editor } from "@tiptap/react";
 import {
   Bold,
@@ -16,303 +18,270 @@ import {
   Strikethrough,
   Table as TableIcon,
   Underline,
+  type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
-interface EditorToolbarProps {
-  editor: Editor;
-  onImageUpload: () => void;
-  /** 이미지 상한(3장)에 도달하면 버튼을 잠근다 */
-  isImageLimitReached: boolean;
-}
+const BLOCK_OPTIONS = [
+  { value: 0, label: "본문" },
+  { value: 1, label: "제목 1" },
+  { value: 2, label: "제목 2" },
+  { value: 3, label: "제목 3" },
+] as const;
 
-interface ToolbarButtonProps {
+function ToolButton(props: {
+  label: string;
+  icon: LucideIcon;
+  isOn?: boolean;
+  isDisabled?: boolean;
   onClick: () => void;
-  isActive?: boolean;
-  disabled?: boolean;
-  title: string;
-  children: ReactNode;
-}
-
-function ToolbarButton(props: ToolbarButtonProps) {
-  const {
-    onClick,
-    isActive = false,
-    disabled = false,
-    title,
-    children,
-  } = props;
-
+}) {
+  const { label, icon: Icon, isOn = false, isDisabled, onClick } = props;
   return (
     <button
       type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={isOn}
+      disabled={isDisabled}
+      // 누를 때 본문의 커서를 잃지 않게
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={title}
-      // 시안 09-notice `.ed-b` — 26px · 좌우 7px · 4px · n-600 · hover n-200 · 활성 `.on` accent-50/600
-      className={`inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[4px] px-[7px] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-sz-n-300 ${
-        isActive
+      className={cn(
+        "grid size-7 shrink-0 cursor-pointer place-items-center rounded-[4px] disabled:cursor-not-allowed disabled:text-sz-n-300",
+        isOn
           ? "bg-sz-accent-50 text-sz-accent-600"
-          : "text-sz-n-600 hover:bg-sz-n-200 hover:text-sz-n-900"
-      }`}
+          : "text-sz-n-700 enabled:hover:bg-sz-n-200",
+        FOCUS_RING
+      )}
     >
-      {children}
+      <Icon className="size-4" strokeWidth={1.8} aria-hidden />
     </button>
   );
 }
 
-/** 시안 툴바 구분선 — 기능 묶음 사이에만 넣는다 */
-function Divider() {
-  return <span className="mx-0.5 h-[18px] w-px bg-sz-n-300" />;
-}
+const Divider = () => (
+  <span className="mx-[5px] h-[18px] w-px shrink-0 bg-sz-n-300" />
+);
 
-const BLOCK_OPTIONS = [
-  { value: "paragraph", label: "본문" },
-  { value: "h1", label: "제목 1" },
-  { value: "h2", label: "제목 2" },
-  { value: "h3", label: "제목 3" },
-];
-
-/**
- * 공지 본문 에디터 툴바 (§20-4).
- *
- * 구성은 시안이 정한 그대로다 — 본문 스타일 · 굵게/기울임/밑줄/취소선 ·
- * 불릿·번호 목록 · 링크 · 이미지 · 표 · 구분선. 파트너센터 툴바에서 정렬·색상·HTML
- * 모드를 빼고 **표·구분선을 더했다**: 공지는 소비자 앱에 그대로 실리는 콘텐츠라
- * 운영자가 임의 색을 넣으면 앱 테마와 어긋나고, HTML 직접 편집은 앱 렌더가 깨질
- * 마크업을 통과시킨다.
- */
-export default function EditorToolbar(props: EditorToolbarProps) {
-  const { editor, onImageUpload, isImageLimitReached } = props;
+/** 시안 09 `.eb` — 도구 한 줄. 커서가 표 안에 있을 때만 아래에 행 · 열 버튼 한 줄이 더 나온다 */
+export default function EditorToolbar(props: {
+  editor: Editor;
+  /** 「사진 0 / 3」 */
+  imageText: string;
+  isImageDisabled: boolean;
+  onImageUpload: () => void;
+}) {
+  const { editor, imageText, isImageDisabled, onImageUpload } = props;
   const [isLinkOpen, setIsLinkOpen] = useState(false);
-  const [linkUrl, setLinkUrl] = useState("");
-
-  const currentBlock = editor.isActive("heading", { level: 1 })
-    ? "h1"
-    : editor.isActive("heading", { level: 2 })
-      ? "h2"
-      : editor.isActive("heading", { level: 3 })
-        ? "h3"
-        : "paragraph";
-
-  const handleBlockChange = (value: string) => {
-    const chain = editor.chain().focus();
-    if (value === "paragraph") {
-      chain.setParagraph().run();
-      return;
-    }
-    chain.toggleHeading({ level: Number(value.slice(1)) as 1 | 2 | 3 }).run();
-  };
-
-  const applyLink = () => {
-    const url = linkUrl.trim();
-    // 빈 값으로 확인을 누르면 링크 해제로 해석한다(별도 해제 버튼을 두지 않는다)
-    if (!url) {
-      editor.chain().focus().unsetLink().run();
-    } else {
-      editor
-        .chain()
-        .focus()
-        .extendMarkRange("link")
-        .setLink({ href: url })
-        .run();
-    }
-    setIsLinkOpen(false);
-    setLinkUrl("");
-  };
+  const run = () => editor.chain().focus();
+  const level =
+    ([1, 2, 3] as const).find((value) =>
+      editor.isActive("heading", { level: value })
+    ) ?? 0;
 
   return (
-    <div className="relative flex flex-wrap items-center gap-0.5 border-b border-sz-n-200 bg-sz-n-50 px-2 py-1.5">
-      {/* 시안 `.ed-b`(26px · 테두리 없음) 대신 DS 툴바 셀렉트 — 32px · 13px · n-900 · 셰브론 오른쪽 10px(세 앱 합의 11-21) */}
-      <select
-        aria-label="본문 스타일"
-        value={currentBlock}
-        onChange={(event) => handleBlockChange(event.target.value)}
-        style={MODAL_SELECT_CHEVRON_STYLE}
-        className={`mr-1 ${SELECT_TOOLBAR_CLASS}`}
-      >
-        {BLOCK_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-
-      <Divider />
-
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBold().run()}
-        isActive={editor.isActive("bold")}
-        title="굵게"
-      >
-        <Bold className="size-3.5" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleItalic().run()}
-        isActive={editor.isActive("italic")}
-        title="기울임"
-      >
-        <Italic className="size-3.5" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleUnderline().run()}
-        isActive={editor.isActive("underline")}
-        title="밑줄"
-      >
-        <Underline className="size-3.5" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleStrike().run()}
-        isActive={editor.isActive("strike")}
-        title="취소선"
-      >
-        <Strikethrough className="size-3.5" />
-      </ToolbarButton>
-
-      <Divider />
-
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
-        isActive={editor.isActive("bulletList")}
-        title="불릿 목록"
-      >
-        <List className="size-3.5" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        isActive={editor.isActive("orderedList")}
-        title="번호 목록"
-      >
-        <ListOrdered className="size-3.5" />
-      </ToolbarButton>
-
-      <Divider />
-
-      <ToolbarButton
-        onClick={() => {
-          setLinkUrl(editor.getAttributes("link").href ?? "");
-          setIsLinkOpen((prev) => !prev);
-        }}
-        isActive={editor.isActive("link")}
-        title="링크"
-      >
-        <LinkIcon className="size-3.5" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={onImageUpload}
-        disabled={isImageLimitReached}
-        title={
-          isImageLimitReached
-            ? "이미지는 최대 3장까지 넣을 수 있습니다"
-            : "이미지"
-        }
-      >
-        <ImageIcon className="size-3.5" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() =>
-          editor
-            .chain()
-            .focus()
-            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-            .run()
-        }
-        isActive={editor.isActive("table")}
-        title="표 삽입"
-      >
-        <TableIcon className="size-3.5" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().setHorizontalRule().run()}
-        title="구분선"
-      >
-        <Minus className="size-3.5" />
-      </ToolbarButton>
-
-      {isLinkOpen && (
-        <div
-          className={`absolute left-2 top-full z-50 mt-1 flex gap-1.5 p-2 ${POPOVER_CLASS}`}
+    <div className="relative shrink-0">
+      <div className="flex h-[39px] items-center gap-px border-b border-sz-n-200 bg-sz-n-50 px-1.5">
+        <select
+          aria-label="글자 크기"
+          value={level}
+          onChange={(event) => {
+            const next = BLOCK_OPTIONS.find(
+              (option) => option.value === Number(event.target.value)
+            )?.value;
+            if (next) run().setHeading({ level: next }).run();
+            else run().setParagraph().run();
+          }}
+          className="mr-1 h-7 cursor-pointer rounded-[6px] border border-sz-n-300 bg-white px-1.5 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500"
         >
-          <input
-            type="url"
-            value={linkUrl}
-            onChange={(event) => setLinkUrl(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                applyLink();
-              }
-            }}
-            placeholder="https://example.com"
-            autoFocus
-            className="h-8 w-[240px] rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-1.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-          />
-          <button
-            type="button"
-            onClick={applyLink}
-            className="inline-flex h-8 items-center rounded-[6px] bg-sz-accent-500 px-3.5 text-[12px] font-medium text-white hover:bg-sz-accent-600"
-          >
-            확인
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsLinkOpen(false)}
-            className="inline-flex h-8 items-center rounded-[6px] border border-sz-n-300 bg-white px-3.5 text-[12px] font-medium text-sz-n-900 hover:bg-sz-n-100"
-          >
-            취소
-          </button>
+          {BLOCK_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <Divider />
+        <ToolButton
+          label="굵게"
+          icon={Bold}
+          isOn={editor.isActive("bold")}
+          onClick={() => run().toggleBold().run()}
+        />
+        <ToolButton
+          label="기울임"
+          icon={Italic}
+          isOn={editor.isActive("italic")}
+          onClick={() => run().toggleItalic().run()}
+        />
+        <ToolButton
+          label="밑줄"
+          icon={Underline}
+          isOn={editor.isActive("underline")}
+          onClick={() => run().toggleUnderline().run()}
+        />
+        <ToolButton
+          label="취소선"
+          icon={Strikethrough}
+          isOn={editor.isActive("strike")}
+          onClick={() => run().toggleStrike().run()}
+        />
+        <Divider />
+        <ToolButton
+          label="점 목록"
+          icon={List}
+          isOn={editor.isActive("bulletList")}
+          onClick={() => run().toggleBulletList().run()}
+        />
+        <ToolButton
+          label="번호 목록"
+          icon={ListOrdered}
+          isOn={editor.isActive("orderedList")}
+          onClick={() => run().toggleOrderedList().run()}
+        />
+        <Divider />
+        <ToolButton
+          label="링크"
+          icon={LinkIcon}
+          isOn={editor.isActive("link")}
+          onClick={() => setIsLinkOpen((isOpen) => !isOpen)}
+        />
+        <ToolButton
+          label="사진"
+          icon={ImageIcon}
+          isDisabled={isImageDisabled}
+          onClick={onImageUpload}
+        />
+        <ToolButton
+          label="표"
+          icon={TableIcon}
+          isOn={editor.isActive("table")}
+          isDisabled={editor.isActive("table")}
+          onClick={() =>
+            run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+          }
+        />
+        <ToolButton
+          label="구분선"
+          icon={Minus}
+          onClick={() => run().setHorizontalRule().run()}
+        />
+        <span className="ml-auto shrink-0 pr-1.5 text-[12px] tabular-nums text-sz-n-600">
+          {imageText}
+        </span>
+      </div>
+      {editor.isActive("table") && (
+        <div
+          className="flex gap-1.5 border-b border-sz-n-200 px-2 py-1.5"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {(
+            [
+              ["행 추가", () => run().addRowAfter().run()],
+              ["열 추가", () => run().addColumnAfter().run()],
+              ["행 삭제", () => run().deleteRow().run()],
+              ["열 삭제", () => run().deleteColumn().run()],
+              ["표 삭제", () => run().deleteTable().run()],
+            ] as const
+          ).map(([label, onClick]) => (
+            <button
+              key={label}
+              type="button"
+              className={PANEL_BTN_SM}
+              onClick={onClick}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
-
-      {/* 표 안에 커서가 있을 때만 행·열 조작을 노출한다 — 평소엔 툴바가 길어질 뿐이다 */}
-      {editor.isActive("table") && (
-        <div className="ml-auto flex items-center gap-1">
-          <TableAction
-            onClick={() => editor.chain().focus().addRowAfter().run()}
-          >
-            행 추가
-          </TableAction>
-          <TableAction
-            onClick={() => editor.chain().focus().addColumnAfter().run()}
-          >
-            열 추가
-          </TableAction>
-          <TableAction onClick={() => editor.chain().focus().deleteRow().run()}>
-            행 삭제
-          </TableAction>
-          <TableAction
-            onClick={() => editor.chain().focus().deleteColumn().run()}
-          >
-            열 삭제
-          </TableAction>
-          <TableAction
-            onClick={() => editor.chain().focus().deleteTable().run()}
-          >
-            표 삭제
-          </TableAction>
-        </div>
+      {isLinkOpen && (
+        <LinkBox editor={editor} onClose={() => setIsLinkOpen(false)} />
       )}
     </div>
   );
 }
 
-interface TableActionProps {
-  onClick: () => void;
-  children: ReactNode;
-}
+/** 시안 09 `.el` — 주소 입력. 비우고 확인하면 링크를 뺀다 */
+function LinkBox(props: { editor: Editor; onClose: () => void }) {
+  const { editor, onClose } = props;
+  const [url, setUrl] = useState<string>(
+    () => editor.getAttributes("link").href ?? ""
+  );
+  const [isInvalid, setIsInvalid] = useState(false);
 
-function TableAction(props: TableActionProps) {
-  const { onClick, children } = props;
+  const apply = () => {
+    const chain = editor.chain().focus().extendMarkRange("link");
+    if (!url.trim()) {
+      chain.unsetLink().run();
+      onClose();
+      return;
+    }
+    const href = toSafeLink(url);
+    if (!href) {
+      setIsInvalid(true);
+      return;
+    }
+    // 고른 글이 없으면 주소를 글로 넣는다
+    if (editor.state.selection.empty && !editor.isActive("link")) {
+      chain
+        .insertContent({
+          type: "text",
+          text: href,
+          marks: [{ type: "link", attrs: { href } }],
+        })
+        .run();
+    } else {
+      chain.setLink({ href }).run();
+    }
+    onClose();
+  };
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      // 에디터 툴바 줄의 작은 버튼 — 공용 28px secondary(세 앱 합의 11-21)
-      className={BTN_SM_SECONDARY}
-    >
-      {children}
-    </button>
+    <div className="absolute left-2 top-[42px] z-10 rounded-[8px] border border-sz-n-200 bg-white p-2 shadow-[0_8px_24px_rgba(26,27,31,0.12)]">
+      <div className="flex gap-1.5">
+        <input
+          autoFocus
+          aria-label="링크 주소"
+          aria-invalid={isInvalid}
+          placeholder="https://"
+          value={url}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            setIsInvalid(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              apply();
+            }
+            if (event.key === "Escape") onClose();
+          }}
+          className={cn(
+            "h-8 w-[260px] rounded-[6px] border bg-white px-2.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500",
+            isInvalid ? "border-sz-danger-text" : "border-sz-n-300"
+          )}
+        />
+        <button
+          type="button"
+          className={cn(PANEL_BTN_PRIMARY, "h-8 px-3")}
+          onClick={apply}
+        >
+          확인
+        </button>
+        <button
+          type="button"
+          className={cn(PANEL_BTN, "h-8 px-3")}
+          onClick={onClose}
+        >
+          취소
+        </button>
+      </div>
+      {isInvalid && (
+        <p role="alert" className="mt-1.5 text-[11px] text-sz-danger-text">
+          웹 주소 · 메일 · 전화번호만 넣을 수 있습니다
+        </p>
+      )}
+    </div>
   );
 }

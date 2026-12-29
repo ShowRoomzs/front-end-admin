@@ -3,7 +3,7 @@ import type { BaseParams, PageInfo } from "@/common/types";
 /** 저장되는 상태 2종. 처리중·종료는 두지 않는다(§17-1 운영 확정) */
 export type InquiryStatus = "WAITING" | "ANSWERED";
 
-/** 목록 탭 — ALL은 필터 없음을 뜻하는 의사값이라 저장 상태가 아니다 */
+/** 목록 탭 — ALL은 저장 상태가 아니다 */
 export type InquiryStatusFilter = "ALL" | InquiryStatus;
 
 /** CS 분류 5종 — FAQ 카테고리와 enum을 공유한다(§17-2-1) */
@@ -29,6 +29,8 @@ export interface InquiryListItem {
   /** 미답변 && 경과 3일 초과 */
   slaExceeded: boolean;
   status: InquiryStatus;
+  /** 이용 정지 이의 신청 — 유형 이름이 「계정 이용 정지」로 온다 */
+  sanctionAppeal: boolean;
 }
 
 /** 상태 탭 건수 — 유형·검색어는 반영하고 상태 조건만 뺀 값 */
@@ -53,17 +55,8 @@ export interface InquiryListParams extends BaseParams {
   userId: string;
 }
 
-/**
- * 상세 조회에 함께 넘기는 목록 필터.
- *
- * 서버가 이 범위 안에서 이전/다음을 계산하므로, 상세는 목록의 쿼리스트링을 그대로
- * 물려받아야 이동 순서가 목록과 어긋나지 않는다(§16 변경 요청과 같은 방식).
- */
+/** 상세에 함께 넘기는 목록 필터 — 주문 · 클레임 상세가 쓴다. 1:1 문의 화면은 넘기지 않는다 */
 export type InquiryDetailParams = Omit<InquiryListParams, "page" | "size">;
-
-export interface InquirySummary {
-  unansweredCount: number;
-}
 
 export interface InquiryThreadMessage {
   /** USER = 소비자, OPERATOR = 운영자(액센트 배경) */
@@ -93,6 +86,13 @@ export interface InquiryDetail {
   userName: string;
   /** 앱에서 주문 없이도 문의할 수 있어 선택값이다 — 없으면 화면에 `—` */
   orderId: number | null;
+  /** 반품 · 교환 반려 이의 — 여기서 답하지 않고 반품·교환에서 판정한다(AJ-24) */
+  claimId: number | null;
+  /** 이용 정지 이의 신청 */
+  sanctionAppeal: boolean;
+  sanctionId: number | null;
+  /** 환불 계좌 안내 문의 */
+  refundTaskId: number | null;
   createdAt: string;
   answeredAt: string | null;
   elapsedText: string;
@@ -102,15 +102,6 @@ export interface InquiryDetail {
   operatorName: string | null;
   thread: Array<InquiryThreadMessage>;
   history: Array<InquiryHistoryEvent>;
-  /**
-   * 현재 탭·필터 기준 이전/다음 문의 ID.
-   *
-   * 서버가 계산해 주므로 프론트가 형제 id를 들고 다니지 않는다 — 상세 조회 시
-   * 목록의 status·type·keyword를 그대로 넘기면 된다(§16 변경 요청과 같은 방식).
-   * 경계 건은 null이고, 그때는 해당 버튼을 렌더링하지 않는다(비활성 아님).
-   */
-  prevInquiryId: number | null;
-  nextInquiryId: number | null;
 }
 
 export interface InquiryAnswerRequest {
@@ -123,6 +114,5 @@ export interface InquiryAnswerResponse {
   status: InquiryStatus;
   answeredAt: string;
   operatorName: string;
-  /** 답변 등록 직후 남은 미답변 건수 — GNB 배지를 이 값으로 갱신한다 */
   unansweredCount: number;
 }

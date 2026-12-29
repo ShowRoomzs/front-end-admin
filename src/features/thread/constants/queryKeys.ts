@@ -3,4 +3,6 @@ export const ADMIN_THREAD_QUERY_KEYS = {
   LIST: "admin-thread-list",
   INFO: "admin-thread-info",
   MESSAGES: "admin-thread-messages",
+  /** 서버 대기 기능 — 개발 서버 목업 */
+  MOCK: "admin-thread-mock",
 } as const;

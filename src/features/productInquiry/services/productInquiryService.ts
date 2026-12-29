@@ -2,7 +2,6 @@ import { apiInstance } from "@/common/lib/apiInstance";
 import type {
   ProductInquiryDeleteExecuteRequest,
   ProductInquiryDetail,
-  ProductInquiryDetailParams,
   ProductInquiryListParams,
   ProductInquiryListResponse,
   ProductInquiryRejectRequest,
@@ -29,19 +28,10 @@ export const productInquiryService = {
     >(`${BASE_PATH}/types`);
     return response;
   },
-  getProductInquiryDetail: async (
-    inquiryId: number,
-    params: ProductInquiryDetailParams
-  ) => {
+  getProductInquiryDetail: async (inquiryId: number) => {
     const { data: response } = await apiInstance.get<ProductInquiryDetail>(
       `${BASE_PATH}/${inquiryId}`,
-      {
-        params: {
-          ...params,
-          userId: params.userId || undefined,
-          marketId: params.marketId || undefined,
-        },
-      }
+      { suppressErrorToast: true }
     );
     return response;
   },
@@ -52,7 +42,8 @@ export const productInquiryService = {
   ) => {
     await apiInstance.post(
       `${BASE_PATH}/${inquiryId}/delete-request/execute`,
-      data
+      data,
+      { suppressErrorToast: true }
     );
   },
   /** 삭제 요청 반려 — 요청이 있는 건에만 성립한다 */
@@ -62,7 +53,8 @@ export const productInquiryService = {
   ) => {
     await apiInstance.post(
       `${BASE_PATH}/${inquiryId}/delete-request/reject`,
-      data
+      data,
+      { suppressErrorToast: true }
     );
   },
 };

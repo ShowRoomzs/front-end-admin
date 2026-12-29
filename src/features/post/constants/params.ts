@@ -1,61 +1,75 @@
 import type {
-  AdminPostListParams,
-  AdminPostSummary,
-  PostMonitoringSort,
+  PostDeleteReason,
+  PostMonitoringStatus,
   PostMonitoringTab,
 } from "@/features/post/types";
 
-export const POST_LIST_PATH = "/monitoring/posts";
+/** 신고 · 이의 신청을 처리하는 기한 */
+export const REVIEW_BUSINESS_DAYS = 3;
+
+export const NOTE_MAX_LENGTH = 500;
 
 /**
- * 작성자 · 신고자 링크 — 인플루언서 상세(18)와 소비자 상세(13)는 다른 작업에서 만든다.
- * 라우트가 확정되면 이 두 줄만 고친다. 인플루언서는 `author.showroomId`(= creatorId)로 연다.
+ * 주소에 두는 값. `view`가 비면 「신고 · 이의 신청」이다.
+ * 옛 주소(`?tab=REPORTED`)는 읽지 않아도 같은 화면이 열린다.
  */
-export const influencerDetailPath = (creatorId: number) =>
-  `/showroom/list/${creatorId}`;
-export const consumerDetailPath = (userId: number) => `/member/list/${userId}`;
-
-/** 시안 C1 `.tabs` — 「이의 신청」 탭이 UNDER_REVIEW, 「종결」 탭이 CLOSED(영구 삭제)다 */
-export const POST_TABS: Array<{
-  value: PostMonitoringTab;
-  label: string;
-  countKey: keyof AdminPostSummary;
-}> = [
-  { value: "ALL", label: "전체", countKey: "all" },
-  { value: "REPORTED", label: "신고 접수", countKey: "reported" },
-  { value: "SUSPENDED", label: "노출 중지", countKey: "suspended" },
-  { value: "UNDER_REVIEW", label: "이의 신청", countKey: "underReview" },
-  { value: "CLOSED", label: "종결", countKey: "closed" },
-];
-
-export const POST_SORT_OPTIONS: Array<{
-  value: PostMonitoringSort;
-  label: string;
-}> = [
-  { value: "ACTION_FIRST", label: "조치 필요 우선" },
-  { value: "LATEST", label: "최신 등록순" },
-  { value: "MOST_REPORTED", label: "신고 많은 순" },
-];
-
-export const POST_PAGE_SIZES = [20, 50];
-
-export const POST_INITIAL_PARAMS: AdminPostListParams = {
-  tab: "ALL",
-  sort: "ACTION_FIRST",
-  keyword: "",
+export const POST_URL_DEFAULTS = {
+  view: "",
+  kind: "",
+  status: "ALL",
   showroomId: "",
+  keyword: "",
   page: 1,
   size: 20,
 };
 
-/** 원문 사진 격자 — 고정 5열 · 2줄까지 펼치고 10번째 칸을 「+N장 더 보기」로 쓴다(rev.3 20장 처리) */
-export const PHOTO_COLUMNS = 5;
-export const PHOTO_FOLD_LIMIT = 10;
-
-/** 시안 `.msel` 갈매기표(10×6 · 오른쪽 10px). 툴바 셀렉트는 공용 `MODAL_SELECT_CHEVRON_STYLE`을 쓴다 */
-export const MODAL_SELECT_CHEVRON_STYLE = {
-  backgroundImage:
-    "url(\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
-  backgroundRepeat: "no-repeat",
-  backgroundPosition: "right 10px center",
+export const POST_KEYS = {
+  LIST: ["admin-post-list"] as const,
+  SUMMARY: ["admin-post-summary"] as const,
+  DETAIL: ["admin-post-detail"] as const,
+  REASONS: ["admin-post-reasons"] as const,
+  CLAUSES: ["admin-post-clauses"] as const,
 };
+
+/** 「전체」의 상태 거르기. 「게시 중」 「종료」 「비공개」로 거르는 값은 서버에 없다(AJ-38) */
+export const STATUS_FILTERS: Array<{
+  value: PostMonitoringTab | "PUBLISHED" | "ENDED" | "HIDDEN";
+  label: string;
+  isUnavailable?: boolean;
+}> = [
+  { value: "ALL", label: "모든 상태" },
+  { value: "PUBLISHED", label: "게시 중", isUnavailable: true },
+  { value: "REPORTED", label: "신고 접수" },
+  { value: "SUSPENDED", label: "노출 중지" },
+  { value: "UNDER_REVIEW", label: "이의 신청" },
+  { value: "ENDED", label: "종료", isUnavailable: true },
+  { value: "CLOSED", label: "삭제됨" },
+  { value: "HIDDEN", label: "비공개", isUnavailable: true },
+];
+
+export const STATUS_LABEL: Record<PostMonitoringStatus, string> = {
+  PUBLISHED: "게시 중",
+  REPORTED: "신고 접수",
+  SUSPENDED: "노출 중지",
+  UNDER_REVIEW: "이의 신청",
+  CLOSED: "삭제됨",
+  DRAFT: "작성 중",
+};
+
+export const DELETE_REASON_LABEL: Record<PostDeleteReason, string> = {
+  SELF: "인플루언서가 직접 삭제",
+  APPEAL_REJECTED: "이의 신청 반려",
+  APPEAL_EXPIRED: "이의 신청 기한 지남",
+  ADMIN: "운영자 삭제",
+};
+
+/** 공구 게시물의 노출 중지 사유 — 공구 관리(17)와 같다 */
+export const GROUP_BUY_HIDE_REASONS = [
+  "표시광고법 위반 문구 · 효과 단정",
+  "표시광고법 위반 문구 · 의료적 효능 표현",
+  "표시광고법 위반 문구 · 최저가 · 최상급 표현",
+  "대가관계 표시 훼손",
+  "계약과 다른 상품 · 가격 기재",
+  "사실과 다른 정보",
+  "기타",
+];

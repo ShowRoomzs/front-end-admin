@@ -1,3 +1,4 @@
+import { LoadMoreRow } from "@/common/components/Panel/SideList";
 import { FOCUS_RING_INSET } from "@/common/components/Panel/panelStyle";
 import { cn } from "@/lib/utils";
 import { Fragment, useEffect, useRef } from "react";
@@ -28,6 +29,10 @@ interface PanelTableProps<R> {
   placeholder: ReactNode;
   /** 값이 바뀌면 맨 위로 되돌린다 — 탭 · 검색 · 정렬 · 쪽을 이어 붙인 문자열 */
   scrollKey: string;
+  /** 쪽 번호 대신 끝까지 내리면 이어 받는 표 */
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
   /** 묶음 머리 줄(40px) — 앞줄과 `key`가 달라지는 줄 위에 그린다(「09.22 보낼 금액 5,803,360원」) */
   groupOf?: (row: R) => { key: string; label: ReactNode };
   /** 합계 줄 — 열 `key`마다 넣을 값 */
@@ -48,6 +53,9 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     opensDetail = false,
     placeholder,
     scrollKey,
+    hasMore = false,
+    isLoadingMore = false,
+    onLoadMore,
     groupOf,
     footer,
   } = props;
@@ -79,7 +87,7 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
     if (!opensDetail) onSelect(Number(next.dataset.key));
   };
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && !hasMore) {
     return <div className="flex min-h-0 flex-1 flex-col">{placeholder}</div>;
   }
 
@@ -185,6 +193,9 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
           )}
         </tbody>
       </table>
+      {hasMore && (
+        <LoadMoreRow isLoading={isLoadingMore} onLoadMore={onLoadMore} />
+      )}
     </div>
   );
 }

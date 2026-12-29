@@ -13,18 +13,21 @@ import InfluencerMemberDetail from "@/features/influencerMember/pages/Influencer
 import FilterManagement from "@/features/filter/pages/FilterManagement";
 import LoginHistoryManagement from "@/features/user/pages/LoginHistoryManagement";
 import CouponManagement from "@/features/coupon/pages/CouponManagement";
-import NoticeManagement from "@/features/notice/pages/NoticeManagement";
-import NoticeFormPage from "@/features/notice/pages/NoticeFormPage";
-import FaqManagement from "@/features/faq/pages/FaqManagement";
+import NoticePage, {
+  NoticeLinkRedirect,
+} from "@/features/notice/pages/NoticePage";
+import FaqPage from "@/features/faq/pages/FaqPage";
 import CreatorApplicationReviewPage from "@/features/creator/pages/CreatorApplicationReviewPage";
 import CategoryNotice from "@/features/product/pages/CategoryNotice";
 import ProductLinkRedirect from "@/features/product/pages/ProductLinkRedirect";
 import ProductManagement from "@/features/product/pages/ProductManagement";
 import ChangeRequestReviewPage from "@/features/changeRequest/pages/ChangeRequestReviewPage";
-import InquiryManagement from "@/features/inquiry/pages/InquiryManagement";
-import InquiryDetail from "@/features/inquiry/pages/InquiryDetail";
-import ProductInquiryManagement from "@/features/productInquiry/pages/ProductInquiryManagement";
-import ProductInquiryDetail from "@/features/productInquiry/pages/ProductInquiryDetail";
+import InquiryPage, {
+  InquiryLinkRedirect,
+} from "@/features/inquiry/pages/InquiryPage";
+import ProductInquiryPage, {
+  ProductInquiryLinkRedirect,
+} from "@/features/productInquiry/pages/ProductInquiryPage";
 import TermsManagement from "@/features/terms/pages/TermsManagement";
 import ContractManagement from "@/features/contract/pages/ContractManagement";
 import ContractDetail from "@/features/contract/pages/ContractDetail";
@@ -39,11 +42,11 @@ import ClaimList from "@/features/claim/pages/ClaimList";
 import ClaimDetail from "@/features/claim/pages/ClaimDetail";
 import RefundList from "@/features/refund/pages/RefundList";
 import RefundDetail from "@/features/refund/pages/RefundDetail";
-import ThreadPage from "@/features/thread/pages/ThreadPage";
+import ChannelPage from "@/features/thread/pages/ChannelPage";
+import IssuePage from "@/features/thread/pages/IssuePage";
 import AdminHome from "@/features/home/pages/AdminHome";
 import MetricsPage from "@/features/metrics/pages/MetricsPage";
-import PostMonitoring from "@/features/post/pages/PostMonitoring";
-import PostDetail from "@/features/post/pages/PostDetail";
+import PostPage, { PostLinkRedirect } from "@/features/post/pages/PostPage";
 
 export const authRoutes: Array<RouteObject> = [
   {
@@ -179,24 +182,24 @@ export const mainRoutes: Array<RouteObject> = [
             // 공구 게시물도 게시물 관리 한 화면에서 본다(AJ-60)
             element: <Navigate to="/monitoring/posts" replace />,
           },
-          // 일반 게시물 모니터링(ui-admin-11) — 목록 · 상세. 신고 · 노출 중지 · 이의 심사는 상세의 모달이다
+          // 게시물(시안 11) — 한 화면. 옛 상세 주소는 그 게시물을 연 채로 보낸다
           {
             path: "posts",
-            element: <PostMonitoring />,
+            element: <PostPage />,
           },
           {
-            path: "posts/:id",
-            element: <PostDetail />,
+            path: "posts/:postId",
+            element: <PostLinkRedirect />,
           },
           {
             path: "threads",
             // 운영팀 채널(ui-admin-20a)
-            element: <ThreadPage key="channel" />,
+            element: <ChannelPage />,
           },
           {
             path: "issues",
-            // 이슈 스레드(ui-admin-20b) — 새 화면 전까지 같은 화면을 이슈 탭으로 연다
-            element: <ThreadPage key="issue" defaultTab="ISSUE" />,
+            // 이슈·스레드(ui-admin-20b)
+            element: <IssuePage />,
           },
         ],
       },
@@ -297,52 +300,34 @@ export const mainRoutes: Array<RouteObject> = [
         children: [
           {
             path: "inquiry",
-            element: <InquiryManagement />,
+            element: <InquiryPage />,
           },
-          /*
-            상세는 목록의 쿼리스트링(status·type·keyword)을 그대로 물려받는다 —
-            서버가 그 범위로 이전/다음을 계산하므로 링크를 만들 때 검색 조건을 떼지 말 것.
-          */
           {
             path: "inquiry/:inquiryId",
-            element: <InquiryDetail />,
+            element: <InquiryLinkRedirect />,
           },
           {
             path: "product-inquiry",
-            element: <ProductInquiryManagement />,
+            element: <ProductInquiryPage />,
           },
           {
             path: "product-inquiry/:inquiryId",
-            element: <ProductInquiryDetail />,
+            element: <ProductInquiryLinkRedirect />,
           },
           /*
             [v0.29] 약관은 `/settings/terms`로 옮겼다(§21) — 여기에 다시 만들지 말 것.
           */
-          /*
-            FAQ는 등록·수정·삭제가 전부 모달이라 목록 라우트 하나뿐이다.
-            상세/등록 페이지를 다시 만들지 말 것 — 항목당 필드가 3개뿐이라
-            목록 → 상세 → 수정 3단계는 운영 비용만 늘린다(ui-admin-08-faq rev.2).
-          */
           {
             path: "faq",
-            element: <FaqManagement />,
+            element: <FaqPage />,
           },
           {
             path: "notice",
-            element: <NoticeManagement />,
-          },
-          /*
-            등록·수정이 같은 화면이다(§20-4) — 우측 게시 설정 카드만 달라진다.
-            `register`가 `:noticeId`보다 먼저 매칭되는 건 리액트 라우터가 정적 세그먼트를
-            우선하기 때문이다. 순서를 바꿔도 동작하지만 읽기 순서를 위해 위에 둔다.
-          */
-          {
-            path: "notice/register",
-            element: <NoticeFormPage />,
+            element: <NoticePage />,
           },
           {
             path: "notice/:noticeId",
-            element: <NoticeFormPage />,
+            element: <NoticeLinkRedirect />,
           },
         ],
       },

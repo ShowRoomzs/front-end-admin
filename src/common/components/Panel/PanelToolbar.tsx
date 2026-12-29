@@ -10,6 +10,8 @@ export interface PanelTab<T extends string> {
   count: number | undefined;
   /** 기한을 넘긴 일이 섞였으면 숫자를 빨갛게 */
   isUrgent?: boolean;
+  /** 숫자를 두지 않는 줄(이슈 · 스레드) */
+  isCountHidden?: boolean;
 }
 
 /** 시안 `.tb0` — 목록 맨 위 글자 줄(46px). 오른쪽에 `PanelSelect`를 놓는다 */
@@ -44,17 +46,19 @@ export function PanelToolbar<T extends string>(props: {
                   : "text-sz-n-600 hover:bg-sz-n-100 hover:text-sz-n-900"
               )}
             >
-              {tab.label}{" "}
-              <b
-                className={cn(
-                  "font-semibold tabular-nums",
-                  tab.isUrgent
-                    ? "text-sz-danger-text"
-                    : !isOn && "text-sz-n-900"
-                )}
-              >
-                {tab.count?.toLocaleString() ?? "–"}
-              </b>
+              {tab.label}
+              {!tab.isCountHidden && (
+                <b
+                  className={cn(
+                    "ml-1 font-semibold tabular-nums",
+                    tab.isUrgent
+                      ? "text-sz-danger-text"
+                      : !isOn && "text-sz-n-900"
+                  )}
+                >
+                  {tab.count?.toLocaleString() ?? "–"}
+                </b>
+              )}
             </button>
           );
         })}

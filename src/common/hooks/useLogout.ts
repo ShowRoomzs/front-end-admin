@@ -3,6 +3,7 @@ import { useCookie } from "@/common/hooks/useCookie";
 import { cookie, removeAuthCookie } from "@/common/lib/cookie";
 import { queryClient } from "@/common/lib/queryClient";
 import { adminMeService } from "@/common/services/adminMeService";
+import { clearAllDrafts } from "@/common/utils/draftStorage";
 import { clearRecentOrders } from "@/features/order/utils/recentOrders";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -25,6 +26,7 @@ export function useLogout() {
     removeAuthCookie(COOKIE_NAME.REFRESH_TOKEN);
     removeAccessToken();
     removeRefreshToken();
+    clearAllDrafts();
     queryClient.clear();
     navigate("/login", { replace: true });
   };
