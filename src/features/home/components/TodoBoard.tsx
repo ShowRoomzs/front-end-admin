@@ -1,3 +1,4 @@
+import { useBusinessHolidays } from "@/common/hooks/useDue";
 import {
   HOME_CARD,
   HOME_FOCUS,
@@ -42,7 +43,7 @@ const ROW = cn(
 /** 급한 일 한 줄(시안 `.tr2`) — 그 건의 상세로 간다 */
 function UrgentRow(props: { row: AdminHomeTodoRow; asOf: string }) {
   const { row, asOf } = props;
-  const time = urgentTime(row, asOf);
+  const time = urgentTime(row, asOf, useBusinessHolidays());
   const subject = urgentSubject(row);
   return (
     <Link

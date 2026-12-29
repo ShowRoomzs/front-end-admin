@@ -32,7 +32,7 @@ export const PENDING_TARGET_PATHS: Record<PendingChipTarget, string> = {
   REFUNDS: "/order/refund",
 };
 
-/** 상세의 반품 · 교환 표에 보이는 건수 */
+/** 상세의 반품·교환 표에 보이는 건수 */
 export const RECENT_CLAIM_COUNT = 5;
 /** 목록 요약에 보이는 최근 주문 · 최근 문의 건수 */
 export const SUMMARY_ORDER_COUNT = 3;

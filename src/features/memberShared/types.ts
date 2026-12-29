@@ -35,7 +35,7 @@ export interface MemberListSummary {
   longestPendingDays: number | null;
 }
 
-/** 목록 줄의 「확인할 일」 — 가장 급한 일 하나와 나머지 건수. 서버가 아직 내리지 않는다(AF-30 · 39 · 48) */
+/** 목록 줄의 「처리할 일」 — 가장 급한 일 하나와 나머지 건수. 서버가 아직 내리지 않는다(AF-30 · 39 · 48) */
 export interface MemberTopTask {
   label: string;
   dueAt: string | null;
@@ -87,7 +87,7 @@ export interface SanctionTerm {
   appealBusinessDays: number;
 }
 
-/** 관리자 메모 — 누적 기입 · 300자 · 작성자 본인 24시간 내 수정 · 삭제 */
+/** 운영자 메모 — 누적 기입 · 300자 · 작성자 본인 24시간 내 수정 · 삭제 */
 export interface MemberMemo {
   memoId: number;
   authorName: string;

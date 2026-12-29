@@ -18,12 +18,12 @@ export const BRAND_LIST_DEFAULTS = {
   sort: "RECENT_JOINED" as MemberListSort,
 };
 
-/** 서버가 되는 정렬은 가입 최신순뿐이다(AF-31). 생기면 「확인할 일 먼저」를 기본값으로 바꾼다 */
+/** 서버가 되는 정렬은 가입 최신순뿐이다(AF-31). 생기면 「처리할 일 먼저」를 기본값으로 바꾼다 */
 export const BRAND_SORT_OPTIONS: Array<PanelSelectOption<MemberListSort>> = [
-  { value: "TASK_FIRST", label: "확인할 일 먼저 · 준비 중", disabled: true },
+  { value: "TASK_FIRST", label: "처리할 일 먼저 · 준비 중", disabled: true },
   {
     value: "GROUP_BUY_DESC",
-    label: "진행 중 공구 많은 순 · 준비 중",
+    label: "판매 중인 공구 많은 순 · 준비 중",
     disabled: true,
   },
   {

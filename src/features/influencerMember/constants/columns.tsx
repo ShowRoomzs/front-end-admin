@@ -49,7 +49,7 @@ export const INFLUENCER_COLUMNS: Array<PanelColumn<AdminCreatorListItem>> = [
   },
   {
     key: "task",
-    header: "확인할 일",
+    header: "처리할 일",
     render: (row) => <TaskCell status={row.listStatus} topTask={row.topTask} />,
   },
   {

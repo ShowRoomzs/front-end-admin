@@ -1,10 +1,10 @@
+import { WITHDRAWN_RECORDS_TEXT } from "@/features/memberShared/constants/withdrawalCopy";
 import {
   KvList,
   KvRow,
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
 import { formatEventTime } from "@/common/utils/dueText";
-import type { BrandModalKind } from "@/features/brandMember/components/BrandActionModals";
 import type { AdminBrandDetail } from "@/features/brandMember/types";
 import { brandConditions } from "@/features/brandMember/utils/view";
 import {
@@ -25,11 +25,10 @@ export function BrandHandling(props: {
   detail: AdminBrandDetail;
   /** 상세 화면 — 이의 신청 · 지급 · 처리한 사람까지 */
   isFull?: boolean;
-  onOpen: (kind: BrandModalKind) => void;
 }) {
-  const { detail, isFull = false, onOpen } = props;
+  const { detail, isFull = false } = props;
   const { currentStatus, withdrawalReview: review } = detail.rail;
-  const { sanction, withdrawal, actions } = currentStatus;
+  const { sanction, withdrawal } = currentStatus;
   const connected = detail.operations.connectedCreatorCount;
 
   if (detail.memberStatus === "WITHDRAWN") {
@@ -39,7 +38,7 @@ export function BrandHandling(props: {
     const reason = withdrawal?.message ?? withdrawal?.reasonLabel;
     return (
       <PanelSection title="탈퇴한 브랜드">
-        <KvList>
+        <KvList labelWidth={isFull ? 116 : 92}>
           <KvRow label="탈퇴일">
             {approvedAt}
             {withdrawal?.approvedByName &&
@@ -47,7 +46,7 @@ export function BrandHandling(props: {
           </KvRow>
           {isFull && <KvRow label="사유">{reason || "적지 않음"}</KvRow>}
           <KvRow label="담당자 정보">탈퇴할 때 파기</KvRow>
-          <KvRow label="거래 기록">5년 동안 따로 보관</KvRow>
+          <KvRow label="거래 기록">{WITHDRAWN_RECORDS_TEXT}</KvRow>
         </KvList>
         <SideNote>다시 입점하려면 새로 신청해야 합니다.</SideNote>
       </PanelSection>
@@ -64,12 +63,10 @@ export function BrandHandling(props: {
           conditions={brandConditions(review)}
           note={
             !isFull && connected > 0
-              ? `승인하면 연결된 인플루언서 ${connected}명과의 연결도 끝납니다.`
+              ? `승인하면 연결된 인플루언서 ${connected}명과의 연결도 종료됩니다.`
               : undefined
           }
-          isLocked={!actions.canReviewWithdrawal}
-          onApprove={() => onOpen("approve")}
-          onReject={() => onOpen("reject")}
+          isFull={isFull}
         />
       )}
       {sanction && (
@@ -83,7 +80,7 @@ export function BrandHandling(props: {
               ? undefined
               : { label: "운영팀 채널", to: threadPath(sanction.threadId) }
           }
-          onRelease={actions.canRelease ? () => onOpen("release") : undefined}
+          isFull={isFull}
         >
           {isFull && (
             <>

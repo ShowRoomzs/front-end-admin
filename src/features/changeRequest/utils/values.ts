@@ -46,7 +46,18 @@ export function splitTaxType(label: string | null | undefined) {
   return { name: match?.[1] ?? label ?? null, note: match?.[2] ?? null };
 }
 
+/**
+ * 주민등록번호는 앞자리도 보이지 않는다(결정 7-41). 서버가 아직 앞 6자리를 내려주어(백엔드 요청 AF-60)
+ * 받은 값이 무엇이든 「등록됨」으로만 적는다.
+ */
+function hideResidentNumber(value: string | null) {
+  return value && "등록됨";
+}
+
 function formatValue(fieldKey: string, value: string | null) {
+  if (fieldKey === "CREATOR_RESIDENT_NUMBER") {
+    return hideResidentNumber(value);
+  }
   if (fieldKey === "REPRESENTATIVE_BIRTHDATE") {
     return formatBirthday(value);
   }
@@ -138,21 +149,22 @@ export function getKeptValues(
         row.source !== "DERIVED" ||
         row.fieldKey === "CREATOR_BUSINESS_REG_NUMBER"
     )
-    .map(
-      (row): KeptValue => ({
-        label: toLabel(row.label, row.fieldKey),
-        value: formatValue(row.fieldKey, row.currentValue),
-        note:
-          row.fieldKey === "ACCOUNT_HOLDER"
-            ? getHolderNote(detail)
-            : undefined,
-      })
-    );
+    .map((row): KeptValue => ({
+      label: toLabel(row.label, row.fieldKey),
+      value: formatValue(row.fieldKey, row.currentValue),
+      note:
+        row.fieldKey === "ACCOUNT_HOLDER" ? getHolderNote(detail) : undefined,
+    }));
 
   const known = new Set(detail.diff.map((row) => row.label));
   const references = detail.referenceItems
     .filter((item) => !known.has(item.label))
-    .map((item) => ({ label: toLabel(item.label), value: item.value }));
+    .map((item) => ({
+      label: toLabel(item.label),
+      value: item.label.includes("주민등록번호")
+        ? hideResidentNumber(item.value)
+        : item.value,
+    }));
   return [...kept, ...references];
 }
 
@@ -169,7 +181,9 @@ function getHolderNote(detail: ChangeRequestDetailInfo) {
 }
 
 function toLabel(label: string, fieldKey?: string) {
-  return (fieldKey && FIELD_KEY_LABELS[fieldKey]) || FIELD_LABELS[label] || label;
+  return (
+    (fieldKey && FIELD_KEY_LABELS[fieldKey]) || FIELD_LABELS[label] || label
+  );
 }
 
 /** 홈택스에서 찾아볼 번호 — 개인사업자로 바꾸는 요청은 새로 낸 번호다 */
@@ -177,5 +191,7 @@ export function getBusinessNumber(detail: ChangeRequestDetailInfo) {
   const row =
     findRow(detail, "CREATOR_BUSINESS_REG_NUMBER") ??
     findRow(detail, "BUSINESS_REG_NUMBER");
-  return row && isRequested(row) ? row.requestedValue : (row?.currentValue ?? null);
+  return row && isRequested(row)
+    ? row.requestedValue
+    : (row?.currentValue ?? null);
 }

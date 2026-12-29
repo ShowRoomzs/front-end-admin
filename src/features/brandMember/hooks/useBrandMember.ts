@@ -62,7 +62,7 @@ export function useBrandHistories(detail: AdminBrandDetail | undefined) {
   });
 }
 
-/** 관리자 메모 — 상세에는 최신 1건만 와서 더 있으면 따로 불러온다 */
+/** 운영자 메모 — 상세에는 최신 1건만 와서 더 있으면 따로 불러온다 */
 export function useBrandMemos(detail: AdminBrandDetail | undefined) {
   const { data } = useQuery({
     queryKey: [BRAND_MEMBER_QUERY_KEYS.MEMOS, detail?.marketId],

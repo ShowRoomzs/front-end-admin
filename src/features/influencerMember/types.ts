@@ -221,6 +221,16 @@ export interface AdminCreatorWithdrawalReview {
   dueDate: string | null;
   reasonText: string | null;
   conditions: AdminCreatorConditions | null;
+  /** 내지 않은 현금영수증 — 서버가 아직 내리지 않는다(AF-58). 없거나 0건이면 화면에도 없다 */
+  pendingCashReceipt?: PendingCashReceipt | null;
+}
+
+/** 서버에 생기면 이름을 서버 값으로 맞춘다(AF-58) */
+export interface PendingCashReceipt {
+  count: number;
+  /** 가장 이른 제출 기한 */
+  dueAt: string;
+  settlementId: number;
 }
 
 export interface AdminCreatorHistoryItem {

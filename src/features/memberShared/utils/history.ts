@@ -1,6 +1,6 @@
 /** 서버 이력 이름 → 시안의 이름. 여기 없는 것은 서버 이름을 그대로 쓴다 */
 export const MEMBER_HISTORY_LABELS: Record<string, string> = {
-  SUSPENDED: "계정 이용 정지",
+  SUSPENDED: "이용 정지",
   WITHDRAWAL_REQUESTED: "탈퇴 신청",
   WITHDRAWAL_APPROVED: "탈퇴 승인",
   WITHDRAWAL_REJECTED: "탈퇴 반려",

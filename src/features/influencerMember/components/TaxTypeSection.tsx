@@ -1,7 +1,9 @@
 import {
-  ModalLabel,
-  ModalShell,
-} from "@/common/components/ModalShell/ModalShell";
+  ActionDialog,
+  DialogBox,
+  DialogLabel,
+  DialogTextarea,
+} from "@/common/components/Dialog/ActionDialog";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import {
   KvList,
@@ -10,12 +12,13 @@ import {
 } from "@/common/components/Panel/PanelSide";
 import {
   PANEL_BTN,
-  PANEL_BTN_DANGER,
   PANEL_BTN_PRIMARY,
   TEXT_FAINT,
 } from "@/common/components/Panel/panelStyle";
+import { NowTitle } from "@/common/components/Panel/StatusBlocks";
 import { DS_FOCUS } from "@/common/constants/dsStyle";
 import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
+import toast from "@/common/lib/toast";
 import { HOMETAX_URL } from "@/features/influencerMember/constants/params";
 import {
   TAX_TYPE_LABELS,
@@ -27,18 +30,18 @@ import type {
   CreatorTaxType,
 } from "@/features/influencerMember/types";
 import { creatorName } from "@/features/influencerMember/utils/view";
-import {
-  ModalBox,
-  ModalIntro,
-} from "@/features/memberShared/components/panel/MemberActionModals";
 import { Sub } from "@/features/memberShared/components/panel/MemberSections";
 import { REASON_DETAIL_MAX_LENGTH } from "@/features/memberShared/constants/params";
+import { withSubjectParticle } from "@/features/thread/utils/format";
 import { useState } from "react";
-import toast from "@/common/lib/toast";
+import type { ReactNode } from "react";
+
+/** 홈택스에서 조회한 유형 — 아직 고르지 않았으면 빈 글 */
+export type FoundTaxType = CreatorTaxType | "";
 
 /**
  * 조회한 유형이 고른 값과 다를 때 — 운영팀이 바로 바꾸는 API가 아직 없어(AF-46) 지금 있는 반려로 알린다.
- * 생기면 이 창을 지우고 [확인 완료]가 조회한 값을 그대로 보낸다
+ * 생기면 시안 18 M5 「과세유형 변경」 창으로 바꾸고 조회한 값을 그대로 보낸다
  */
 function TaxTypeMismatchModal(props: {
   name: string;
@@ -55,93 +58,130 @@ function TaxTypeMismatchModal(props: {
   const trimmed = note.trim();
 
   return (
-    <ModalShell
-      isOpen
+    <ActionDialog
       title="과세유형 반려"
-      width={520}
+      confirmLabel="과세유형 반려"
+      isDanger
+      canConfirm={trimmed !== ""}
+      isSubmitting={isSubmitting}
       onClose={onClose}
-      footer={
-        <>
-          <button type="button" className={PANEL_BTN} onClick={onClose}>
-            취소
-          </button>
-          <button
-            type="button"
-            className={PANEL_BTN_DANGER}
-            disabled={isSubmitting || !trimmed}
-            onClick={() => onSubmit(trimmed)}
-          >
-            반려 처리
-          </button>
-        </>
-      }
+      onConfirm={() => onSubmit(trimmed)}
     >
-      <ModalIntro>
-        <b>{name}</b>이 고른 유형과 조회한 유형이 다릅니다.
-      </ModalIntro>
-      <ModalBox>
+      <p>{withSubjectParticle(name)} 고른 유형과 조회한 유형이 다릅니다.</p>
+      <DialogBox>
         고른 유형 {chosen}
         <br />
         조회한 유형 {found}
-      </ModalBox>
-      <div className="mt-4">
-        <ModalLabel required>반려 사유</ModalLabel>
-        <textarea
-          aria-label="반려 사유"
-          maxLength={REASON_DETAIL_MAX_LENGTH}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          className={`block min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[13px] leading-[1.6] text-sz-n-900 ${DS_FOCUS}`}
-        />
-      </div>
-      <ModalBox>
+      </DialogBox>
+      <DialogLabel htmlFor="tax-type-note" required>
+        반려 사유
+      </DialogLabel>
+      <DialogTextarea
+        id="tax-type-note"
+        maxLength={REASON_DETAIL_MAX_LENGTH}
+        value={note}
+        onChange={setNote}
+      />
+      <DialogBox>
         운영팀이 유형을 바로 바꾸는 기능은 준비 중입니다. 반려하면 사유가
         인플루언서 알림으로 전달되고, 인플루언서가 과세유형을 다시 고릅니다.
-      </ModalBox>
-    </ModalShell>
+      </DialogBox>
+    </ActionDialog>
   );
 }
 
-/** 과세유형 확인 칸(시안 18 A5) — 홈택스에서 조회한 유형을 고르고 확인을 끝낸다 */
-export function TaxTypeSection({ detail }: { detail: AdminCreatorDetail }) {
-  const { businessRegistrationNumber: number, taxType } = detail.business;
+/** [확인 완료] — 고른 유형과 같으면 바로 끝나고, 다르면 창이 뜬다 */
+export function TaxTypeConfirm(props: {
+  detail: AdminCreatorDetail;
+  found: FoundTaxType;
+}) {
+  const { detail, found } = props;
+  const { taxType } = detail.business;
   const { verifyTaxType, rejectTaxType } = useInfluencerMemberActions(
     detail.creatorId
   );
-  const [found, setFound] = useState<CreatorTaxType | "">(taxType ?? "");
   const [isMismatchOpen, setIsMismatchOpen] = useState(false);
-
   const name = creatorName(detail);
-  const chosen = taxType ? TAX_TYPE_LABELS[taxType] : "—";
 
-  const handleConfirm = () => {
+  // 처리되면 이 버튼이 먼저 사라져 `mutate`의 콜백은 불리지 않는다 — 끝나기를 기다렸다가 알린다
+  const handleConfirm = async () => {
     if (found !== taxType) {
       setIsMismatchOpen(true);
       return;
     }
-    verifyTaxType.mutate(undefined, {
-      onSuccess: () => toast.success(`${name}의 과세유형을 확인했습니다.`),
-    });
+    try {
+      await verifyTaxType.mutateAsync();
+      toast.success(`${name}의 과세유형을 확인했습니다.`);
+    } catch {
+      // 이유는 공용 알림이 띄운다
+    }
+  };
+  const handleReject = async (note: string) => {
+    try {
+      await rejectTaxType.mutateAsync(note);
+      toast.success(`${name}의 과세유형을 반려했습니다.`);
+      setIsMismatchOpen(false);
+    } catch {
+      // 이유는 공용 알림이 띄우고 창은 그대로 둔다
+    }
   };
 
   return (
-    <PanelSection title="과세유형 확인">
-      <KvList>
+    <>
+      <button
+        type="button"
+        className={PANEL_BTN_PRIMARY}
+        disabled={!found || verifyTaxType.isPending}
+        onClick={handleConfirm}
+      >
+        확인 완료
+      </button>
+      {isMismatchOpen && found && (
+        <TaxTypeMismatchModal
+          name={name}
+          chosen={taxType ? TAX_TYPE_LABELS[taxType] : "—"}
+          found={TAX_TYPE_LABELS[found]}
+          isSubmitting={rejectTaxType.isPending}
+          onClose={() => setIsMismatchOpen(false)}
+          onSubmit={handleReject}
+        />
+      )}
+    </>
+  );
+}
+
+/** 과세유형 확인 칸(시안 18 A5) — 홈택스에서 조회한 유형을 고른다. [확인 완료]는 맨 아래 버튼 줄에 있다 */
+export function TaxTypeSection(props: {
+  detail: AdminCreatorDetail;
+  found: FoundTaxType;
+  onChange: (found: FoundTaxType) => void;
+  /** 탈퇴 신청이 함께 있으면 맨 아래 줄은 탈퇴 승인이 쓰므로 여기서 확인한다 */
+  confirm?: ReactNode;
+}) {
+  const { detail, found, onChange, confirm } = props;
+  const { businessRegistrationNumber: number, taxType } = detail.business;
+
+  return (
+    <PanelSection title={confirm ? "과세유형 확인" : "지금"}>
+      {!confirm && <NowTitle>과세유형 확인</NowTitle>}
+      <KvList labelWidth={116}>
         <KvRow label="등록번호">
           {number ?? "—"}
           {number && <CopyButton text={number} />}
         </KvRow>
-        <KvRow label="고른 유형">{chosen}</KvRow>
+        <KvRow label="고른 유형">
+          {taxType ? TAX_TYPE_LABELS[taxType] : "—"}
+        </KvRow>
         <KvRow label="기한">
           <span className={TEXT_FAINT}>준비 중</span>
-          <Sub>첫 공구가 끝나는 날</Sub>
+          <Sub>첫 공구 종료일</Sub>
         </KvRow>
       </KvList>
       <label className="mt-3 block text-[12px] leading-5 text-sz-n-700">
         홈택스에서 조회한 유형
         <select
           value={found}
-          onChange={(event) => setFound(event.target.value as CreatorTaxType)}
+          onChange={(event) => onChange(event.target.value as FoundTaxType)}
           style={MODAL_SELECT_CHEVRON_STYLE}
           className={`mt-1.5 block h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-[30px] text-[13px] text-sz-n-900 hover:border-sz-n-400 ${DS_FOCUS}`}
         >
@@ -153,7 +193,7 @@ export function TaxTypeSection({ detail }: { detail: AdminCreatorDetail }) {
           ))}
         </select>
       </label>
-      <div className="mt-3 flex gap-2 [&>*]:flex-1">
+      <div className="mt-3 flex gap-2">
         <a
           href={HOMETAX_URL}
           target="_blank"
@@ -162,32 +202,8 @@ export function TaxTypeSection({ detail }: { detail: AdminCreatorDetail }) {
         >
           홈택스 열기 ↗
         </a>
-        <button
-          type="button"
-          className={PANEL_BTN_PRIMARY}
-          disabled={!found || verifyTaxType.isPending}
-          onClick={handleConfirm}
-        >
-          확인 완료
-        </button>
+        {confirm}
       </div>
-      {isMismatchOpen && found && (
-        <TaxTypeMismatchModal
-          name={name}
-          chosen={chosen}
-          found={TAX_TYPE_LABELS[found]}
-          isSubmitting={rejectTaxType.isPending}
-          onClose={() => setIsMismatchOpen(false)}
-          onSubmit={(note) =>
-            rejectTaxType.mutate(note, {
-              onSuccess: () => {
-                toast.success(`${name}의 과세유형을 반려했습니다.`);
-                setIsMismatchOpen(false);
-              },
-            })
-          }
-        />
-      )}
     </PanelSection>
   );
 }

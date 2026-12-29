@@ -164,7 +164,7 @@ export function ConsumerStats(props: {
           },
           {
             value: "CLAIMS",
-            label: "반품 · 교환",
+            label: "반품·교환",
             text: countText(claimCount),
             isZero: !claimCount,
             sub: claimRate,
@@ -198,7 +198,7 @@ export function ConsumerStats(props: {
               .join(" · ")}
             links={[
               {
-                label: `주문 조회에서 ${countText(recentOrders.total)} 모두 보기`,
+                label: `주문 관리에서 ${countText(recentOrders.total)} 모두 보기`,
                 to: consumerListPath("ORDERS", userId),
               },
             ]}
@@ -211,11 +211,11 @@ export function ConsumerStats(props: {
             isError={claims.isError}
             rowKey={(row) => row.claim.claimId}
             rowPath={(row) => claimPath(row.claim.claimId)}
-            empty="반품 · 교환이 없습니다"
+            empty="반품·교환이 없습니다"
             note={claimRate && `누적 주문의 ${claimRate}`}
             links={[
               {
-                label: "반품 · 교환에서 모두 보기",
+                label: "반품·교환에서 모두 보기",
                 to: consumerListPath("CLAIMS", userId),
               },
             ]}

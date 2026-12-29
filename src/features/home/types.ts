@@ -19,7 +19,7 @@ export interface AdminHomeIntegration {
   /** 장애 시작 시각(DEGRADED) — UTC 순간 */
   since: string | null;
   message: string | null;
-  /** 영향받는 큐 — 배너 「배송 예외 확인」 */
+  /** 영향받는 큐 — 배너 「배송 이상」 */
   affectedQueues: Array<string>;
 }
 
