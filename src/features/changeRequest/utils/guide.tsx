@@ -24,6 +24,15 @@ export function getHoldSentence(detail: ChangeRequestDetailInfo) {
     : null;
 }
 
+/** 2027-01-01 지급분부터의 원천징수 세율(지방소득세 포함) */
+const WITHHOLDING_RATE = "2.2%";
+
+/** 서버가 「지급 방식」 줄에 적어 주는 세율(「원천징수 2.2%」). 없으면 지금 세율 */
+function getWithholdingRate(detail: ChangeRequestDetailInfo) {
+  const label = findRow(detail, "PAYOUT_METHOD")?.requestedValue;
+  return label?.match(/\d+(\.\d+)?%/)?.[0] ?? WITHHOLDING_RATE;
+}
+
 /** 「승인하면」 — 승인 창에서도 같은 문장을 한 번 더 보여 준다 */
 export function getApprovalEffect(detail: ChangeRequestDetailInfo): string {
   switch (detail.type) {
@@ -51,7 +60,7 @@ export function getApprovalEffect(detail: ChangeRequestDetailInfo): string {
     }
     case "TO_INDIVIDUAL": {
       const hold = getHoldSentence(detail);
-      return `승인 뒤 확정되는 정산부터 3.3%를 원천징수합니다.${hold ? ` 지금 계좌는 상호 명의라, ${hold}` : ""}${retainedSentence(detail)}`;
+      return `승인 뒤 확정되는 정산부터 ${getWithholdingRate(detail)}를 원천징수합니다.${hold ? ` 지금 계좌는 상호 명의라, ${hold}` : ""}${retainedSentence(detail)}`;
     }
     case "CREATOR_TAX_TYPE": {
       const row = findRow(detail, "EVIDENCE_TYPE");
@@ -161,8 +170,7 @@ export function getChecks(detail: ChangeRequestDetailInfo): Array<ReactNode> {
             first,
             <>
               <b>
-                세금계산서를 발급할 수{" "}
-                {note.includes("불가") ? "없는" : "있는"}
+                세금계산서를 발급할 수 {note.includes("불가") ? "없는" : "있는"}
               </b>{" "}
               {name}인지. {notYet}
             </>,
@@ -186,7 +194,9 @@ function getBusinessInfoChecks(
   // 생년월일은 개인사업자 등록증에만 적혀 있다
   const skipsBirthdate = isCorporation && has("REPRESENTATIVE_BIRTHDATE");
   const labels = changed
-    .filter((row) => !(skipsBirthdate && row.fieldKey === "REPRESENTATIVE_BIRTHDATE"))
+    .filter(
+      (row) => !(skipsBirthdate && row.fieldKey === "REPRESENTATIVE_BIRTHDATE")
+    )
     .map((row) =>
       row.fieldKey === "BUSINESS_TYPE"
         ? "과세유형"

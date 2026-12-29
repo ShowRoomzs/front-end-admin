@@ -5,10 +5,10 @@ import {
   creatorService,
   type CreatorApplicationInfo,
 } from "@/features/creator/services/creatorService";
-import type { ReviewListRow } from "@/features/review/components/ReviewList";
 import ReviewListPane, {
   ReviewDetailEmpty,
   ReviewDetailStatus,
+  type ReviewListRow,
 } from "@/features/review/components/ReviewListPane";
 import ReviewShell from "@/features/review/components/ReviewShell";
 import { useReviewDeadline } from "@/features/review/hooks/useReviewDeadline";
@@ -51,7 +51,7 @@ function getMeta(item: CreatorApplicationInfo) {
   return item.status === "REJECTED" ? "정보 파기됨" : "—";
 }
 
-/** 인플루언서 입점 심사(시안 03) — 왼쪽 신청 목록과 오른쪽 신청 내용이 한 화면이다 */
+/** 인플루언서 입점 신청(시안 03) — 신청 목록 · 신청 내용 · 확인할 것이 한 화면이다 */
 export default function CreatorApplicationReviewPage() {
   const navigation = useReviewNavigation(BASE_PATH);
   const { selectedId, requestedTab, keyword, go } = navigation;
@@ -83,14 +83,16 @@ export default function CreatorApplicationReviewPage() {
       processed: pending
         ? null
         : `${formatMonthDay(item.processedAt)} ${item.status === "APPROVED" ? "승인" : "반려"}`,
-      meta: getMeta(item),
-      date: `${formatSubmittedDate(item.appliedAt, pending)} 신청`,
+      meta: [
+        getMeta(item),
+        `${formatSubmittedDate(item.appliedAt, pending)} 신청`,
+      ],
     };
   };
 
   return (
     <ReviewShell
-      title="인플루언서 입점 심사"
+      title="인플루언서 입점 신청"
       searchLabel="계정 아이디"
       keyword={keyword}
       onSearch={(next) => go(null, { status: tab, keyword: next })}

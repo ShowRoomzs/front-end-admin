@@ -1,4 +1,4 @@
-import { formatDateTimeShort } from "@/common/utils/formatDate";
+import { formatEventTime, type DueInfo } from "@/common/utils/dueText";
 import ChangeRequestApprovalModal from "@/features/changeRequest/components/ChangeRequestApprovalModal/ChangeRequestApprovalModal";
 import ChangeRequestRejectionModal from "@/features/changeRequest/components/ChangeRequestRejectionModal/ChangeRequestRejectionModal";
 import EvidenceViewer, {
@@ -34,29 +34,28 @@ import {
   getKeptValues,
 } from "@/features/changeRequest/utils/values";
 import { DueLabel } from "@/common/components/Panel/DueText";
+import { PanelMain } from "@/common/components/Panel/SplitPanel";
 import {
+  PanelSection,
+  PanelSide,
+  PanelSideBody,
+} from "@/common/components/Panel/PanelSide";
+import { LINK_CLASS, PANEL_BTN_SM } from "@/common/components/Panel/panelStyle";
+import { PanelLink } from "@/common/components/Panel/StatusBlocks";
+import {
+  ReviewActions,
   ReviewCopyButton,
   ReviewFields,
   ReviewHead,
   ReviewHistory,
   ReviewReason,
-  ReviewStatusChip,
+  type ReviewField,
   type ReviewHistoryItem,
 } from "@/features/review/components/ReviewParts";
-import {
-  REVIEW_BTN_DANGER,
-  REVIEW_BTN_PRIMARY,
-  REVIEW_BTN_SM,
-  REVIEW_LINK,
-} from "@/features/review/constants/style";
 import type { useReviewNavigation } from "@/features/review/hooks/useReviewNavigation";
 import { useReviewProcess } from "@/features/review/hooks/useReviewProcess";
 import type { ReviewTab } from "@/features/review/types";
-import type { DueInfo } from "@/common/utils/dueText";
-import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 /** 이미 처리됐거나 취소된 요청 — 백엔드 AdminChangeRequestService.approve · reject */
 const STALE_CODES = ["CHANGE_REQUEST_NOT_PENDING"];
@@ -86,21 +85,7 @@ function toHistory(detail: ChangeRequestDetailInfo): Array<ReviewHistoryItem> {
     .reverse();
 }
 
-/** 시안 `.rt section` — 오른쪽 칸의 한 묶음 */
-function Section({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className="border-t border-sz-n-200 pt-3.5 pb-[18px] first:border-t-0 first:pt-0">
-      {title && (
-        <h3 className="mb-1 text-[13px] leading-6 font-semibold text-sz-n-900">
-          {title}
-        </h3>
-      )}
-      {children}
-    </section>
-  );
-}
-
-/** 오른쪽 요청 내용 — 요청 하나. 서류와 바뀌는 값을 나란히 둔다 */
+/** 가운데 서류와 오른쪽 바뀌는 값 — 요청 하나 */
 export default function ChangeRequestReview(props: {
   detail: ChangeRequestDetailInfo;
   deadline: DueInfo | null;
@@ -146,149 +131,71 @@ export default function ChangeRequestReview(props: {
   const typeLabel = getTypeLabel(detail.type);
   const businessNumber = getBusinessNumber(detail);
   const kept = getKeptValues(detail);
-  const processor = detail.history.find(
-    (item) => item.event === status
-  )?.actorLabel;
 
   return (
     <>
-      <ReviewHead
-        name={requester.name}
-        chip={
-          isPending ? undefined : (
-            <ReviewStatusChip
-              tone={status === "APPROVED" ? "approved" : "closed"}
-            >
-              {STATUS_LABELS[status]}
-            </ReviewStatusChip>
-          )
-        }
-        meta={
-          <>
-            {[
-              typeLabel,
-              detail.requestCode,
-              `${formatDateTimeShort(detail.requestedAt)} 요청`,
-              !isPending &&
-                `${formatDateTimeShort(detail.processedAt)} ${STATUS_LABELS[status]}`,
-              !isPending && status !== "CANCELED" && processor,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            {isPending && deadline && (
-              <>
-                {" · "}
-                <DueLabel due={deadline} />
-              </>
-            )}
-            {requester.id !== null && (
-              <>
-                {" · "}
-                <Link
-                  to={`${CHANGE_REQUESTER_DETAIL_PATHS[requester.type]}/${requester.id}`}
-                  className={REVIEW_LINK}
-                >
-                  {CHANGE_REQUESTER_LABELS[requester.type]} 상세
-                  <ArrowUpRight className="ml-0.5 inline size-3" aria-hidden />
-                </Link>
-              </>
-            )}
-          </>
-        }
-        actions={
-          isPending && (
-            <>
-              <button
-                type="button"
-                className={REVIEW_BTN_DANGER}
-                onClick={() => setDialog("reject")}
+      <PanelMain hasLeftLine>
+        <ReviewHead
+          name={requester.name}
+          status={status}
+          meta={[
+            typeLabel,
+            detail.requestCode,
+            `${formatEventTime(detail.requestedAt)} 요청`,
+            isPending && deadline && <DueLabel due={deadline} />,
+            requester.id !== null && (
+              <PanelLink
+                to={`${CHANGE_REQUESTER_DETAIL_PATHS[requester.type]}/${requester.id}`}
               >
-                반려
-              </button>
-              <button
-                type="button"
-                className={REVIEW_BTN_PRIMARY}
-                onClick={() => setDialog("approve")}
-              >
-                승인
-              </button>
-            </>
-          )
-        }
-      />
+                {CHANGE_REQUESTER_LABELS[requester.type]} 상세
+              </PanelLink>
+            ),
+          ]}
+        />
+        <EvidenceViewer detail={detail} isPaused={dialog !== null} />
+      </PanelMain>
 
-      {isPending && (
-        <dl className="grid shrink-0 grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-sz-n-200 bg-sz-n-50 px-6 py-2.5 text-[13px] leading-5 break-keep text-sz-n-700">
-          <dt className="font-semibold text-sz-n-900">승인하면</dt>
-          <dd>{getApprovalEffect(detail)}</dd>
-          {others.length > 0 && (
-            <>
-              <dt className="font-semibold text-sz-n-900">다른 대기 요청</dt>
-              <dd>
-                {others.map((other) => (
-                  <span key={other.requestId} className="mr-3">
-                    {getTypeLabel(other.type, other.typeLabel)} 1건 ·{" "}
-                    <button
-                      type="button"
-                      className={REVIEW_LINK}
-                      onClick={() =>
-                        navigation.go(other.requestId, { status: "PENDING" })
-                      }
-                    >
-                      열기
-                    </button>
-                  </span>
-                ))}
-              </dd>
-            </>
-          )}
-        </dl>
-      )}
-
-      {/* 칸이 좁으면 서류 아래로 값이 내려가고 함께 스크롤된다 */}
-      <div className="min-h-0 flex-1 overflow-y-auto @[620px]:grid @[620px]:grid-cols-[minmax(0,1fr)_300px] @[620px]:grid-rows-[minmax(0,1fr)] @[620px]:overflow-hidden @[760px]:grid-cols-[minmax(0,1fr)_352px]">
-        <div className="flex h-[440px] min-h-0 min-w-0 flex-col @[620px]:h-auto">
-          <EvidenceViewer detail={detail} isPaused={dialog !== null} />
-        </div>
-        <div className="border-t border-sz-n-200 px-5 pt-3.5 pb-5 break-keep @[620px]:overflow-y-auto @[620px]:border-t-0 @[620px]:border-l">
+      <PanelSide>
+        <PanelSideBody>
           {status === "REJECTED" && detail.rejectReason && (
-            <Section>
-              <ReviewReason
-                label={`반려 사유 · ${isCreator ? "인플루언서" : "브랜드"}에 그대로 전달`}
-                reason={detail.rejectReason}
-              >
-                {detail.rejectReasonDetail}
-              </ReviewReason>
-            </Section>
+            <ReviewReason reason={detail.rejectReason}>
+              {detail.rejectReasonDetail}
+            </ReviewReason>
           )}
 
-          <Section title={VALUE_TITLES[status]}>
-            {getChangedValues(detail).map((value) => (
-              <div key={value.key} className="py-[7px]">
-                <p className="text-[12px] leading-[18px] text-sz-n-600">
-                  {value.label}
-                </p>
-                {value.before !== undefined && (
-                  <p className="text-[13px] leading-5 text-sz-n-600">
-                    {status === "APPROVED" ? "이전" : "지금"} ·{" "}
-                    {value.before || "없음"}
-                  </p>
-                )}
-                <b className="block text-[16px] leading-6 font-semibold [overflow-wrap:anywhere] text-sz-n-900 tabular-nums">
-                  {value.after}
-                </b>
-                {value.warning && (
-                  <p className="text-[12px] leading-[18px] font-semibold text-sz-warning-text">
-                    {value.warning}
-                  </p>
-                )}
-              </div>
-            ))}
-          </Section>
+          <PanelSection title={VALUE_TITLES[status]}>
+            {/* 시안 `.cv` — 이름 | 새 값(14px/600), 그 아래 지금 값 */}
+            <dl className="text-[13px] leading-5">
+              {getChangedValues(detail).map((value) => (
+                <div
+                  key={value.key}
+                  className="grid grid-cols-[104px_minmax(0,1fr)] gap-x-3 py-[5px]"
+                >
+                  <dt className="break-keep text-sz-n-600">{value.label}</dt>
+                  <dd className="min-w-0 break-keep [overflow-wrap:anywhere]">
+                    <b className="block text-[14px] font-semibold tabular-nums text-sz-n-900">
+                      {value.after}
+                    </b>
+                    {value.before !== undefined && (
+                      <span className="block text-sz-n-600">
+                        {status === "APPROVED" ? "이전" : "지금"}{" "}
+                        {value.before || "없음"}
+                      </span>
+                    )}
+                    {value.warning && (
+                      <span className="block text-[12px] font-semibold leading-[18px] text-sz-warning-text">
+                        {value.warning}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </PanelSection>
 
           {isPending && (
-            <Section title="확인할 것">
-              <ol className="text-[13px] leading-5 text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900">
+            <PanelSection title="확인할 것">
+              <ol className="break-keep text-[13px] leading-5 text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900">
                 {getChecks(detail).map((check, index) => (
                   <li key={index} className="flex gap-2 py-[3px]">
                     <span className="w-3 shrink-0 text-sz-n-600">
@@ -306,44 +213,63 @@ export default function ChangeRequestReview(props: {
                       사업자등록번호 복사
                     </ReviewCopyButton>
                   )}
-                  <HometaxLink className={REVIEW_BTN_SM} />
+                  <HometaxLink className={PANEL_BTN_SM} />
                 </div>
               )}
-            </Section>
+            </PanelSection>
           )}
 
           {detail.reason && (
-            <Section
+            <PanelSection
               title={`${isCreator ? "인플루언서가" : "브랜드가"} 적은 사유`}
             >
-              <p className="text-[13px] leading-5 break-words whitespace-pre-wrap text-sz-n-700">
+              <p className="whitespace-pre-wrap break-keep text-[13px] leading-5 text-sz-n-900 [overflow-wrap:anywhere]">
                 {detail.reason}
               </p>
-            </Section>
+            </PanelSection>
           )}
 
-          {kept.length > 0 && (
-            <Section>
-              <details className="group">
-                <summary className="flex cursor-pointer list-none justify-between rounded-[3px] text-[13px] leading-6 font-semibold text-sz-n-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sz-accent-500 [&::-webkit-details-marker]:hidden">
-                  안 바뀌는 정보 {kept.length}개
-                  <span className="text-[12px] font-normal text-sz-accent-600">
-                    <span className="group-open:hidden">펼치기</span>
-                    <span className="hidden group-open:inline">접기</span>
-                  </span>
-                </summary>
-                <div className="mt-1">
-                  <ReviewFields fields={kept} labelWidth={104} />
-                </div>
-              </details>
-            </Section>
+          {isPending && (
+            <PanelSection title="승인하면">
+              <p className="break-keep text-[13px] leading-5 text-sz-n-900">
+                {getApprovalEffect(detail)}
+              </p>
+            </PanelSection>
           )}
 
-          <Section>
-            <ReviewHistory items={toHistory(detail)} />
-          </Section>
-        </div>
-      </div>
+          {isPending && others.length > 0 && (
+            <PanelSection title="처리할 다른 요청">
+              {others.map((other) => (
+                <p
+                  key={other.requestId}
+                  className="text-[13px] leading-5 text-sz-n-900"
+                >
+                  {getTypeLabel(other.type, other.typeLabel)} 1건 ·{" "}
+                  <button
+                    type="button"
+                    className={LINK_CLASS}
+                    onClick={() =>
+                      navigation.go(other.requestId, { status: "PENDING" })
+                    }
+                  >
+                    열기
+                  </button>
+                </p>
+              ))}
+            </PanelSection>
+          )}
+
+          {kept.length > 0 && <KeptValuesSection fields={kept} />}
+
+          <ReviewHistory items={toHistory(detail)} />
+        </PanelSideBody>
+        {isPending && (
+          <ReviewActions
+            onReject={() => setDialog("reject")}
+            onApprove={() => setDialog("approve")}
+          />
+        )}
+      </PanelSide>
 
       {dialog === "approve" && (
         <ChangeRequestApprovalModal
@@ -376,5 +302,27 @@ export default function ChangeRequestReview(props: {
         />
       )}
     </>
+  );
+}
+
+/** 안 바뀌는 정보는 접어 둔다 */
+function KeptValuesSection({ fields }: { fields: Array<ReviewField> }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <PanelSection
+      title={`안 바뀌는 정보 ${fields.length}개`}
+      action={
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          className={`${LINK_CLASS} text-[12px]`}
+          onClick={() => setIsOpen(!isOpen)}
+        >
+          {isOpen ? "접기" : "펼치기"}
+        </button>
+      }
+    >
+      {isOpen && <ReviewFields fields={fields} />}
+    </PanelSection>
   );
 }

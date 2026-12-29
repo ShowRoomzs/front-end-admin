@@ -1,9 +1,6 @@
+import { LINK_CLASS, PANEL_BTN_SM } from "@/common/components/Panel/panelStyle";
 import PdfPageCanvas from "@/features/review/components/document/PdfPageCanvas";
 import { usePdf } from "@/features/review/components/document/usePdf";
-import {
-  REVIEW_BTN_SM,
-  REVIEW_LINK,
-} from "@/features/review/constants/style";
 import type { ReviewDocument } from "@/features/review/types";
 import { isPdf } from "@/features/review/utils/documentKind";
 import { cn } from "@/lib/utils";
@@ -267,7 +264,7 @@ export default function DocumentCanvas({
                   href={document.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={REVIEW_LINK}
+                  className={LINK_CLASS}
                 >
                   새 탭에서 열기
                 </a>
@@ -331,7 +328,7 @@ export default function DocumentCanvas({
           aria-label="축소"
           disabled={!view || view.zoom <= MIN_ZOOM}
           onClick={() => zoomBy(1 / BUTTON_STEP)}
-          className={REVIEW_BTN_SM}
+          className={PANEL_BTN_SM}
         >
           −
         </button>
@@ -343,7 +340,7 @@ export default function DocumentCanvas({
           aria-label="확대"
           disabled={!view || view.zoom >= MAX_ZOOM}
           onClick={() => zoomBy(BUTTON_STEP)}
-          className={REVIEW_BTN_SM}
+          className={PANEL_BTN_SM}
         >
           +
         </button>
@@ -351,7 +348,7 @@ export default function DocumentCanvas({
           type="button"
           disabled={!view}
           onClick={() => rotate(0)}
-          className={REVIEW_BTN_SM}
+          className={PANEL_BTN_SM}
         >
           화면에 맞추기
         </button>
@@ -362,7 +359,7 @@ export default function DocumentCanvas({
             title="왼쪽으로 돌리기"
             disabled={!view}
             onClick={() => rotate(-90)}
-            className={REVIEW_BTN_SM}
+            className={PANEL_BTN_SM}
           >
             ↺ 90°
           </button>
@@ -372,7 +369,7 @@ export default function DocumentCanvas({
             title="오른쪽으로 돌리기"
             disabled={!view}
             onClick={() => rotate(90)}
-            className={REVIEW_BTN_SM}
+            className={PANEL_BTN_SM}
           >
             ↻ 90°
           </button>
@@ -389,7 +386,7 @@ function OpenOriginal({ url }: { url: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className={REVIEW_BTN_SM}
+      className={PANEL_BTN_SM}
     >
       원본 열기 ↗
     </a>
