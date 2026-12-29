@@ -29,20 +29,19 @@ import ProductInquiryPage, {
   ProductInquiryLinkRedirect,
 } from "@/features/productInquiry/pages/ProductInquiryPage";
 import TermsManagement from "@/features/terms/pages/TermsManagement";
-import TermsDocumentDetail from "@/features/terms/pages/TermsDocumentDetail";
-import TermsDocumentRegister from "@/features/terms/pages/TermsDocumentRegister";
-import TermsVersionRegister from "@/features/terms/pages/TermsVersionRegister";
-import TermsVersionDetail from "@/features/terms/pages/TermsVersionDetail";
 import ContractManagement from "@/features/contract/pages/ContractManagement";
 import ContractDetail from "@/features/contract/pages/ContractDetail";
 import GroupBuyManagement from "@/features/groupBuy/pages/GroupBuyManagement";
 import GroupBuyDetail from "@/features/groupBuy/pages/GroupBuyDetail";
 import SettlementManagement from "@/features/settlement/pages/SettlementManagement";
 import SettlementDetail from "@/features/settlement/pages/SettlementDetail";
-import OrderManagement from "@/features/order/pages/OrderManagement";
-import ClaimManagement from "@/features/claim/pages/ClaimManagement";
-import RefundManagement from "@/features/refund/pages/RefundManagement";
-import ExceptionManagement from "@/features/exception/pages/ExceptionManagement";
+import OrderList from "@/features/order/pages/OrderList";
+import OrderBulk from "@/features/order/pages/OrderBulk";
+import OrderDetail from "@/features/order/pages/OrderDetail";
+import ClaimList from "@/features/claim/pages/ClaimList";
+import ClaimDetail from "@/features/claim/pages/ClaimDetail";
+import RefundList from "@/features/refund/pages/RefundList";
+import RefundDetail from "@/features/refund/pages/RefundDetail";
 import ChannelPage from "@/features/thread/pages/ChannelPage";
 import IssuePage from "@/features/thread/pages/IssuePage";
 import AdminHome from "@/features/home/pages/AdminHome";
@@ -228,25 +227,42 @@ export const mainRoutes: Array<RouteObject> = [
           },
         ],
       },
-      // 거래 관리 — 주문 조회 · 반품·교환 · 환불 관리 · 예외 관리(ui-admin-06a~06d)
+      // 거래 — 주문 관리 · 반품·교환 · 환불 관리(ui-admin-06a~06c)
       {
         path: "order",
         children: [
           {
             path: "list",
-            element: <OrderManagement />,
+            element: <OrderList />,
+          },
+          {
+            path: "list/shipments",
+            element: <OrderBulk />,
+          },
+          {
+            path: "list/:orderId",
+            element: <OrderDetail />,
           },
           {
             path: "claim",
-            element: <ClaimManagement />,
+            element: <ClaimList />,
+          },
+          {
+            path: "claim/:claimId",
+            element: <ClaimDetail />,
           },
           {
             path: "refund",
-            element: <RefundManagement />,
+            element: <RefundList />,
+          },
+          {
+            path: "refund/:refundTaskId",
+            element: <RefundDetail />,
           },
           {
             path: "exception",
-            element: <ExceptionManagement />,
+            // 예외 관리는 주문 관리로 합쳤다 — 옛 주소로 와도 열리게 한다
+            element: <Navigate to="/order/list" replace />,
           },
         ],
       },
@@ -329,23 +345,6 @@ export const mainRoutes: Array<RouteObject> = [
           {
             path: "terms",
             element: <TermsManagement />,
-          },
-          {
-            path: "terms/register",
-            element: <TermsDocumentRegister />,
-          },
-          {
-            path: "terms/:documentId",
-            element: <TermsDocumentDetail />,
-          },
-          {
-            path: "terms/:documentId/versions/register",
-            element: <TermsVersionRegister />,
-          },
-          /* 조회 전용이다 — 수정·삭제 라우트는 서버에도 없다 */
-          {
-            path: "terms/:documentId/versions/:versionId",
-            element: <TermsVersionDetail />,
           },
         ],
       },

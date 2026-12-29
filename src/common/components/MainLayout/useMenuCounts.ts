@@ -1,8 +1,7 @@
 import type { MenuCount } from "@/common/types/menu";
 import { BRAND_MEMBER_QUERY_KEYS } from "@/features/brandMember/constants/params";
 import { adminBrandService } from "@/features/brandMember/services/adminBrandService";
-import { useGetClaimSummary } from "@/features/claim/hooks/useAdminClaimQueries";
-import { useGetExceptionSummary } from "@/features/exception/hooks/useExceptionQueries";
+import { useClaimTaskCount } from "@/features/claim/hooks/useClaimTasks";
 import {
   useGetAdminBadges,
   useGetAdminHome,
@@ -10,10 +9,11 @@ import {
 import { INFLUENCER_MEMBER_QUERY_KEYS } from "@/features/influencerMember/constants/params";
 import { adminCreatorService } from "@/features/influencerMember/services/adminCreatorService";
 import type { MemberListParams } from "@/features/memberShared/types";
+import { useOrderTasks } from "@/features/order/hooks/useOrderTasks";
 import { PRODUCT_LIST_QUERY_KEY } from "@/features/product/constants/queryKey";
 import { PRODUCT_LIST_DEFAULTS } from "@/features/product/constants/params";
 import { productService } from "@/features/product/services/productService";
-import { useGetRefundSummary } from "@/features/refund/hooks/useAdminRefund";
+import { useActiveRefunds } from "@/features/refund/hooks/useRefundTasks";
 import { useQuery } from "@tanstack/react-query";
 
 /** 홈 할 일의 큐 코드 → 메뉴 `id`. 실패 · 기한 지남이 있는 메뉴를 빨강으로 그릴 때 쓴다 */
@@ -52,16 +52,16 @@ const COUNT_STALE_MS = 60_000;
  * 왼쪽 메뉴 숫자 — 메뉴 `id`마다 처리할 일의 수.
  *
  * 대부분 `GET /v1/admin/badges`(홈 할 일과 같은 계산 · 30초마다) 하나로 채운다. 서버가 나눠 주지 않는 것만
- * 각 화면의 요약을 쓴다 — 주문 · 반품·교환 · 환불, 탈퇴 대기(AF-34), 상품 재검토 대기.
+ * 각 화면이 쓰는 값을 함께 쓴다 — 주문 · 반품·교환 · 환불, 탈퇴 대기(AF-34), 상품 재검토 대기.
  * 처리하는 화면은 「처리할 일」 숫자가 여기와 같아야 한다(AJ-64 ③).
  */
 export function useMenuCounts(): Partial<Record<string, MenuCount>> {
   const { data: badges } = useGetAdminBadges();
   // 빨강 판정용 — 배지 응답에는 급한 정도가 없다(AI-22). 홈 화면과 같은 캐시(5분)를 쓴다
   const { data: home } = useGetAdminHome();
-  const { data: exception } = useGetExceptionSummary();
-  const { data: claim } = useGetClaimSummary();
-  const { data: refund } = useGetRefundSummary();
+  const { data: orderTasks } = useOrderTasks();
+  const claimTaskCount = useClaimTaskCount();
+  const { data: refunds } = useActiveRefunds();
 
   const hasWithdrawal = (badges?.members.todo ?? 0) > 0;
   const { data: brandWithdrawal } = useQuery({
@@ -108,9 +108,9 @@ export function useMenuCounts(): Partial<Record<string, MenuCount>> {
     product: productReview,
     contract: badges?.contracts,
     "group-buy": badges?.groupBuys,
-    order: exception?.badge,
-    claim: claim?.disputeCount,
-    refund: refund?.badge,
+    order: orderTasks?.length,
+    claim: claimTaskCount,
+    refund: refunds?.tasks.length,
     settlement: badges?.settlements,
     inquiry: badges?.cs.inquiries,
     "product-inquiry": badges?.cs.productInquiryDeleteRequests,

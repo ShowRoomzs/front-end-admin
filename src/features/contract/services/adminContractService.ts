@@ -4,6 +4,8 @@ import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
 import type {
   AdminContractApproveRequest,
   AdminContractCancelRequest,
+  AdminContractConsentCardRequest,
+  AdminContractConsentCardResponse,
   AdminContractDetail,
   AdminContractDownloadResponse,
   AdminContractListItem,
@@ -90,10 +92,14 @@ export const adminContractService = {
     return data;
   },
 
-  expire: async (contractId: number) => {
-    const { data } = await apiInstance.post<AdminContractProcessResponse>(
-      `${BASE}/${contractId}/expire`,
-      { dashboardRechecked: true }
+  /** 운영자 취소 전에 상대방의 운영팀 채널로 동의를 묻는 카드 — 서명 대기일 때만 */
+  sendCloseConsentCard: async (
+    contractId: number,
+    body: AdminContractConsentCardRequest
+  ) => {
+    const { data } = await apiInstance.post<AdminContractConsentCardResponse>(
+      `${BASE}/${contractId}/close-consent-card`,
+      body
     );
     return data;
   },
@@ -158,13 +164,6 @@ export const adminContractService = {
       body
     );
     return data;
-  },
-
-  deleteDocument: async (
-    contractId: number,
-    documentType: ContractDocumentType
-  ) => {
-    await apiInstance.delete(`${BASE}/${contractId}/documents/${documentType}`);
   },
 
   getDocument: async (

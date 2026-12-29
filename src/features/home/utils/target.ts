@@ -9,13 +9,13 @@ import type {
 
   서버 `target.filter`(예: `/group-buys?queue=OPEN_REVIEW`)는 서버 기준 표기라 FE 라우트와 다르다.
   그래서 **큐 코드**로 FE 목록 경로 · 쿼리를 고른다. 쿼리 키 · 값은 각 목록이 `useParams` 초기값으로
-  읽는 것과 같다(refund `tab·route` · settlement `tab` · exception `tab` · claim `tab` · contract `queue` ·
+  읽는 것과 같다(refund `route` · settlement `tab` · order `tab` · contract `queue` ·
   group-buy `tab` · inquiry · product-inquiry · 입점 · 변경 요청 `status` · post `tab`).
 */
 const QUEUE_PATH: Record<string, string> = {
-  REFUND_FAILED: "/order/refund?tab=FAILED",
-  REFUND_EXECUTION: "/order/refund?tab=PENDING&route=OPERATOR",
-  REFUND_TRANSFER: "/order/refund?tab=PENDING&route=FREIGHT",
+  REFUND_FAILED: "/order/refund",
+  REFUND_EXECUTION: "/order/refund?route=OPERATOR",
+  REFUND_TRANSFER: "/order/refund?route=FREIGHT",
   PAYOUT_FAILED: "/settlement/group-buy?tab=PAYOUT_FAILED",
   CLAWBACK_UNRECOVERABLE: "/settlement/group-buy?tab=CLAWBACK",
   TAX_INVOICE_ISSUE: "/settlement/group-buy?tab=EVIDENCE",
@@ -32,10 +32,9 @@ const QUEUE_PATH: Record<string, string> = {
   CHANGE_REQUEST: "/market/change-requests?status=PENDING",
   // 브랜드 · 인플루언서 탈퇴를 한 줄로 센다 — 브랜드 회원 목록 「탈퇴 승인 대기」 탭(서버 AdminMemberListTab)으로 보낸다
   WITHDRAWAL: "/market/list?tab=WITHDRAWAL_PENDING",
-  PROCESSING_DELAY: "/order/exception?tab=DELAY",
-  DELIVERY_EXCEPTION: "/order/exception?tab=DELIVERY",
-  // 반려 이의는 반려 보류 탭에 있다(목록에 이의 전용 필터가 없다)
-  CLAIM_DISPUTE: "/order/claim?tab=REJECT_HOLD",
+  PROCESSING_DELAY: "/order/list",
+  DELIVERY_EXCEPTION: "/order/list?tab=ISSUE",
+  CLAIM_DISPUTE: "/order/claim",
   POST_REPORT: "/monitoring/posts?tab=REPORTED",
 };
 
@@ -61,7 +60,7 @@ function queuePath(row: AdminHomeTodoRow) {
   return QUEUE_PATH[row.queue] ?? MENU_PATH[row.menu] ?? "/";
 }
 
-/** 한 건을 가리키는 대상의 상세 경로 — 환불은 상세 화면이 없어 null */
+/** 한 건을 가리키는 대상의 상세 경로 */
 function targetPath({ type, id }: AdminHomeTarget): string | null {
   if (id == null) return null;
   switch (type) {
@@ -69,6 +68,8 @@ function targetPath({ type, id }: AdminHomeTarget): string | null {
       return `/group-buy/${id}`;
     case "SETTLEMENT":
       return `/settlement/group-buy/${id}`;
+    case "REFUND":
+      return `/order/refund/${id}`;
     case "INQUIRY":
       return `/support/inquiry/${id}`;
     case "SELLER_APPLICATION":

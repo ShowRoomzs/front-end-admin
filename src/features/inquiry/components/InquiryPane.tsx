@@ -150,7 +150,7 @@ export default function InquiryPane(props: {
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-sz-n-200 px-6 py-4 text-[13px] text-sz-n-900">
             반품을 반려한 것에 대한 이의입니다
             <Link
-              to={`/order/claim?claimId=${inquiry.claimId}`}
+              to={`/order/claim/${inquiry.claimId}`}
               target="_blank"
               className={PANEL_BTN_PRIMARY}
             >

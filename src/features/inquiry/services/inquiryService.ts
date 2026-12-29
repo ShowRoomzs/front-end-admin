@@ -3,6 +3,7 @@ import type {
   InquiryAnswerRequest,
   InquiryAnswerResponse,
   InquiryDetail,
+  InquiryDetailParams,
   InquiryListParams,
   InquiryListResponse,
   InquiryTypeOption,
@@ -28,10 +29,13 @@ export const inquiryService = {
     );
     return response;
   },
-  getInquiryDetail: async (inquiryId: number) => {
+  getInquiryDetail: async (inquiryId: number, params?: InquiryDetailParams) => {
     const { data: response } = await apiInstance.get<InquiryDetail>(
       `${BASE_PATH}/${inquiryId}`,
-      { suppressErrorToast: true }
+      {
+        params: params && { ...params, userId: params.userId || undefined },
+        suppressErrorToast: true,
+      }
     );
     return response;
   },

@@ -1,64 +1,96 @@
-import RecordNav from "@/common/components/RecordNav/RecordNav";
-import Btn from "@/features/contract/components/shared/Btn";
+import { CopyButton } from "@/common/components/Panel/CopyButton";
+import { DueText } from "@/common/components/Panel/DueText";
+import { HistorySection } from "@/common/components/Panel/HistorySection";
+import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
 import {
-  AdjustmentCard,
-  BreakdownCard,
-  ClawbackAppliedCard,
-  DistributionCard,
-  EvidenceCard,
-  FixedFeeCard,
-  OverviewCard,
-  StatementCard,
-} from "@/features/settlement/components/detail/DetailCards";
+  PanelActions,
+  PanelSection,
+  PanelSide,
+  PanelSideBody,
+} from "@/common/components/Panel/PanelSide";
+import { PanelEmpty } from "@/common/components/Panel/PanelTable";
 import {
-  CurrentStateCard,
-  HistoryCard,
-} from "@/features/settlement/components/detail/DetailRail";
+  PANEL_BTN,
+  PANEL_BTN_PRIMARY,
+} from "@/common/components/Panel/panelStyle";
+import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import {
-  BrandInvoiceModal,
-  InvoiceVerifyModal,
-  RedistributeModal,
+  DetailBody,
+  OperatorAction,
+  StepTrail,
+} from "@/common/components/Panel/StatusBlocks";
+import toast from "@/common/lib/toast";
+import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
+import { useGetInfluencerMemberDetail } from "@/features/influencerMember/hooks/useInfluencerMember";
+import {
+  AdjustmentSection,
+  AmountSections,
+} from "@/features/settlement/components/detail/Amounts";
+import {
+  EvidenceViewer,
+  ExpectedValues,
+  InvoiceCheckSection,
+} from "@/features/settlement/components/detail/InvoiceFile";
+import {
+  NowPanel,
+  RefundSection,
+} from "@/features/settlement/components/detail/NowPanel";
+import {
+  EvidenceSection,
+  GroupBuySection,
+  OrderSection,
+  PayoutSection,
+} from "@/features/settlement/components/detail/Tables";
+import {
+  AccountDialog,
+  ApproveDialog,
+  PlannedDialog,
+  RegisterDialog,
+  RejectDialog,
+  ResendDialog,
   type BrandInvoiceErrors,
-} from "@/features/settlement/components/modals/SettlementModals";
-import { SETTLEMENT_LIST_PATH } from "@/features/settlement/constants/params";
+  type PlannedKind,
+} from "@/features/settlement/components/dialogs/SettlementDialogs";
+import {
+  ACCOUNT_VIEW_MS,
+  SETTLEMENT_LIST_PATH,
+} from "@/features/settlement/constants/params";
 import {
   useGetAdminSettlementDetail,
+  useGetSettlementRefunds,
   useIssueBrandInvoice,
   useRedistribute,
-  useSettlementNeighbors,
   useVerifyTaxInvoice,
 } from "@/features/settlement/hooks/useAdminSettlement";
+import { useNextTodo } from "@/features/settlement/hooks/useSettlementBoard";
 import { adminSettlementService } from "@/features/settlement/services/adminSettlementService";
-import type { TaxDocument } from "@/features/settlement/types";
+import type {
+  ClawbackListItem,
+  SettlementDetail,
+  TaxDocument,
+} from "@/features/settlement/types";
 import {
   NETWORK_ERROR_MESSAGE,
   readApiError,
   saveBlob,
 } from "@/features/settlement/utils/apiError";
-import { normalizeListParams } from "@/features/settlement/utils/listParams";
+import { isRetryOver } from "@/features/settlement/utils/board";
+import { won } from "@/features/settlement/utils/format";
 import {
-  hasEvidenceRows,
-  hasOperatorEvidence,
-  hasPendingEvidence,
-  isBeforeConfirm,
-} from "@/features/settlement/utils/view";
-import { useCallback, useMemo, useState } from "react";
-import toast from "@/common/lib/toast";
+  detailTasks,
+  TASK_TEXT,
+  type DetailTask,
+} from "@/features/settlement/utils/tasks";
+import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import {
   useLocation,
   useNavigate,
-  useParams as useRouteParams,
+  useParams,
+  useSearchParams,
 } from "react-router-dom";
 
-type ModalState =
-  | { kind: "redistribute" }
-  | { kind: "verify"; document: TaxDocument }
-  | { kind: "register"; document: TaxDocument }
-  | null;
-
-const CONTRACT_LIST_PATH = "/contract";
-
-/** 상태가 바뀌어 지금 조치가 맞지 않는다 — 모달을 닫고 최신 상세를 다시 읽는다 */
+/** 상태가 바뀌어 지금 처리가 맞지 않는다 — 창을 닫고 최신 상세를 다시 읽는다 */
 const STALE_CODES = [
   "SETTLEMENT_STATE_CHANGED",
   "SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED",
@@ -66,370 +98,548 @@ const STALE_CODES = [
   "SETTLEMENT_NOT_FOUND",
 ];
 
-const NO_BRAND_ERRORS: BrandInvoiceErrors = {
-  file: null,
-  approvalNumber: null,
-};
+const NO_ERRORS: BrandInvoiceErrors = { file: null, approvalNumber: null };
+const NO_REFUNDS: Array<ClawbackListItem> = [];
+
+type DialogState =
+  "RESEND" | "APPROVE" | "REJECT" | "REGISTER" | "ACCOUNT" | PlannedKind;
+
+/** 정산 확인 › (조정 협의) › 지급 예정(지급 실패) › 지급 완료 */
+function stepsOf(detail: SettlementDetail) {
+  const isAdjusting = detail.status === "ADJUSTING";
+  const steps = [
+    "정산 확인",
+    ...(isAdjusting ? ["조정 협의"] : []),
+    detail.status === "PAYOUT_FAILED" ? "지급 실패" : "지급 예정",
+    "지급 완료",
+  ];
+  const current =
+    detail.status === "REVIEWING"
+      ? 0
+      : detail.status === "PAID"
+        ? steps.length - 1
+        : 1;
+  return { steps, current };
+}
 
 /**
- * `/settlement/group-buy/:id` — 공구 정산 상세(ui-admin-07b · D1~D7 · M3~M5 · `GET /v1/admin/settlements/{id}`).
- *
- * 좌측은 돈의 사실(개요 · 분해 · 차감/조정 · 3자 분배 · 증빙 · 고정 지급비 · 명세),
- * 우측 sticky 레일은 상태와 조치(현재 상태 · 처리 이력)다. 버튼 판정은 서버 `actions`가 정한다.
+ * `/settlement/group-buy/:id` — 정산 상세(ui-admin-07a B · C). 왼쪽은 금액 · 지급 · 증빙 · 주문,
+ * 오른쪽은 지금 할 일과 이력. `?todo=`가 가리키는 일이 「지금」에 열린다.
  */
 export default function SettlementDetailPage() {
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { id } = useRouteParams<{ id: string }>();
-  const settlementId = Number(id);
-
-  const query = useMemo(
-    () => new URLSearchParams(location.search),
-    [location.search]
-  );
-  const listParams = useMemo(
-    () => normalizeListParams(Object.fromEntries(query)),
-    [query]
-  );
-  const fromList = query.has("tab");
-
+  const { state } = useLocation();
+  const listSearch =
+    (state as { listSearch?: string } | null)?.listSearch ?? "";
   const {
     data: detail,
-    isLoading,
-    isError,
-  } = useGetAdminSettlementDetail(settlementId);
-  const neighbors = useSettlementNeighbors(
-    settlementId,
-    listParams,
-    fromList && Boolean(detail)
+    isPending,
+    error,
+    refetch,
+  } = useGetAdminSettlementDetail(Number(id));
+
+  if (detail)
+    // 다른 정산이 열리면 창 · 크게 보기 · 계좌번호 보기를 처음으로 되돌린다
+    return (
+      <DetailContent
+        key={detail.settlementId}
+        detail={detail}
+        listSearch={listSearch}
+      />
+    );
+  return (
+    <>
+      <DetailTitleBar
+        title="정산"
+        listPath={SETTLEMENT_LIST_PATH}
+        backLabel="정산 목록으로"
+      />
+      <SplitPanel layout="single">
+        <PanelMain>
+          {isPending && Number(id) > 0 ? (
+            <PanelEmpty>불러오는 중…</PanelEmpty>
+          ) : (
+            <DetailError
+              error={error}
+              onRetry={() => refetch()}
+              onList={() => navigate(`${SETTLEMENT_LIST_PATH}${listSearch}`)}
+            />
+          )}
+        </PanelMain>
+      </SplitPanel>
+    </>
   );
-  const [modal, setModal] = useState<ModalState>(null);
-  const [redistributeError, setRedistributeError] = useState<string | null>(
-    null
+}
+
+function DetailError(props: {
+  error: unknown;
+  onRetry: () => void;
+  onList: () => void;
+}) {
+  const { error, onRetry, onList } = props;
+  const status = (error as { response?: { status?: number } } | null)?.response
+    ?.status;
+  if (!error || status === 404) {
+    return (
+      <PanelEmpty
+        title="정산을 찾을 수 없습니다"
+        action={
+          <button type="button" className={PANEL_BTN} onClick={onList}>
+            정산 목록으로
+          </button>
+        }
+      />
+    );
+  }
+  return (
+    <PanelEmpty
+      title="정산을 불러오지 못했습니다"
+      action={
+        <button type="button" className={PANEL_BTN} onClick={onRetry}>
+          다시 불러오기
+        </button>
+      }
+    >
+      잠시 뒤 다시 시도해 주세요
+    </PanelEmpty>
   );
-  const [brandErrors, setBrandErrors] =
-    useState<BrandInvoiceErrors>(NO_BRAND_ERRORS);
+}
+
+function DetailContent(props: {
+  detail: SettlementDetail;
+  listSearch: string;
+}) {
+  const { detail, listSearch } = props;
+  const { settlementId, overview } = detail;
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const findNextTodo = useNextTodo();
+  const { data: refunds = NO_REFUNDS } = useGetSettlementRefunds(detail);
+  const { data: creator } = useGetInfluencerMemberDetail(overview.creatorId);
+
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [invoiceErrors, setInvoiceErrors] = useState(NO_ERRORS);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [viewingDocumentId, setViewingDocumentId] = useState<number | null>(
-    null
-  );
+  const { isRevealed, reveal, hide } = useRevealedAccount();
 
   const redistribute = useRedistribute(settlementId);
-  const verifyInvoice = useVerifyTaxInvoice(settlementId);
-  const issueInvoice = useIssueBrandInvoice(settlementId);
+  const verify = useVerifyTaxInvoice(settlementId);
+  const issue = useIssueBrandInvoice(settlementId);
 
-  const goToList = useCallback(() => {
-    navigate({ pathname: SETTLEMENT_LIST_PATH, search: location.search });
-  }, [navigate, location.search]);
+  const tasks = detailTasks(detail, refunds);
+  const todoKey = searchParams.get("todo");
+  const task = tasks.find(({ key }) => key === todoKey) ?? tasks[0] ?? null;
+  const viewing =
+    detail.taxDocuments.find((doc) => doc.documentId === viewingId) ?? null;
+  const isVerifying = task?.kind === "VERIFY";
 
-  const goToRecord = useCallback(
-    (targetId: number, page: number) => {
-      const search = new URLSearchParams(location.search);
-      search.set("page", String(page));
-      navigate({
-        pathname: `${SETTLEMENT_LIST_PATH}/${targetId}`,
-        search: search.toString(),
-      });
-    },
-    [navigate, location.search]
-  );
+  const closeDialog = () => {
+    setDialog(null);
+    setResendError(null);
+    setInvoiceErrors(NO_ERRORS);
+  };
+  const closeViewer = useCallback(() => setViewingId(null), []);
 
-  const closeModal = useCallback(() => {
-    setModal(null);
-    setRedistributeError(null);
-    setBrandErrors(NO_BRAND_ERRORS);
-  }, []);
+  /** 처리한 뒤 — 다음 할 일을 연다. 남은 것이 없으면 목록으로 돌아간다 */
+  const openNext = async (doneKey: string) => {
+    closeDialog();
+    try {
+      const next = await findNextTodo(doneKey);
+      setViewingId(null);
+      navigate(
+        next
+          ? `${SETTLEMENT_LIST_PATH}/${next.settlementId}?todo=${encodeURIComponent(next.key)}`
+          : `${SETTLEMENT_LIST_PATH}${listSearch}`,
+        { state: { listSearch }, replace: true }
+      );
+    } catch {
+      // 처리는 끝났다 — 다음 일을 찾지 못하면 바뀐 모습으로 이 화면에 남는다
+    }
+  };
 
-  /** 공통 실패 처리 — 상태가 바뀐 경우는 닫고 다시 읽는다. 나머지는 서버 문구를 토스트로 */
-  const handleStale = useCallback(
-    async (code: string | undefined, message: string | undefined) => {
-      toast.error(message ?? NETWORK_ERROR_MESSAGE);
-      if (code && STALE_CODES.includes(code)) {
-        closeModal();
-        await redistribute.refresh();
-      }
-    },
-    [closeModal, redistribute]
-  );
-
-  if (isLoading) {
-    return (
-      <div className="rounded-[8px] border border-sz-n-200 bg-white px-5 py-10 text-center text-[12px] text-sz-n-500">
-        불러오는 중…
-      </div>
-    );
-  }
-
-  if (isError || !detail) {
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-[8px] border border-sz-n-200 bg-white px-5 py-10 text-center">
-        <div className="text-[13px] font-semibold text-sz-n-700">
-          정산을 찾을 수 없습니다
-        </div>
-        <div className="text-[12px] text-sz-n-500">
-          없는 정산 회차이거나 불러오지 못했습니다.
-        </div>
-        <Btn variant="secondary" onClick={goToList}>
-          목록
-        </Btn>
-      </div>
-    );
-  }
+  const handleFailure = async (cause: unknown) => {
+    const { code, message } = await readApiError(cause);
+    toast.error(message ?? NETWORK_ERROR_MESSAGE);
+    if (code && STALE_CODES.includes(code)) {
+      closeDialog();
+      await redistribute.refresh();
+    }
+  };
 
   const downloadStatement = async () => {
     setIsDownloading(true);
     try {
       const blob = await adminSettlementService.downloadStatement(settlementId);
-      // 서버 파일명 규칙 — 정산명세_{정산번호}.xlsx(CORS가 Content-Disposition을 숨긴다)
       saveBlob(blob, `정산명세_${detail.settlementNumber}.xlsx`);
     } catch (cause) {
-      const { code, message } = await readApiError(cause);
-      await handleStale(code, message);
+      await handleFailure(cause);
     } finally {
       setIsDownloading(false);
     }
   };
 
-  // 증빙 [보기](어-23) — 파일명은 헤더 값, 못 읽으면 서버 규칙(등록 파일명 · 없으면 {유형}_{정산번호}.pdf)
-  const viewDocument = async (document: TaxDocument) => {
-    setViewingDocumentId(document.documentId);
-    try {
-      const { blob, fileName } =
-        await adminSettlementService.downloadTaxDocument(
-          settlementId,
-          document.documentId
-        );
-      saveBlob(
-        blob,
-        fileName ??
-          document.fileName ??
-          `${document.typeLabel}_${detail.settlementNumber}.pdf`
-      );
-    } catch (cause) {
-      const { code, message } = await readApiError(cause);
-      await handleStale(code, message);
-    } finally {
-      setViewingDocumentId(null);
-    }
-  };
+  const submitVerify = (
+    document: TaxDocument,
+    key: string,
+    rejectReason?: string
+  ) =>
+    verify.mutate(
+      {
+        documentId: document.documentId,
+        result: rejectReason ? "REJECT" : "APPROVE",
+        rejectReason,
+      },
+      {
+        onSuccess: () => {
+          toast.success(
+            rejectReason
+              ? "세금계산서를 반려했습니다."
+              : "세금계산서를 승인했습니다."
+          );
+          void openNext(key);
+        },
+        onError: handleFailure,
+      }
+    );
 
-  const openContract = (contractId: number) =>
-    navigate(`${CONTRACT_LIST_PATH}/${contractId}`);
-
-  const verifyTarget = detail.taxDocuments.find((doc) => doc.actions.canVerify);
-  const registerTarget = detail.taxDocuments.find(
-    (doc) => doc.actions.canRegister
-  );
-
-  /*
-    「증빙 중심」 배치(07b D6 · D7) — 증빙 · 고정 지급비를 맨 위에 올리고 금액 분해를 그 아래에 둔다.
-    운영자가 처리할 증빙이 남은 지급 예정 회차(D7)와, 세금계산서 2건이 증빙의 전부인
-    사업자 지급 완료 회차(D6)가 대상이다.
-  */
-  const showEvidence =
-    !isBeforeConfirm(detail.status) && hasEvidenceRows(detail);
-  const evidenceFirst =
-    showEvidence &&
-    ((detail.status === "PAYOUT_SCHEDULED" &&
-      hasOperatorEvidence(detail) &&
-      hasPendingEvidence(detail)) ||
-      (detail.status === "PAID" &&
-        detail.overview.creatorBusinessType === "BUSINESS"));
-
-  const evidenceCard = (
-    <EvidenceCard
-      detail={detail}
-      onVerify={(document) => setModal({ kind: "verify", document })}
-      onRegister={(document) => setModal({ kind: "register", document })}
-      onView={(document) => void viewDocument(document)}
-      viewingDocumentId={viewingDocumentId}
-    />
-  );
-
-  const fixedFeeCard = (
-    <FixedFeeCard detail={detail} onOpenContract={openContract} />
-  );
+  const openViewer = (document: TaxDocument) =>
+    setViewingId(document.documentId);
+  const creatorTaxText =
+    overview.creatorBusinessType === "BUSINESS"
+      ? (creator?.business.taxTypeLabel ?? "사업자")
+      : "비사업자";
 
   return (
-    // 시안 본문 행간 1.6 · 글자색 --n-900(앱 기본값은 1.5 · shadcn 전경색이라 화면 루트에서 맞춘다)
-    <div className="leading-[1.6] text-sz-n-900">
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-semibold text-sz-n-900">
-            {detail.overview.groupBuyTitle}
-          </h1>
-          <p className="mt-0.5 text-[12px] tabular-nums text-sz-n-600">
-            {detail.settlementNumber}
-          </p>
-        </div>
-        <RecordNav
-          onList={goToList}
-          onPrev={
-            neighbors.prev
-              ? () =>
-                  goToRecord(
-                    neighbors.prev?.settlementId ?? settlementId,
-                    neighbors.prev?.page ?? listParams.page
-                  )
-              : undefined
-          }
-          onNext={
-            neighbors.next
-              ? () =>
-                  goToRecord(
-                    neighbors.next?.settlementId ?? settlementId,
-                    neighbors.next?.page ?? listParams.page
-                  )
-              : undefined
-          }
+    <>
+      <DetailTitleBar
+        title={detail.settlementNumber}
+        meta={
+          <>
+            <CopyButton text={detail.settlementNumber} />
+            <span className="ml-3">{overview.groupBuyTitle}</span>
+          </>
+        }
+        listPath={SETTLEMENT_LIST_PATH}
+        backLabel="정산 목록으로"
+      >
+        <StepTrail {...stepsOf(detail)} />
+      </DetailTitleBar>
+      <SplitPanel layout="detail">
+        <PanelMain>
+          {viewing && (
+            <EvidenceViewer
+              detail={detail}
+              document={viewing}
+              onClose={closeViewer}
+            >
+              {isVerifying &&
+                viewing.documentId === task.document.documentId && (
+                  <ExpectedValues detail={detail} document={viewing} isWide />
+                )}
+            </EvidenceViewer>
+          )}
+          {/* 닫으면 보던 자리로 돌아오게 지우지 않고 숨긴다 */}
+          <div className={viewing ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+            <DetailBody>
+              {isVerifying && (
+                <InvoiceCheckSection
+                  detail={detail}
+                  document={task.document}
+                  onOpen={() => openViewer(task.document)}
+                />
+              )}
+              <AdjustmentSection detail={detail} />
+              <AmountSections detail={detail} />
+              <div className="border-t border-sz-n-200">
+                <PayoutSection
+                  detail={detail}
+                  isRevealed={isRevealed}
+                  onToggleAccount={() =>
+                    isRevealed ? hide() : setDialog("ACCOUNT")
+                  }
+                />
+                <EvidenceSection detail={detail} onView={openViewer} />
+                <OrderSection
+                  detail={detail}
+                  isDownloading={isDownloading}
+                  onDownload={downloadStatement}
+                />
+                <GroupBuySection
+                  detail={detail}
+                  creatorTaxText={creatorTaxText}
+                />
+              </div>
+            </DetailBody>
+          </div>
+        </PanelMain>
+        <PanelSide>
+          <PanelSideBody key={task?.key ?? "none"}>
+            <NowPanel
+              detail={detail}
+              task={task}
+              refunds={refunds}
+              isRevealed={isRevealed}
+            />
+            {tasks.length > 1 && (
+              <PanelSection title="운영자 처리">
+                {tasks
+                  .filter((other) => other !== task)
+                  .map((other) => (
+                    <OperatorAction
+                      key={other.key}
+                      label={
+                        other.kind === "CLAIM"
+                          ? "반환 청구"
+                          : other.kind === "RESEND" && isRetryOver(detail)
+                            ? "지급 완료 처리"
+                            : TASK_TEXT[other.kind]
+                      }
+                      note={<TaskNote task={other} />}
+                      onClick={() => {
+                        setViewingId(null);
+                        setSearchParams(
+                          { todo: other.key },
+                          { replace: true, state: { listSearch } }
+                        );
+                      }}
+                    />
+                  ))}
+              </PanelSection>
+            )}
+            <PanelSection title="운영자 메모" note="준비 중" />
+            <RefundSection
+              detail={detail}
+              refunds={
+                task?.kind === "CLAIM"
+                  ? refunds.filter((row) => row !== task.clawback)
+                  : refunds
+              }
+            />
+            <HistorySection
+              key={settlementId}
+              items={detail.history.map((row, index) => ({
+                key: index,
+                label: [row.label, row.detail].filter(Boolean).join(" · "),
+                at: row.occurredAt,
+                actor: row.actorLabel,
+              }))}
+            />
+          </PanelSideBody>
+          {task && (
+            <TaskActions
+              detail={detail}
+              task={task}
+              onOpen={(kind) => setDialog(kind)}
+            />
+          )}
+        </PanelSide>
+      </SplitPanel>
+
+      {dialog === "ACCOUNT" && (
+        <AccountDialog
+          onClose={closeDialog}
+          onSubmit={() => {
+            reveal();
+            closeDialog();
+          }}
         />
-      </div>
-
-      <div className="grid grid-cols-[1fr_320px] items-start gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
-          {evidenceFirst ? (
-            <>
-              {evidenceCard}
-              {fixedFeeCard}
-              <BreakdownCard detail={detail} />
-              <OverviewCard detail={detail} />
-            </>
-          ) : (
-            <>
-              <OverviewCard detail={detail} />
-              <BreakdownCard detail={detail} />
-            </>
-          )}
-          {detail.adjustment && <AdjustmentCard detail={detail} />}
-          {detail.clawbacksApplied.length > 0 && (
-            <ClawbackAppliedCard detail={detail} />
-          )}
-          <DistributionCard detail={detail} />
-          {!evidenceFirst && (
-            <>
-              {showEvidence && evidenceCard}
-              {fixedFeeCard}
-            </>
-          )}
-          <StatementCard
-            detail={detail}
-            isDownloading={isDownloading}
-            onDownload={downloadStatement}
-          />
-        </div>
-
-        <div className="sticky top-0 flex flex-col gap-4">
-          <CurrentStateCard
-            detail={detail}
-            actions={{
-              onRedistribute: () => setModal({ kind: "redistribute" }),
-              onVerifyInvoice: () =>
-                verifyTarget &&
-                setModal({ kind: "verify", document: verifyTarget }),
-              onRegisterInvoice: () =>
-                registerTarget &&
-                setModal({ kind: "register", document: registerTarget }),
-              onDownloadStatement: downloadStatement,
-              isDownloading,
-            }}
-          />
-          <HistoryCard detail={detail} />
-        </div>
-      </div>
-
-      {modal?.kind === "redistribute" && (
-        <RedistributeModal
+      )}
+      {dialog === "RESEND" && detail.rail.failedPayout && task && (
+        <ResendDialog
           detail={detail}
-          isPending={redistribute.isPending}
-          serverError={redistributeError}
-          onClose={closeModal}
+          isSubmitting={redistribute.isPending}
+          serverError={resendError}
+          onClose={closeDialog}
           onSubmit={(payload) => {
-            setRedistributeError(null);
+            setResendError(null);
             redistribute.mutate(payload, {
               onSuccess: () => {
-                closeModal();
-                toast.success("PG에 재분배를 지시했습니다.");
+                toast.success("다시 보내기를 요청했습니다.");
+                void openNext(task.key);
               },
               onError: async (cause) => {
                 const { code, message } = await readApiError(cause);
-                // 계좌가 없으면 출처를 바꿔 다시 시도할 수 있게 모달에 남긴다
+                // 계좌가 없으면 다른 계좌를 고를 수 있게 창에 남긴다
                 if (code === "SETTLEMENT_ACCOUNT_MISSING") {
-                  setRedistributeError(
-                    `${message ?? "수취자의 등록 계좌가 없습니다."} 다른 계좌 출처를 고르거나 수취자에게 계좌 등록을 요청해 주세요.`
-                  );
+                  setResendError(message ?? "등록한 계좌가 없습니다.");
                   return;
                 }
-                await handleStale(code, message);
+                await handleFailure(cause);
               },
             });
           }}
         />
       )}
-      {modal?.kind === "verify" && (
-        <InvoiceVerifyModal
+      {dialog === "APPROVE" && task?.kind === "VERIFY" && (
+        <ApproveDialog
           detail={detail}
-          document={modal.document}
-          isPending={verifyInvoice.isPending}
-          isViewing={viewingDocumentId === modal.document.documentId}
-          onView={() => void viewDocument(modal.document)}
-          onClose={closeModal}
-          onSubmit={(payload) =>
-            verifyInvoice.mutate(
-              { documentId: modal.document.documentId, ...payload },
-              {
+          isSubmitting={verify.isPending}
+          onClose={closeDialog}
+          onSubmit={() => submitVerify(task.document, task.key)}
+        />
+      )}
+      {dialog === "REJECT" && task?.kind === "VERIFY" && (
+        <RejectDialog
+          detail={detail}
+          isSubmitting={verify.isPending}
+          onClose={closeDialog}
+          onSubmit={(reason) => submitVerify(task.document, task.key, reason)}
+        />
+      )}
+      {dialog === "REGISTER" &&
+        (task?.kind === "FEE" || task?.kind === "CREDIT") && (
+          <RegisterDialog
+            detail={detail}
+            document={task.document}
+            isSubmitting={issue.isPending}
+            serverErrors={invoiceErrors}
+            onClose={closeDialog}
+            onSubmit={(payload) => {
+              setInvoiceErrors(NO_ERRORS);
+              issue.mutate(payload, {
                 onSuccess: () => {
-                  closeModal();
                   toast.success(
-                    payload.result === "APPROVE"
-                      ? "세금계산서를 승인했습니다. 인플루언서 지급 보류가 풀렸습니다."
-                      : "세금계산서를 반려했습니다."
+                    task.kind === "FEE"
+                      ? "수수료 세금계산서를 등록했습니다."
+                      : "수정세금계산서를 등록했습니다."
                   );
+                  void openNext(task.key);
                 },
                 onError: async (cause) => {
                   const { code, message } = await readApiError(cause);
-                  await handleStale(code, message);
+                  if (code === "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID") {
+                    setInvoiceErrors({
+                      file: null,
+                      approvalNumber: message ?? "승인번호를 확인해 주세요.",
+                    });
+                    return;
+                  }
+                  if (code === "INVALID_INPUT") {
+                    setInvoiceErrors({
+                      file: message ?? "파일을 확인해 주세요.",
+                      approvalNumber: null,
+                    });
+                    return;
+                  }
+                  await handleFailure(cause);
                 },
-              }
-            )
-          }
-        />
-      )}
-      {modal?.kind === "register" && (
-        <BrandInvoiceModal
-          document={modal.document}
-          isPending={issueInvoice.isPending}
-          serverErrors={brandErrors}
-          onClose={closeModal}
-          onSubmit={(payload) => {
-            setBrandErrors(NO_BRAND_ERRORS);
-            issueInvoice.mutate(payload, {
-              onSuccess: () => {
-                closeModal();
-                toast.success("발행본을 등록했습니다.");
-              },
-              onError: async (cause) => {
-                const { code, message } = await readApiError(cause);
-                // 형식 오류는 해당 칸 아래에 — 파일(PDF 아님 · 용량) · 승인번호
-                if (code === "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID") {
-                  setBrandErrors({
-                    file: null,
-                    approvalNumber: message ?? null,
-                  });
-                  return;
-                }
-                if (code === "INVALID_INPUT") {
-                  setBrandErrors({
-                    file: message ?? null,
-                    approvalNumber: null,
-                  });
-                  return;
-                }
-                await handleStale(code, message);
-              },
-            });
-          }}
-        />
-      )}
-    </div>
+              });
+            }}
+          />
+        )}
+      {task &&
+        (dialog === "RECEIPT" ||
+          dialog === "PAY_DONE" ||
+          dialog === "CLAIM") && (
+          <PlannedDialog
+            kind={dialog}
+            detail={detail}
+            amount={
+              task.kind === "CLAIM"
+                ? task.clawback.brandAmount
+                : task.kind === "RESEND"
+                  ? (detail.rail.failedPayout?.amount ?? 0)
+                  : task.document.totalAmount
+            }
+            payeeName={
+              detail.rail.failedPayout?.payee === "BRAND"
+                ? overview.brandName
+                : overview.showroomName
+            }
+            onClose={closeDialog}
+          />
+        )}
+    </>
   );
+}
+
+function TaskNote(props: { task: DetailTask }) {
+  const { task } = props;
+  if (task.kind === "RESEND") return <>지급 실패</>;
+  if (task.kind === "CLAIM") return <>{won(task.clawback.brandAmount)}</>;
+  return <DueText dueAt={task.document.dueDate} />;
+}
+
+/** 오른쪽 맨 아래 버튼 — 서버가 아직 받지 않는 처리는 배포본에서 막고 「준비 중」으로 적는다 */
+function TaskActions(props: {
+  detail: SettlementDetail;
+  task: DetailTask;
+  onOpen: (dialog: DialogState) => void;
+}) {
+  const { detail, task, onOpen } = props;
+  const button = (
+    label: ReactNode,
+    dialog: DialogState,
+    isDisabled = false
+  ) => (
+    <button
+      type="button"
+      className={PANEL_BTN_PRIMARY}
+      disabled={isDisabled}
+      onClick={() => onOpen(dialog)}
+    >
+      {label}
+    </button>
+  );
+  const planned = (label: string, dialog: PlannedKind) => (
+    <PanelActions note="준비 중">
+      {button(label, dialog, !DEV_MOCK_ENABLED)}
+    </PanelActions>
+  );
+
+  switch (task.kind) {
+    case "RESEND":
+      if (isRetryOver(detail)) return planned("지급 완료 처리", "PAY_DONE");
+      return (
+        <PanelActions>
+          {button(
+            `${won(detail.rail.failedPayout?.amount ?? 0)} 다시 보내기`,
+            "RESEND",
+            !detail.actions.canRedistribute
+          )}
+        </PanelActions>
+      );
+    case "VERIFY":
+      return (
+        <PanelActions>
+          <button
+            type="button"
+            className={PANEL_BTN}
+            onClick={() => onOpen("REJECT")}
+          >
+            반려
+          </button>
+          {button("승인", "APPROVE")}
+        </PanelActions>
+      );
+    case "RECEIPT":
+      return planned("현금영수증 요청", "RECEIPT");
+    case "CLAIM":
+      return planned("청구 완료 처리", "CLAIM");
+    default:
+      return (
+        <PanelActions>{button(TASK_TEXT[task.kind], "REGISTER")}</PanelActions>
+      );
+  }
+}
+
+/** 계좌번호를 10분 동안만 모두 보인다 */
+function useRevealedAccount() {
+  const [isRevealed, setIsRevealed] = useState(false);
+  useEffect(() => {
+    if (!isRevealed) return;
+    const timer = window.setTimeout(
+      () => setIsRevealed(false),
+      ACCOUNT_VIEW_MS
+    );
+    return () => window.clearTimeout(timer);
+  }, [isRevealed]);
+  return {
+    isRevealed,
+    reveal: () => setIsRevealed(true),
+    hide: () => setIsRevealed(false),
+  };
 }

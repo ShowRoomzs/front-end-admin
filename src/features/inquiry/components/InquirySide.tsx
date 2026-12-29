@@ -179,14 +179,14 @@ function OrderInfo(props: { orderId: number }) {
           group.activeClaims.map((claim) => (
             <KvRow key={claim.claimId} label="반품·교환">
               {claim.statusLabel} ·{" "}
-              <PanelLink to={`/order/claim?claimId=${claim.claimId}`} isNewTab>
+              <PanelLink to={`/order/claim/${claim.claimId}`} isNewTab>
                 {claim.claimNumber}
               </PanelLink>
             </KvRow>
           ))
         )}
       </KvList>
-      <WideLink to={`/order/list?orderId=${order.orderId}`}>
+      <WideLink to={`/order/list/${order.orderId}`}>
         주문 관리에서 열기
       </WideLink>
     </PanelSection>
@@ -360,7 +360,7 @@ function RefundInfo(props: { refundTaskId: number }) {
             <KvRow label="브랜드">{data.order.brandName}</KvRow>
             <KvRow label="상태">{data.statusLabel}</KvRow>
           </KvList>
-          <WideLink to={`/order/refund?sel=${data.refundTaskId}`}>
+          <WideLink to={`/order/refund/${data.refundTaskId}`}>
             환불 관리에서 열기
           </WideLink>
         </>

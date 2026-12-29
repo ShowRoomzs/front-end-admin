@@ -546,18 +546,6 @@ export interface AdminOrderDetail {
 
 // ── 조치 요청 ───────────────────────────────────────────
 
-/** `AdminMarkLostRequest` */
-export interface MarkLostRequest {
-  reason: string;
-}
-
-/** `AdminMarkDeliveredRequest` */
-export interface MarkDeliveredRequest {
-  /** yyyy-MM-ddTHH:mm:ss */
-  deliveredAt: string;
-  reason: string;
-}
-
 /** `AdminCorrectDeliveredAtRequest` */
 export interface CorrectDeliveredAtRequest {
   /** yyyy-MM-ddTHH:mm:ss */
@@ -607,22 +595,43 @@ export interface DefectClaimResponse {
   claimIds: Array<number>;
 }
 
+/** `AdminCancelRequestApproveCommand` */
+export interface CancelRequestApproveCommand {
+  /** 브랜드에 확인한 내용(500자) — 이력에만 남고 브랜드 알림에는 들어가지 않는다 */
+  brandConfirmNote: string;
+}
+
 // ── 화면 전용 ───────────────────────────────────────────
+
+/** 맨 위 글자 줄 */
+export type OrderListTab =
+  | "TASK"
+  | "ISSUE"
+  | "NEW"
+  | "PREPARING"
+  | "SHIPPING"
+  | "DELIVERED"
+  | "CONFIRMED"
+  | "CANCEL"
+  | "ALL";
 
 export type OrderPeriod =
   "TODAY" | "WEEK" | "MONTH" | "QUARTER" | "CUSTOM" | "ALL";
 
-/**
- * 주소창 조건 — 전부 문자열로 읽힌다(`normalizeOrderParams`가 바로잡는다).
- * `status`는 탭마다 다른 축이다: 전체 탭은 `FulfillmentStatus`, 배송 이상 탭은 이상 유형
- * (`TrackingAlert` 둘 + 반송 중 = `RETURNING` 상태). 취소 탭은 셀렉트가 없다.
- */
+/** 그 칸에만 있는 상세 조건 */
+export type OrderOnly =
+  | ""
+  | "SHIP_OVERDUE"
+  | "CANCEL_REQUESTED"
+  | "RETURNING"
+  | "PICKUP_UNCONFIRMED"
+  | "STALLED";
+
+/** 주소창 조건 — 비어 있으면 `resolveOrderParams`가 채운다 */
 export interface OrderListParams extends BaseParams {
-  tab: AdminOrderTab;
-  status: string;
-  searchType: AdminOrderSearchType;
+  tab: string;
   keyword: string;
-  period: OrderPeriod;
+  period: string;
   /** period=CUSTOM일 때만 쓴다 — yyyy-MM-dd */
   from: string;
   to: string;
@@ -630,16 +639,29 @@ export interface OrderListParams extends BaseParams {
   groupBuyId: string;
   creatorId: string;
   paymentMethod: string;
-  sort: AdminOrderSort;
-  /** 상세 모달로 바로 연다(예외 관리 「열기」 · `?orderId=`) */
-  orderId: string;
-  /** 소비자 상세(13)의 칩에서 넘어온 진입 — 그 소비자의 주문만. 화면 필터에는 없다 */
+  only: string;
+  sort: string;
+  /** 소비자 상세에서 넘어온 진입 — 그 소비자의 주문만 */
   userId: string;
-  /** 취소 탭의 「검토 중 취소 요청」만 — 소비자 상세 칩 진입 전용("true" | "") */
+  /** 소비자 상세의 「취소 요청」 진입 — "true" */
   cancelRequested: string;
+  /** 옛 주소 — 있으면 상세로 보낸다 */
+  orderId: string;
 }
 
-export interface OrderBadgeData {
-  label: string;
-  tone: OrderBadgeTone;
+export interface OrderListState {
+  tab: OrderListTab;
+  keyword: string;
+  period: OrderPeriod;
+  from: string;
+  to: string;
+  marketId: string;
+  groupBuyId: string;
+  creatorId: string;
+  paymentMethod: "" | PaymentMethod;
+  only: OrderOnly;
+  sort: AdminOrderSort;
+  userId: string;
+  page: number;
+  size: number;
 }

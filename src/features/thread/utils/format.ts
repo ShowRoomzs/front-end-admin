@@ -27,11 +27,6 @@ function kst(date: string) {
   return parseServerDateTime(date).utcOffset(9);
 }
 
-/** KST 기한 — 「2026.10.13」 */
-export function formatKstDay(date: string) {
-  return kst(date).format("YYYY.MM.DD");
-}
-
 /** KST 기한 — 「08.13」 */
 export function formatKstMonthDay(date: string) {
   return kst(date).format("MM.DD");

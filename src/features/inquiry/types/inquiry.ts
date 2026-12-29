@@ -55,6 +55,9 @@ export interface InquiryListParams extends BaseParams {
   userId: string;
 }
 
+/** 상세에 함께 넘기는 목록 필터 — 주문 · 클레임 상세가 쓴다. 1:1 문의 화면은 넘기지 않는다 */
+export type InquiryDetailParams = Omit<InquiryListParams, "page" | "size">;
+
 export interface InquiryThreadMessage {
   /** USER = 소비자, OPERATOR = 운영자(액센트 배경) */
   role: "USER" | "OPERATOR";

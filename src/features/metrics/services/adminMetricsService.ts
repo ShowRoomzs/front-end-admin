@@ -1,44 +1,55 @@
 import { apiInstance } from "@/common/lib/apiInstance";
-import type {
-  AdminMetrics,
-  MetricsPeriodParams,
-  MetricsQueryParams,
-  MetricsTabBadge,
-} from "@/features/metrics/types";
+import { SERVER_TABS } from "@/features/metrics/constants/metrics";
+import type { AdminMetrics, MetricsTab } from "@/features/metrics/types";
+
+/** 서버에 묻는 기간 — 이번 달은 서버 프리셋(M1), 나머지는 날짜로 */
+export type MetricsRange =
+  { preset: "M1" } | { preset: "CUSTOM"; from: string; to: string };
+
+export type MetricsByTab = Record<MetricsTab, AdminMetrics>;
 
 /*
-  어드민 운영 지표 API — 백엔드 `AdminMetricsController`(origin/main · 1017 설계서 7절)와 1:1.
-  개발 서버에 배포돼 있어 DEV에서도 실호출만 한다(58 반영 · DEV 목업 삭제).
+  지표 계산은 서버 커넥션을 오래 잡는다(한 번에 두 개까지만 계산하고, 겹치면 다른 API가 멈춘 적이 있다).
+  그래서 화면이 무엇을 부르든 한 번에 하나씩만 나가게 줄을 세운다. 이미 나간 요청은 서버가 끝까지 계산하므로
+  끊지 않고 기다리고, 아직 못 나간 요청은 필요 없어지면(기간을 또 바꿈) 보내지 않는다.
 */
+let lastRequest: Promise<unknown> = Promise.resolve();
 
-/** CUSTOM이 아니면 from · to를 보내지 않는다(서버가 기간을 확정한다) */
-function periodQuery(params: MetricsPeriodParams) {
-  return params.preset === "CUSTOM"
-    ? { preset: params.preset, from: params.from, to: params.to }
-    : { preset: params.preset };
+function enqueue<T>(signal: AbortSignal, request: () => Promise<T>) {
+  const run = lastRequest.then(() => {
+    signal.throwIfAborted();
+    return request();
+  });
+  lastRequest = run.catch(() => undefined);
+  return run;
+}
+
+async function getMetrics(range: MetricsRange, tab: MetricsTab) {
+  const { data } = await apiInstance.get<AdminMetrics>("/admin/metrics", {
+    params: { ...range, tab },
+    // 실패는 본문 자리가 그린다(METRICS_BUSY면 서버 문구 + [다시 시도])
+    suppressErrorToast: true,
+  });
+  return data;
 }
 
 export const adminMetricsService = {
-  /** GET /v1/admin/metrics?preset&from&to&tab */
-  getMetrics: async (params: MetricsQueryParams) => {
-    const { data } = await apiInstance.get<AdminMetrics>("/admin/metrics", {
-      params: { ...periodQuery(params), tab: params.tab },
-      // 실패는 본문 자리가 그린다(METRICS_BUSY면 서버 문구 + [다시 시도])
-      suppressErrorToast: true,
-    });
-    return data;
+  /** 한 기간의 숫자 전부 — 다섯 번을 차례로 부른다(같은 기간은 서버가 한 번만 계산한다) */
+  getRange: async (range: MetricsRange, signal: AbortSignal) => {
+    const result: Partial<MetricsByTab> = {};
+    for (const tab of SERVER_TABS) {
+      result[tab] = await enqueue(signal, () => getMetrics(range, tab));
+    }
+    return result as MetricsByTab;
   },
 
-  /** GET /v1/admin/metrics/tabs?preset&from&to — 탭 옆 「나빠진 지표 수」 */
-  getTabs: async (params: MetricsPeriodParams) => {
-    const { data } = await apiInstance.get<Array<MetricsTabBadge>>(
-      "/admin/metrics/tabs",
-      {
-        params: periodQuery(params),
-        // 배지만 못 그릴 뿐 화면은 쓸 수 있다 — 본문 조회 실패 토스트와 겹치지 않게
-        suppressErrorToast: true,
-      }
-    );
-    return data;
+  /** 막대 하나(그날 · 그 주 · 그달)의 표 */
+  getBreakdown: async (
+    range: MetricsRange,
+    tab: MetricsTab,
+    signal: AbortSignal
+  ) => {
+    const data = await enqueue(signal, () => getMetrics(range, tab));
+    return data.breakdown;
   },
 };

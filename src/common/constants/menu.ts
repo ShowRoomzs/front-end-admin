@@ -39,12 +39,7 @@ export const ADMIN_MENU: Array<MenuGroup> = [
     items: [
       { id: "product", label: "상품 관리", path: "/product/list" },
       { id: "contract", label: "계약 관리", path: "/contract" },
-      {
-        id: "group-buy",
-        label: "공구 관리",
-        path: "/group-buy",
-        isTitleInShell: true,
-      },
+      { id: "group-buy", label: "공구 관리", path: "/group-buy" },
     ],
   },
   {
@@ -55,25 +50,21 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "order",
         label: "주문 관리",
         path: "/order/list",
-        isTitleInShell: true,
       },
       {
         id: "claim",
         label: "반품·교환",
         path: "/order/claim",
-        isTitleInShell: true,
       },
       {
         id: "refund",
         label: "환불 관리",
         path: "/order/refund",
-        isTitleInShell: true,
       },
       {
         id: "settlement",
         label: "정산 관리",
         path: "/settlement/group-buy",
-        isTitleInShell: true,
       },
     ],
   },
@@ -129,7 +120,6 @@ export const ADMIN_MENU: Array<MenuGroup> = [
         id: "terms",
         label: "약관·정책 관리",
         path: "/settings/terms",
-        isTitleInShell: true,
       },
     ],
   },

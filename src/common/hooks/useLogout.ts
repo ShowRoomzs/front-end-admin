@@ -4,6 +4,7 @@ import { cookie, removeAuthCookie } from "@/common/lib/cookie";
 import { queryClient } from "@/common/lib/queryClient";
 import { adminMeService } from "@/common/services/adminMeService";
 import { clearAllDrafts } from "@/common/utils/draftStorage";
+import { clearRecentOrders } from "@/features/order/utils/recentOrders";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -19,6 +20,7 @@ export function useLogout() {
     setIsLoggingOut(true);
     const refreshToken = cookie.get(COOKIE_NAME.REFRESH_TOKEN);
     await adminMeService.logout(refreshToken).catch(() => undefined);
+    clearRecentOrders();
     // 상위 경로에 남은 사본까지 지운 뒤, 앱이 로그인 화면으로 바뀌게 훅으로도 지운다
     removeAuthCookie(COOKIE_NAME.ACCESS_TOKEN);
     removeAuthCookie(COOKIE_NAME.REFRESH_TOKEN);
