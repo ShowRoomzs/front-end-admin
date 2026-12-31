@@ -200,7 +200,9 @@ function getBusinessInfoChecks(
         ? "과세유형"
         : row.fieldKey === "COMPANY_NAME"
           ? "상호"
-          : row.label
+          : row.fieldKey === "BUSINESS_ADDRESS"
+            ? "주소"
+            : row.label
     );
   // 신고번호는 사업자등록증이 아니라 신고증에 있다
   const source = has("MAIL_ORDER_REG_NUMBER") ? "제출 서류" : "사업자등록증";

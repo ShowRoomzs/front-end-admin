@@ -59,6 +59,7 @@ export const REFUND_SORT_OPTIONS: Array<{ value: RefundSort; label: string }> =
 export const REFUND_LIST_DEFAULTS: RefundListParams = {
   tab: "",
   route: "",
+  brand: "",
   period: "",
   sort: "",
   keyword: "",

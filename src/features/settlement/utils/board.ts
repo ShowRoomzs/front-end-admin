@@ -10,7 +10,13 @@ import type {
 } from "@/features/settlement/types";
 import { kst, md, won } from "@/features/settlement/utils/format";
 import { isInvoiceOpen } from "@/features/settlement/utils/view";
-import { todayInKst } from "@/common/utils/dueText";
+import {
+  getBusinessDueDate,
+  todayInKst,
+  toKstDate,
+  type DueUnit,
+} from "@/common/utils/dueText";
+import { parseServerDateTime } from "@/common/utils/formatDate";
 
 /** 목록 한 화면이 쓰는 값 — 서버 탭 다섯 개를 차례로 받아 모은다 */
 export interface SettlementBoard {
@@ -26,8 +32,14 @@ export interface SettlementBoard {
 
 // ── 처리할 일 ────────────────────────────────────────
 
-/** 서버 배지와 같은 넷(지급 실패 · 세금계산서 확인 · 세금계산서 등록 · 반환 청구) */
-export type TodoKind = "RESEND" | "VERIFY" | "FEE" | "CREDIT" | "CLAIM";
+/** 서버 배지의 넷(지급 실패 · 세금계산서 확인 · 세금계산서 등록 · 반환 청구)과 현금영수증 요청 */
+export type TodoKind =
+  | "RESEND"
+  | "VERIFY"
+  | "FEE"
+  | "CREDIT"
+  | "CLAIM"
+  | "RECEIPT";
 
 export const TODO_TEXT: Record<TodoKind, string> = {
   RESEND: "다시 보내기",
@@ -35,7 +47,11 @@ export const TODO_TEXT: Record<TodoKind, string> = {
   FEE: "수수료 세금계산서 등록",
   CREDIT: "수정세금계산서 등록",
   CLAIM: "반환 청구",
+  RECEIPT: "현금영수증 요청",
 };
+
+/** 다시 보내기 · 세금계산서 확인 · 반환 청구는 생긴 날부터 3영업일 안에 한다(07a) */
+const HANDLING_BUSINESS_DAYS = 3;
 
 export interface SettlementTodo {
   /** 상세 주소 `?todo=`에도 쓴다 */
@@ -47,9 +63,8 @@ export interface SettlementTodo {
   brandName: string | null;
   showroomName: string | null;
   dueAt: string | null;
-  /** 서버가 기한을 주지 않는 일 — 「09.15 실패」 */
-  dateNote: string | null;
-  /** 목록 응답에 금액이 있는 일(반환 청구)만 — 나머지는 상세에서 읽는다 */
+  dueUnit: DueUnit;
+  /** 목록 응답에 금액이 있는 일(반환 청구 · 현금영수증)만 — 나머지는 상세에서 읽는다 */
   amount: number | null;
 }
 
@@ -70,8 +85,28 @@ export function isClaimable(row: ClawbackListItem): boolean {
   return row.brandStatus === "UNRECOVERABLE";
 }
 
-/** 지급 실패 → 기한 이른 순(지난 것이 먼저) → 기한이 없는 일 */
-export function buildTodos(board: SettlementBoard): Array<SettlementTodo> {
+const dueDay = (dueAt: string | null) =>
+  dueAt ? toKstDate(parseServerDateTime(dueAt)).valueOf() : Infinity;
+
+const byDue = (a: SettlementTodo, b: SettlementTodo) => {
+  const [left, right] = [dueDay(a.dueAt), dueDay(b.dueAt)];
+  return left === right ? 0 : left - right;
+};
+
+/**
+ * 지급 실패 → 기한 이른 순(지난 것이 먼저) → 기한을 모르는 일.
+ * 실패한 뒤 계좌가 바뀐 날 · 환불한 뒤 탈퇴한 날은 목록 응답에 없어, 실패한 날 · 환불한 날부터 센다.
+ */
+export function buildTodos(
+  board: SettlementBoard,
+  holidays: ReadonlySet<string> | null
+): Array<SettlementTodo> {
+  const handlingDue = (at: string | null) =>
+    at
+      ? getBusinessDueDate(at, HANDLING_BUSINESS_DAYS, holidays).format(
+          "YYYY-MM-DD"
+        )
+      : null;
   const byId = new Map(board.settlements.map((row) => [row.settlementId, row]));
   const namesOf = (settlementId: number) => {
     const row = byId.get(settlementId);
@@ -85,48 +120,44 @@ export function buildTodos(board: SettlementBoard): Array<SettlementTodo> {
   const failed = board.settlements
     .filter((row) => row.status === "PAYOUT_FAILED")
     .sort((a, b) => (a.scheduleAt ?? "").localeCompare(b.scheduleAt ?? ""))
-    .map((row): SettlementTodo => ({
-      key: resendKey(row.settlementId),
-      kind: "RESEND",
-      settlementId: row.settlementId,
-      settlementNumber: row.settlementNumber,
-      ...namesOf(row.settlementId),
-      dueAt: null,
-      dateNote: row.scheduleAt ? `${md(row.scheduleAt)} 실패` : null,
-      amount: null,
-    }));
+    .map(
+      (row): SettlementTodo => ({
+        key: resendKey(row.settlementId),
+        kind: "RESEND",
+        settlementId: row.settlementId,
+        settlementNumber: row.settlementNumber,
+        ...namesOf(row.settlementId),
+        dueAt: handlingDue(row.scheduleAt),
+        dueUnit: "business",
+        amount: null,
+      })
+    );
 
-  const documents = board.evidence
-    .flatMap((row): Array<SettlementTodo> => {
-      const kind = evidenceKind(row);
-      if (!kind) return [];
-      const names = namesOf(row.settlementId);
-      const isCreatorRow = kind === "VERIFY";
-      return [
-        {
-          key: documentKey(row.documentId),
-          kind,
-          settlementId: row.settlementId,
-          settlementNumber: row.settlementNumber,
-          groupBuyTitle: row.groupBuyTitle,
-          brandName:
-            names.brandName ?? (isCreatorRow ? null : row.counterpartyName),
-          showroomName:
-            names.showroomName ?? (isCreatorRow ? row.counterpartyName : null),
-          dueAt: row.dueAt,
-          dateNote:
-            !row.dueAt && isCreatorRow && row.inputAt
-              ? `${md(row.inputAt)} 제출`
-              : null,
-          amount: null,
-        },
-      ];
-    })
-    .sort((a, b) => (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999"));
+  const documents = board.evidence.flatMap((row): Array<SettlementTodo> => {
+    const kind = evidenceKind(row);
+    if (!kind) return [];
+    const names = namesOf(row.settlementId);
+    const isCreatorRow = kind === "VERIFY";
+    return [
+      {
+        key: documentKey(row.documentId),
+        kind,
+        settlementId: row.settlementId,
+        settlementNumber: row.settlementNumber,
+        groupBuyTitle: row.groupBuyTitle,
+        brandName:
+          names.brandName ?? (isCreatorRow ? null : row.counterpartyName),
+        showroomName:
+          names.showroomName ?? (isCreatorRow ? row.counterpartyName : null),
+        dueAt: isCreatorRow ? handlingDue(row.inputAt) : row.dueAt,
+        dueUnit: isCreatorRow ? "business" : "day",
+        amount: null,
+      },
+    ];
+  });
 
-  const claims = board.clawbacks
-    .filter(isClaimable)
-    .map((row): SettlementTodo => ({
+  const claims = board.clawbacks.filter(isClaimable).map(
+    (row): SettlementTodo => ({
       key: claimKey(row.clawbackNumber),
       kind: "CLAIM",
       settlementId: row.originSettlementId,
@@ -134,12 +165,28 @@ export function buildTodos(board: SettlementBoard): Array<SettlementTodo> {
       groupBuyTitle: namesOf(row.originSettlementId).groupBuyTitle,
       brandName: row.brandName,
       showroomName: row.showroomName,
-      dueAt: null,
-      dateNote: `${md(row.createdAt)} 환불`,
+      dueAt: handlingDue(row.createdAt),
+      dueUnit: "business",
       amount: row.brandAmount,
-    }));
+    })
+  );
 
-  return [...failed, ...documents, ...claims];
+  const receipts = board.overdueReceipts.map(
+    (row): SettlementTodo => ({
+      key: documentKey(row.documentId),
+      kind: "RECEIPT",
+      settlementId: row.settlementId,
+      settlementNumber: row.settlementNumber,
+      groupBuyTitle: row.groupBuyTitle,
+      brandName: row.brandName,
+      showroomName: row.showroomName,
+      dueAt: row.submitDueDate,
+      dueUnit: "day",
+      amount: row.amount,
+    })
+  );
+
+  return [...failed, ...[...documents, ...claims, ...receipts].sort(byDue)];
 }
 
 /** 처리할 일의 금액 · 다시 보낸 횟수는 목록 응답에 없어 상세에서 읽는다 */

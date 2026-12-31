@@ -88,8 +88,13 @@ export function urgentTime(
     // 1:1 문의는 기한을 넘긴 시간(「+2시간」)으로 온다
     const hours = Number(row.dueText?.match(/^\+(\d+)시간$/)?.[1] ?? NaN);
     let text = row.dueText || !row.ageText ? "" : row.ageText;
-    if (hours >= 24) text = `${Math.floor(hours / 24)}일 지남`;
-    else if (hours >= 1) text = `${hours}시간 지남`;
+    if (hours >= 24) {
+      // 1:1 문의 목록과 같이 영업일로 센다
+      const dueDate = toKstDate(
+        parseServerDateTime(asOf).subtract(hours, "hour")
+      );
+      text = describeDueDate(dueDate, "business", holidays).text;
+    } else if (hours >= 1) text = `${hours}시간 지남`;
     else if (hours === 0) text = "방금 지남";
     else if (due) text = `${-due.daysLeft}일 지남`;
     return { text, tone: "danger" };

@@ -4,6 +4,7 @@ import {
 } from "@/common/components/Panel/PageTitleBar";
 import { PanelPager, PanelTable } from "@/common/components/Panel/PanelTable";
 import {
+  DueSortSelect,
   PanelSelect,
   PanelSizeSelect,
   PanelToolbar,
@@ -182,6 +183,7 @@ export default function ClaimList() {
           >
             {(isTask ? tasks.length > 0 : !isBlank) && (
               <>
+                {isTask && <DueSortSelect />}
                 {!isTask && !isSearching && !isOverdueOnly && (
                   <PanelSelect
                     ariaLabel="정렬"

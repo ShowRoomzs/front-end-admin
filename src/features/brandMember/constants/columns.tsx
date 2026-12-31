@@ -26,7 +26,7 @@ export const BRAND_COLUMNS: Array<PanelColumn<AdminBrandListItem>> = [
   {
     key: "manager",
     header: "담당자",
-    width: 158,
+    width: 184,
     render: (row) => (
       <ContactCell
         name={row.managerName}

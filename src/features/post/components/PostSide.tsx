@@ -52,7 +52,7 @@ function Section(props: { title: string; children: ReactNode }) {
 /** 신고 원문 — 사유 · 쓴 글 · 때와 신고한 소비자 */
 export function ReportList(props: { reports: Array<AdminPostReport> }) {
   return (
-    <ul className="grid gap-4">
+    <ul className="divide-y divide-sz-n-100 [&>li]:py-3 [&>li:first-child]:pt-0 [&>li:last-child]:pb-0">
       {props.reports.map((report) => (
         <li key={report.reportId}>
           <p className="text-[14px] font-semibold leading-[22px] text-sz-n-900">

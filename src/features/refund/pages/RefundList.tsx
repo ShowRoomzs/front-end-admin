@@ -18,7 +18,6 @@ import { useConsumerDetail } from "@/features/consumer/hooks/useConsumerDetail";
 import {
   FilterChip,
   FilterRow,
-  FilterSelect,
   SearchResultBar,
 } from "@/features/order/components/shared/FilterParts";
 import {
@@ -60,16 +59,37 @@ const EMPTY_TITLE: Record<Exclude<RefundListTab, "VOID">, string> = {
 export default function RefundList() {
   const { params, setParams } = useListUrlState(REFUND_LIST_DEFAULTS);
   const state = resolveRefundParams(params);
-  const { tab, keyword, page, size, route, userId } = state;
+  const { tab, keyword, page, size, route, brand, userId } = state;
   const isSearching = keyword !== "";
   const navigate = useNavigate();
   const { search } = useLocation();
 
   const active = useActiveRefunds(userId);
-  const byRoute = (items: Array<RefundItem> = NO_ROWS) =>
-    route ? items.filter((item) => item.route === route) : items;
-  const tasks = byRoute(active.data?.tasks);
-  const waiting = byRoute(active.data?.waiting);
+  const isLocal = tab === "TASK" || tab === "WAITING";
+  // 환불 완료 목록은 서버가 브랜드로 좁혀 주지 않아 처리할 일 · 기다리는 중에만 있다
+  const brandFilter = isLocal ? brand : "";
+  const narrow = (items: Array<RefundItem> = NO_ROWS) =>
+    items.filter(
+      (item) =>
+        (!route || item.route === route) &&
+        (!brandFilter || item.brandName === brandFilter)
+    );
+  const tasks = narrow(active.data?.tasks);
+  const waiting = narrow(active.data?.waiting);
+  const brandOptions = [
+    { value: "", label: "브랜드 전체" },
+    ...[
+      ...new Set([
+        ...(active.data
+          ? [...active.data.tasks, ...active.data.waiting]
+          : NO_ROWS
+        ).map((item) => item.brandName),
+        ...(brand ? [brand] : []),
+      ]),
+    ]
+      .sort((a, b) => a.localeCompare(b, "ko"))
+      .map((name) => ({ value: name, label: name })),
+  ];
   // 환불 완료 숫자는 어느 칸에서든 보인다
   const done = useGetRefundList(toDoneQuery(state));
   const found = useGetRefundSearch(keyword);
@@ -78,7 +98,6 @@ export default function RefundList() {
   const doneRows = done.data?.content ?? NO_ROWS;
   const doneCount = done.data?.pageInfo.totalResults;
   const openCount = active.data && tasks.length + waiting.length;
-  const isLocal = tab === "TASK" || tab === "WAITING";
   const local = tab === "TASK" ? tasks : waiting;
 
   // 환불번호를 끝까지 적었으면 바로 상세를 연다
@@ -119,6 +138,9 @@ export default function RefundList() {
       ? Math.ceil(local.length / size)
       : (done.data?.pageInfo.totalPages ?? 1);
   const isBlank = query.isError || (query.isSuccess && rows.length === 0);
+
+  // 빈 목록이라도 조건을 골라 비었으면 조건을 바꿀 수 있어야 한다
+  const hasControls = !isBlank || !isLocal || !!route || !!brandFilter;
 
   const counts: Record<RefundListTab, number | undefined> = {
     TASK: active.data && tasks.length,
@@ -161,8 +183,30 @@ export default function RefundList() {
             value={isSearching ? ("" as RefundListTab) : tab}
             onChange={(value) => setParams({ tab: value, keyword: "" })}
           >
-            {!isSearching && tab !== "VOID" && !isBlank && (
+            {!isSearching && tab !== "VOID" && hasControls && (
               <>
+                {!isLocal && (
+                  <PanelSelect
+                    ariaLabel="처리한 날"
+                    value={state.period}
+                    options={REFUND_PERIODS}
+                    onChange={(period) => setParams({ period, tab })}
+                  />
+                )}
+                <PanelSelect
+                  ariaLabel="환불 사유"
+                  value={route}
+                  options={REFUND_ROUTE_OPTIONS}
+                  onChange={(value) => setParams({ route: value, tab })}
+                />
+                {isLocal && (
+                  <PanelSelect
+                    ariaLabel="브랜드"
+                    value={brand}
+                    options={brandOptions}
+                    onChange={(value) => setParams({ brand: value, tab })}
+                  />
+                )}
                 {!isLocal && (
                   <PanelSelect
                     ariaLabel="정렬"
@@ -188,29 +232,14 @@ export default function RefundList() {
                   onClear={() => setParams({ keyword: "" })}
                 />
               )
-            : tab !== "VOID" && (
+            : tab !== "VOID" &&
+              userId && (
                 <FilterRow>
-                  {!isLocal && (
-                    <FilterSelect
-                      ariaLabel="처리한 날"
-                      value={state.period}
-                      options={REFUND_PERIODS}
-                      onChange={(period) => setParams({ period, tab })}
-                    />
-                  )}
-                  <FilterSelect
-                    ariaLabel="환불 사유"
-                    value={route}
-                    options={REFUND_ROUTE_OPTIONS}
-                    onChange={(value) => setParams({ route: value, tab })}
+                  <FilterChip
+                    label="소비자"
+                    value={consumer.data?.identity.name ?? `#${userId}`}
+                    onRemove={() => setParams({ userId: "", tab })}
                   />
-                  {userId && (
-                    <FilterChip
-                      label="소비자"
-                      value={consumer.data?.identity.name ?? `#${userId}`}
-                      onRemove={() => setParams({ userId: "", tab })}
-                    />
-                  )}
                 </FilterRow>
               )}
 
