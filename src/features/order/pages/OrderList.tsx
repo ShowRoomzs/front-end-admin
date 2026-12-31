@@ -1,6 +1,7 @@
 import { PageTitleBar } from "@/common/components/Panel/PageTitleBar";
 import { PanelPager, PanelTable } from "@/common/components/Panel/PanelTable";
 import {
+  DueSortSelect,
   PanelSelect,
   PanelSizeSelect,
   PanelToolbar,
@@ -188,6 +189,7 @@ export default function OrderList() {
           >
             {(isTask ? taskRows.length > 0 : !isBlank) && (
               <>
+                {isTask && <DueSortSelect />}
                 {!isTask &&
                   !isSearching &&
                   !isOverdueOnly &&

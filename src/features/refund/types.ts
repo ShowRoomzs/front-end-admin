@@ -91,6 +91,8 @@ export type RefundPeriod = "DAY" | "WEEK" | "MONTH" | "YEAR";
 export interface RefundListParams extends PageParams {
   tab: string;
   route: string;
+  /** 브랜드명 — 처리할 일 · 기다리는 중에만 */
+  brand: string;
   period: string;
   sort: string;
   keyword: string;
@@ -102,6 +104,7 @@ export interface RefundListParams extends PageParams {
 export interface RefundListState {
   tab: RefundListTab;
   route: RefundRouteFilter;
+  brand: string;
   period: RefundPeriod;
   sort: RefundSort;
   keyword: string;

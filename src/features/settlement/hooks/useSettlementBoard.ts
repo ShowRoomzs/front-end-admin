@@ -1,3 +1,4 @@
+import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { SETTLEMENT_QUERY_KEYS } from "@/features/settlement/constants/params";
 import { adminSettlementService } from "@/features/settlement/services/adminSettlementService";
 import type {
@@ -93,6 +94,7 @@ export function useSettlementBoard() {
  * 목록을 거치지 않고 들어왔으면 남은 일의 첫 줄을 연다.
  */
 export function useNextTodo() {
+  const holidays = useBusinessHolidays();
   const queryClient = useQueryClient();
   return useCallback(
     async (doneKey: string): Promise<SettlementTodo | null> => {
@@ -102,9 +104,11 @@ export function useNextTodo() {
         queryFn: fetchBoard,
         staleTime: 0,
       });
-      const rest = buildTodos(fresh).filter((todo) => todo.key !== doneKey);
+      const rest = buildTodos(fresh, holidays).filter(
+        (todo) => todo.key !== doneKey
+      );
       if (!before) return rest[0] ?? null;
-      const order = buildTodos(before).map((todo) => todo.key);
+      const order = buildTodos(before, holidays).map((todo) => todo.key);
       const index = order.indexOf(doneKey);
       const following = [...order.slice(index + 1), ...order];
       const nextKey = following.find((key) =>
@@ -112,7 +116,7 @@ export function useNextTodo() {
       );
       return rest.find((todo) => todo.key === nextKey) ?? rest[0] ?? null;
     },
-    [queryClient]
+    [queryClient, holidays]
   );
 }
 

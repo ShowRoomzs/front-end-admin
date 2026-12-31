@@ -77,7 +77,11 @@ export function todoColumns(
       width: 150,
       render: (todo) => (
         <span className="pl-5">
-          {todo.dueAt ? <DueText dueAt={todo.dueAt} /> : (todo.dateNote ?? "—")}
+          {todo.dueAt ? (
+            <DueText dueAt={todo.dueAt} unit={todo.dueUnit} />
+          ) : (
+            "—"
+          )}
         </span>
       ),
     },

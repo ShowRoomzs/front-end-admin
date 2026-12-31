@@ -27,11 +27,13 @@ export interface MemberKey {
 
 export interface RelatedList<T> {
   items: Array<T>;
-  /** 한 번에 받는 100건을 넘어 다 세지 못했다 */
+  /** 한 번에 받는 수를 넘어 다 세지 못했다 */
   isPartial: boolean;
 }
 
 const SIZE = 100;
+/** 계약 목록은 서버가 20 · 50만 받는다 */
+const CONTRACT_SIZE = 50;
 
 /** 계약 성립 전 — 서버의 브랜드 탈퇴 조건(체결 전 계약)과 같은 상태 */
 const BEFORE_CONCLUSION: Array<ContractStatus> = [
@@ -81,7 +83,7 @@ export const memberRelatedService = {
           keyword: brandName,
           sort: "CREATED_DESC",
           page: 1,
-          size: SIZE,
+          size: CONTRACT_SIZE,
         },
       }
     );

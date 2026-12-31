@@ -13,7 +13,7 @@ import {
 } from "@/common/components/Panel/PanelToolbar";
 import { LINK_CLASS, PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
-import { useFormatDue } from "@/common/hooks/useDue";
+import { useBusinessHolidays, useFormatDue } from "@/common/hooks/useDue";
 import { useListUrlState } from "@/common/hooks/useListUrlState";
 import toast from "@/common/lib/toast";
 import { ResultBar } from "@/features/settlement/components/list/Cells";
@@ -119,16 +119,17 @@ export default function SettlementManagement() {
   const query = useSettlementBoard();
   const search = useSettlementSearch({ keyword, marketId, creatorId });
   const formatDue = useFormatDue();
+  const holidays = useBusinessHolidays();
   const board = query.data ?? EMPTY_BOARD;
 
   const all = useMemo(
     () => ({
-      todos: buildTodos(board),
+      todos: buildTodos(board, holidays),
       payables: buildPayables(board),
       paid: buildPaid(board),
       refunds: buildRefunds(board),
     }),
-    [board]
+    [board, holidays]
   );
 
   // 브랜드로 좁히면 위의 숫자도 함께 바뀐다
@@ -172,7 +173,8 @@ export default function SettlementManagement() {
   const isTodoUrgent = brandTodos.some(
     (todo) =>
       todo.kind === "RESEND" ||
-      (todo.dueAt !== null && formatDue(todo.dueAt).tone === "over")
+      (todo.dueAt !== null &&
+        formatDue(todo.dueAt, todo.dueUnit).tone === "over")
   );
   const isReady = query.isSuccess;
   const tabs = [

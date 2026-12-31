@@ -26,6 +26,7 @@ export function resolveRefundParams(params: RefundListParams): RefundListState {
       REFUND_TABS.find((tab) => tab === params.tab) ??
       (userId && !isOldTab ? "ALL" : "TASK"),
     route: pick(params.route, REFUND_ROUTE_OPTIONS, ""),
+    brand: params.brand,
     period: pick(params.period, REFUND_PERIODS, userId ? "YEAR" : "MONTH"),
     sort: pick(params.sort, REFUND_SORT_OPTIONS, "LATEST"),
     keyword: params.keyword.trim(),

@@ -68,7 +68,7 @@ function getColumns(
     {
       key: "brand",
       header: "브랜드",
-      width: 92,
+      width: 116,
       render: (row) => (
         <span title={row.brandName} className={text}>
           {row.brandName}
@@ -88,7 +88,7 @@ function getColumns(
     {
       key: "status",
       header: "상태",
-      width: 168,
+      width: 192,
       render: (row) => (
         <span className={text}>
           <RowStatus row={row} describeDue={describeDue} />

@@ -14,6 +14,9 @@ import { PRODUCT_LIST_QUERY_KEY } from "@/features/product/constants/queryKey";
 import { PRODUCT_LIST_DEFAULTS } from "@/features/product/constants/params";
 import { productService } from "@/features/product/services/productService";
 import { useActiveRefunds } from "@/features/refund/hooks/useRefundTasks";
+import { SETTLEMENT_QUERY_KEYS } from "@/features/settlement/constants/params";
+import { adminSettlementService } from "@/features/settlement/services/adminSettlementService";
+import type { SettlementListParams } from "@/features/settlement/types";
 import { useQuery } from "@tanstack/react-query";
 
 /** 홈 할 일의 큐 코드 → 메뉴 `id`. 실패 · 기한 지남이 있는 메뉴를 빨강으로 그릴 때 쓴다 */
@@ -48,6 +51,15 @@ const WITHDRAWAL_COUNT_PARAMS: MemberListParams = {
   size: 1,
 };
 const PRODUCT_COUNT_PARAMS = { ...PRODUCT_LIST_DEFAULTS, size: 1 };
+const RECEIPT_COUNT_PARAMS: SettlementListParams = {
+  tab: "CASH_RECEIPT_OVERDUE",
+  keyword: "",
+  sort: "",
+  marketId: "",
+  creatorId: "",
+  page: 1,
+  size: 1,
+};
 const COUNT_STALE_MS = 60_000;
 
 /**
@@ -87,6 +99,15 @@ export function useMenuCounts(): Partial<Record<string, MenuCount>> {
     staleTime: COUNT_STALE_MS,
   });
 
+  // 서버 배지에는 현금영수증 요청이 없다
+  const { data: overdueReceipts } = useQuery({
+    queryKey: [SETTLEMENT_QUERY_KEYS.LIST, "receipt-count"],
+    queryFn: () =>
+      adminSettlementService.getCashReceiptOverdueList(RECEIPT_COUNT_PARAMS),
+    select: (list) => list.pageInfo.totalResults,
+    staleTime: COUNT_STALE_MS,
+  });
+
   const urgentIds = new Set<string>();
   home?.todo.rows.forEach((row) => {
     if (row.urgency !== "FAILED" && row.urgency !== "OVERDUE") return;
@@ -101,6 +122,9 @@ export function useMenuCounts(): Partial<Record<string, MenuCount>> {
     }
   });
 
+  // 제출 기한이 지난 것만 온다
+  if (overdueReceipts) urgentIds.add("settlement");
+
   const counts: Record<string, number | undefined> = {
     "brand-application": badges?.onboarding.brand,
     "influencer-application": badges?.onboarding.creator,
@@ -113,7 +137,7 @@ export function useMenuCounts(): Partial<Record<string, MenuCount>> {
     order: orderTasks?.length,
     claim: claimTaskCount,
     refund: refunds?.tasks.length,
-    settlement: badges?.settlements,
+    settlement: badges && badges.settlements + (overdueReceipts ?? 0),
     inquiry: badges?.cs.inquiries,
     "product-inquiry": badges?.cs.productInquiryDeleteRequests,
     // 할 일 합계에는 들지 않는다(AJ-49). 「이슈·스레드」에는 숫자를 두지 않는다

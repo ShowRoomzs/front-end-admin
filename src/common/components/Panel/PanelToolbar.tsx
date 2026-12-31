@@ -112,6 +112,18 @@ export function PanelSelect<T extends string | number>(props: {
   );
 }
 
+/** 처리할 일의 정렬 — 늘 기한 순이라 고를 것이 하나다 */
+export function DueSortSelect() {
+  return (
+    <PanelSelect
+      ariaLabel="정렬"
+      value="DUE"
+      options={[{ value: "DUE", label: "기한 가까운 순" }]}
+      onChange={() => undefined}
+    />
+  );
+}
+
 /** 한 쪽에 보이는 개수 */
 export function PanelSizeSelect(props: {
   value: number;
