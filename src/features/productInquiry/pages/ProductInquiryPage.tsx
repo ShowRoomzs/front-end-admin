@@ -78,7 +78,7 @@ function getColumns(
     {
       key: "createdAt",
       header: "등록일",
-      width: 64,
+      width: 92,
       render: (row) => (
         <span className={text}>
           {formatEventTime(row.createdAt).slice(0, -6)}
