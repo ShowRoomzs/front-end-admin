@@ -1,8 +1,11 @@
 import { ORDER_QUERY_KEYS } from "@/features/order/constants/queryKeys";
 import type {
+  ClaimIssue,
   ExceptionItem,
   ExceptionKind,
+  ExceptionTab,
 } from "@/features/order/exceptionTypes";
+import { orderDelayService } from "@/features/order/services/orderDelayService";
 import { orderExceptionService } from "@/features/order/services/orderExceptionService";
 import { orderService } from "@/features/order/services/orderService";
 import type {
@@ -25,11 +28,11 @@ const ISSUE_KINDS: Array<ExceptionKind> = [
 ];
 const POLL_MS = 60_000;
 
-async function fetchKinds(
-  tab: ExceptionItem["tab"],
-  kinds: Array<ExceptionKind>
-) {
-  const { kindCounts } = await orderExceptionService.getSummary();
+/** 예외 관리 API가 없는 서버면 null */
+async function fetchKinds(tab: ExceptionTab, kinds: Array<ExceptionKind>) {
+  const summary = await orderExceptionService.getSummary();
+  if (!summary) return null;
+  const { kindCounts } = summary;
   const lists = await Promise.all(
     kinds
       .filter((kind) => (kindCounts[kind] ?? 0) > 0)
@@ -38,14 +41,33 @@ async function fetchKinds(
   return lists.flat();
 }
 
-async function fetchTasks() {
-  const items = await fetchKinds("DELAY", TASK_KINDS);
-  return items
-    .filter((item) => item.actOnBehalfAvailable)
-    .sort((a, b) => (a.dueAt ?? "").localeCompare(b.dueAt ?? ""));
+interface Tasks {
+  orders: Array<ExceptionItem>;
+  inspects: Array<ClaimIssue>;
 }
 
-function useTasks<T>(select: (items: Array<ExceptionItem>) => T) {
+const toTasks = <T extends ClaimIssue>(items: Array<T>) =>
+  items
+    .filter((item) => item.actOnBehalfAvailable)
+    .sort((a, b) => (a.dueAt ?? "").localeCompare(b.dueAt ?? ""));
+
+async function fetchTasks(): Promise<Tasks> {
+  const items = await fetchKinds("DELAY", TASK_KINDS);
+  if (!items) {
+    const [orders, inspects] = await Promise.all([
+      orderDelayService.getOrderDelays(),
+      orderDelayService.getInspectDelays(),
+    ]);
+    return { orders: toTasks(orders), inspects: toTasks(inspects) };
+  }
+  const isInspect = (item: ExceptionItem) => item.kind === "INSPECT_OVERDUE";
+  return {
+    orders: toTasks(items.filter((item) => !isInspect(item))),
+    inspects: toTasks(items.filter(isInspect)),
+  };
+}
+
+function useTasks<T>(select: (tasks: Tasks) => T) {
   return useQuery({
     queryKey: [ORDER_QUERY_KEYS.TASKS],
     queryFn: fetchTasks,
@@ -55,10 +77,8 @@ function useTasks<T>(select: (items: Array<ExceptionItem>) => T) {
   });
 }
 
-const orderTasks = (items: Array<ExceptionItem>) =>
-  items.filter((item) => item.kind !== "INSPECT_OVERDUE");
-const inspectTasks = (items: Array<ExceptionItem>) =>
-  items.filter((item) => item.kind === "INSPECT_OVERDUE");
+const orderTasks = (tasks: Tasks) => tasks.orders;
+const inspectTasks = (tasks: Tasks) => tasks.inspects;
 
 /** 주문 관리의 처리할 일 — 발송 기한 지남 · 취소 요청 미응답(기한 가까운 순). 왼쪽 메뉴 숫자와 같다 */
 export const useOrderTasks = () => useTasks(orderTasks);
@@ -68,39 +88,57 @@ export const useInspectTasks = () => useTasks(inspectTasks);
 const byGroupId = (items: Array<ExceptionItem>) =>
   new Map(items.map((item) => [item.deliveryGroupId, item]));
 
+async function fetchOrderIssues(kind: "DELIVERY" | "SHIP" | undefined) {
+  if (kind === "SHIP") {
+    const items = await fetchKinds("DELAY", ["SHIP_OVERDUE"]);
+    if (items) return items;
+    const delays = await orderDelayService.getOrderDelays();
+    return delays.filter((item) => item.kind === "SHIP_OVERDUE");
+  }
+  // API가 없는 서버는 배송 이상 문장을 주지 않는다. 배송 이상 줄은 주문 목록이 따로 준다
+  return (await fetchKinds("DELIVERY", ISSUE_KINDS)) ?? [];
+}
+
 /** 배송 이상 · 발송 기한 지남 — 하위주문마다 다음에 일어날 일을 서버 문장으로 붙인다 */
 export function useOrderIssues(kind: "DELIVERY" | "SHIP" | undefined) {
   return useQuery({
     queryKey: [ORDER_QUERY_KEYS.ISSUES, kind],
-    queryFn: () =>
-      kind === "SHIP"
-        ? fetchKinds("DELAY", ["SHIP_OVERDUE"])
-        : fetchKinds("DELIVERY", ISSUE_KINDS),
+    queryFn: () => fetchOrderIssues(kind),
     select: byGroupId,
     enabled: kind !== undefined,
     staleTime: 10_000,
   });
 }
 
-const byClaimId = (items: Array<ExceptionItem>) => {
-  const map = new Map<number, ExceptionItem>();
+type ClaimIssueKind =
+  "COLLECTION_UNSCANNED" | "INSPECT_OVERDUE" | "RESHIP_DELAYED";
+
+async function fetchClaimIssues(
+  kind: ClaimIssueKind
+): Promise<Array<ClaimIssue> | null> {
+  const tab = kind === "COLLECTION_UNSCANNED" ? "DELIVERY" : "DELAY";
+  const items = await fetchKinds(tab, [kind]);
+  if (items || kind !== "INSPECT_OVERDUE") return items;
+  return orderDelayService.getInspectDelays();
+}
+
+const byClaimId = (items: Array<ClaimIssue> | null) => {
+  if (!items) return null;
+  const map = new Map<number, ClaimIssue>();
   items.forEach((item) => {
     if (item.claimId !== null) map.set(item.claimId, item);
   });
   return map;
 };
 
-/** 반품·교환에서 늦어진 건 — 회수 송장 기록 없음 · 검수 기한 지남 · 재발송 기한 지남 */
-export function useClaimIssues(
-  kind:
-    "COLLECTION_UNSCANNED" | "INSPECT_OVERDUE" | "RESHIP_DELAYED" | undefined
-) {
+/**
+ * 반품·교환에서 늦어진 건 — 회수 송장 기록 없음 · 검수 기한 지남 · 재발송 기한 지남.
+ * 예외 관리 API가 없는 서버는 검수 말고는 어떤 건이 늦었는지 주지 않는다 — 그때 `data`는 null이다.
+ */
+export function useClaimIssues(kind: ClaimIssueKind | undefined) {
   return useQuery({
     queryKey: [ORDER_QUERY_KEYS.ISSUES, kind],
-    queryFn: () =>
-      fetchKinds(kind === "COLLECTION_UNSCANNED" ? "DELIVERY" : "DELAY", [
-        kind as ExceptionKind,
-      ]),
+    queryFn: () => fetchClaimIssues(kind as ClaimIssueKind),
     select: byClaimId,
     enabled: kind !== undefined,
     staleTime: 10_000,

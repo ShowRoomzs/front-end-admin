@@ -27,6 +27,8 @@ const QUEUE_MENU_ID: Record<string, string> = {
   APPEAL_REVIEW: "group-buy",
   PROCESSING_DELAY: "order",
   DELIVERY_EXCEPTION: "order",
+  ORDER_PROCESSING_DELAY: "order",
+  EXCHANGE_INSPECTION_OVERDUE: "claim",
   CLAIM_DISPUTE: "claim",
   REFUND_FAILED: "refund",
   REFUND_EXECUTION: "refund",
