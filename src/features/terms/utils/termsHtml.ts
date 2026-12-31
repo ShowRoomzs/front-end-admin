@@ -246,7 +246,9 @@ function blocksToHtml(blocks: Array<Block>) {
 export function isTermsHeading(text: string, type: TermsType) {
   if (/^제\d+조/.test(text) || text === "부칙") return true;
   return (
-    (type === "PRIVACY_POLICY" || type === "MARKETING_CONSENT") &&
+    (type === "PRIVACY_POLICY" ||
+      type === "ADVERTISING_CONSENT" ||
+      type === "MARKETING_CONSENT") &&
     /^\d+\. [^\t]{1,40}$/.test(text)
   );
 }

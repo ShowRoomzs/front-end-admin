@@ -501,13 +501,17 @@ export interface ConsumerDetail {
 
 // ── 약관 동의 내역 ───────────────────────────────────────────────
 
-/** 동의 대상 약관 3종 — 서버 `TermsType`(운영정책 OPERATION_POLICY는 열람 전용이라 오지 않는다) */
+/** 동의 대상 약관 — 서버 `TermsType`(운영정책 OPERATION_POLICY는 열람 전용이라 오지 않는다) */
 export type ConsumerTermsType =
-  "TERMS_OF_SERVICE" | "PRIVACY_POLICY" | "MARKETING_CONSENT";
+  | "TERMS_OF_SERVICE"
+  | "PRIVACY_POLICY"
+  /** 다음 서버부터 마케팅과 따로 온다(AF-53) */
+  | "ADVERTISING_CONSENT"
+  | "MARKETING_CONSENT";
 
 /**
- * `AdminUserDto.ConsentRow` — GET /v1/admin/users/{userId}/consents(백엔드 58 5-29) 한 줄. 3행 고정
- * (이용 약관 · 개인정보 · 마케팅). 동의 기록에 버전 열이 없어 버전은 「동의 시각에 시행 중이던 버전」으로 서버가 파생한다.
+ * `AdminUserDto.ConsentRow` — GET /v1/admin/users/{userId}/consents(백엔드 58 5-29) 한 줄. 지금 서버는 3행
+ * (이용 약관 · 개인정보 · 마케팅), 다음 서버는 광고성을 더해 4행 고정. 동의 기록에 버전 열이 없어 버전은 「동의 시각에 시행 중이던 버전」으로 서버가 파생한다.
  */
 export interface ConsumerTermsAgreement {
   termsType: ConsumerTermsType | string;

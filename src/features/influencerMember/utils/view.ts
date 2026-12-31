@@ -29,6 +29,10 @@ export function creatorStatus(detail: AdminCreatorDetail): MemberListStatus {
   return detail.status;
 }
 
+/** 운영팀이 과세유형을 바로 바꾸는 서버인가(AF-46) — 반려가 있는 서버는 반려 사유 칸을 늘(null로라도) 준다 */
+export const canChangeTaxType = ({ business }: AdminCreatorDetail) =>
+  business.taxTypeRejectNote === undefined;
+
 /** 사업자가 온보딩에서 고른 과세유형을 아직 확인하지 않았다 */
 export const needsTaxTypeCheck = (detail: AdminCreatorDetail) =>
   detail.status !== "WITHDRAWN" && detail.business.taxTypeStatus === "PENDING";

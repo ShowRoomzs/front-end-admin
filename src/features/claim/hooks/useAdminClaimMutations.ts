@@ -1,4 +1,5 @@
 import toast from "@/common/lib/toast";
+import { getApiError } from "@/common/utils/apiError";
 import { ADMIN_CLAIM_QUERY_KEYS } from "@/features/claim/constants/queryKeys";
 import { adminClaimService } from "@/features/claim/services/adminClaimService";
 import { INQUIRY_DETAIL_QUERY_KEY } from "@/features/inquiry/constants/queryKey";
@@ -32,14 +33,14 @@ function useSettle() {
     );
 }
 
-/** 이의 받아들이기 — 판정 사유를 소비자가 낸 1:1 문의의 답변으로도 등록한다 */
+/** 이의 받아들이기 — 판정 사유가 소비자가 낸 1:1 문의의 답변이 된다 */
 export function useAcceptDispute() {
   const settle = useSettle();
   return useMutation({
     mutationFn: async (v: {
       claimId: number;
       reason: string;
-      /** 아직 답변하지 않은 이의 문의 */
+      /** 여기서 답변할 이의 문의 — 이미 답변했거나 서버가 받아들이며 함께 답변하면 null */
       inquiryId: number | null;
     }) => {
       const result = await adminClaimService.acceptDispute(v.claimId, {
@@ -51,8 +52,9 @@ export function useAcceptDispute() {
           await inquiryService.registerAnswer(v.inquiryId, {
             content: v.reason,
           });
-        } catch {
-          isAnswered = false;
+        } catch (error) {
+          // 그 사이 답변이 등록된 문의면 할 일이 없다
+          isAnswered = getApiError(error).code === "INQUIRY_ALREADY_ANSWERED";
         }
       }
       return { ...result, isAnswered };
@@ -66,6 +68,19 @@ export function useAcceptDispute() {
           "소비자 문의에 답변을 등록하지 못했습니다. 1:1 문의에서 답변해 주세요."
         );
       }
+    },
+    onSettled: settle,
+  });
+}
+
+/** 반려 유지 — 판정 사유가 소비자 문의의 답변이 되고 멈춘 기한이 다시 흐른다 */
+export function useKeepDispute() {
+  const settle = useSettle();
+  return useMutation({
+    mutationFn: (v: { claimId: number; claimNumber: string; reason: string }) =>
+      adminClaimService.keepDispute(v.claimId, { reason: v.reason }),
+    onSuccess: (_, { claimNumber }) => {
+      toast.success(`${claimNumber}의 반려를 유지하고 문의에 답변했습니다.`);
     },
     onSettled: settle,
   });

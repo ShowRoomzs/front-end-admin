@@ -5,6 +5,7 @@ import type {
   ClaimActionRequest,
   ClaimActionResponse,
   ClaimDetail,
+  ClaimDisputeKeepRequest,
   ClaimListItem,
   ClaimListQuery,
   ClaimSummary,
@@ -43,6 +44,11 @@ export const adminClaimService = {
       body
     );
     return data;
+  },
+
+  /** 반려 유지(AH-25) — 사유를 소비자 문의에 답변하고 멈춘 기한을 다시 센다 */
+  keepDispute: async (claimId: number, body: ClaimDisputeKeepRequest) => {
+    await apiInstance.post(`${BASE}/${claimId}/dispute-rejection`, body);
   },
 
   /** 검수 무응답 → 운영자 사유 환불 편입. 금액은 서버 계산 */

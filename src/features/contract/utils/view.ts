@@ -23,12 +23,12 @@ import dayjs, { type Dayjs } from "dayjs";
 /** 검토와 해지 요청은 들어온 날부터 3영업일 내에 답한다 */
 const HANDLING_BUSINESS_DAYS = 3;
 
-export type TaskQueue = Exclude<AdminContractQueue, "RESEND">;
+export type TaskQueue = Exclude<AdminContractQueue, "RESEND" | "EXPIRY">;
 
 /** 처리할 일 — 첫 칸에 적는 이름. 순서는 줄 번호를 만들 때도 쓴다 */
 export const TASK_QUEUES: Array<{ queue: TaskQueue; label: string }> = [
   { queue: "REVIEW", label: "검토" },
-  { queue: "EXPIRY", label: "서명 확인" },
+  { queue: "SIGNATURE", label: "서명 확인" },
   { queue: "CONCLUSION", label: "공구 생성" },
   { queue: "TERMINATION", label: "해지 요청" },
 ];
@@ -91,7 +91,7 @@ export function taskDue(
       return item.sanctionHold
         ? null
         : handlingDue(item.reviewRequestedAt, holidays);
-    case "EXPIRY":
+    case "SIGNATURE":
       return item.sanctionHold
         ? null
         : dayDue(detail?.signature.deadlineAt ?? null, holidays);
@@ -131,7 +131,7 @@ export function taskNow(
   item: AdminContractListItem,
   detail: AdminContractDetail | undefined
 ): string {
-  if (item.sanctionHold && (queue === "REVIEW" || queue === "EXPIRY")) {
+  if (item.sanctionHold && (queue === "REVIEW" || queue === "SIGNATURE")) {
     return `${heldName(item.sanctionHold, item.brandName, item.creatorName)} 이용 정지`;
   }
   if (queue === "TERMINATION") {
@@ -140,7 +140,7 @@ export function taskNow(
       : "";
   }
   if (!detail) return "";
-  if (queue === "EXPIRY") return `서명 ${signedCount(detail)} / 2`;
+  if (queue === "SIGNATURE") return `서명 ${signedCount(detail)} / 2`;
   if (queue === "CONCLUSION") return `문서 ${uploadedCount(detail)} / 2`;
   const checks = reviewChecks(detail).length;
   return checks > 0 ? `확인할 것 ${checks}` : "";

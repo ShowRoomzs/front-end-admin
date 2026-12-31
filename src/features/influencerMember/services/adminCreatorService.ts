@@ -10,6 +10,7 @@ import type {
   AdminCreatorReasonOptions,
   AdminCreatorSettlementList,
   CreatorPrivacyAccessReason,
+  CreatorTaxType,
 } from "@/features/influencerMember/types";
 import type {
   MemberListParams,
@@ -141,10 +142,14 @@ export const adminCreatorService = {
     return data;
   },
 
-  /** 과세유형 확인(12-10 2-1) — 운영팀이 홈택스로 확인한 뒤 승인한다. 응답은 상세 전체 */
-  verifyTaxType: async (creatorId: number) => {
+  /**
+   * 과세유형 확인(12-10 2-1) — 홈택스에서 조회한 유형을 보낸다. 다음 서버는 고른 값과 다르면 그 값으로 바꾼다(AF-46).
+   * 지금 서버는 본문을 읽지 않고 고른 값을 확인하므로 같을 때만 부른다. 응답은 상세 전체
+   */
+  verifyTaxType: async (creatorId: number, taxType: CreatorTaxType) => {
     const { data } = await apiInstance.post<AdminCreatorDetail>(
-      `${BASE}/${creatorId}/tax-type/verify`
+      `${BASE}/${creatorId}/tax-type/verify`,
+      { taxType }
     );
     return data;
   },

@@ -51,6 +51,11 @@ function ConsentGroup({ detail }: { detail: ConsumerDetail }) {
   const { data: consents } = useConsumerTerms(detail.userId);
   const rowOf = (type: string) =>
     consents?.find((row) => row.termsType === type);
+  /*
+    지금 서버의 선택 동의는 하나뿐이고 이름만 마케팅일 뿐 값은 광고성 정보 수신 동의다(`Users.marketingAgree`).
+    두 동의를 따로 주는 서버(AF-53)에서는 각각 제 줄을 보인다 — 한쪽을 다른 쪽에 쓰지 않는다.
+  */
+  const advertising = rowOf("ADVERTISING_CONSENT");
 
   return (
     <InfoGroup title="약관 동의" isWideLabel>
@@ -62,12 +67,15 @@ function ConsentGroup({ detail }: { detail: ConsumerDetail }) {
       </InfoRow>
       {detail.status !== "WITHDRAWN" && (
         <>
-          {/* 서버의 선택 동의는 아직 하나뿐이고 광고성 정보 수신과 같은 값이다(AF-53) */}
           <InfoRow label="광고성 정보 수신 동의 (선택)">
-            <OptionalConsent row={rowOf("MARKETING_CONSENT")} />
+            <OptionalConsent row={advertising ?? rowOf("MARKETING_CONSENT")} />
           </InfoRow>
           <InfoRow label="마케팅 목적의 개인정보 수집 및 이용 동의 (선택)">
-            <span className={TEXT_FAINT}>준비 중</span>
+            {advertising ? (
+              <OptionalConsent row={rowOf("MARKETING_CONSENT")} />
+            ) : (
+              <span className={TEXT_FAINT}>준비 중</span>
+            )}
           </InfoRow>
         </>
       )}

@@ -141,9 +141,21 @@ function RejectionSection({
       }
       note={getPurgeNote()}
     >
-      {detail.rejectReasonDetail && (
+      {(detail.applicantNotice || detail.rejectReasonDetail) && (
         <ReviewFields
-          fields={[{ label: "내부 기록", value: detail.rejectReasonDetail }]}
+          fields={[
+            ...(detail.applicantNotice
+              ? [
+                  {
+                    label: "신청자에게 보낸 사유",
+                    value: detail.applicantNotice,
+                  },
+                ]
+              : []),
+            ...(detail.rejectReasonDetail
+              ? [{ label: "내부 기록", value: detail.rejectReasonDetail }]
+              : []),
+          ]}
         />
       )}
     </ReviewReason>
@@ -326,13 +338,15 @@ export default function CreatorApplicationReview(props: {
         <ApplicationRejectionModal
           applicationId={detail.applicationId}
           accountId={detail.accountId}
+          hasApplicantReason={detail.applicantNotice !== undefined}
           isSubmitting={isSubmitting}
           onClose={() => setDialog(null)}
-          onReject={(reasonType, reasonDetail) =>
+          onReject={(reasonType, reasonDetail, applicantNotice) =>
             void process(
               () =>
                 creatorService.rejectCreatorApplication(detail.applicationId, {
                   rejectReasonType: reasonType,
+                  applicantNotice,
                   rejectReasonDetail: reasonDetail || undefined,
                 }),
               `${name} 입점 신청을 반려했습니다.`

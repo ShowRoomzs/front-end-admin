@@ -32,6 +32,8 @@ export const TODO_QUEUES: Record<string, TodoQueueMeta> = {
     label: "계약 만료 확인",
     noDeadline: true,
   },
+  // 다음 서버가 `CONTRACT_EXPIRY` 대신 준다(AG-16) — 기한이 있다
+  CONTRACT_SIGNATURE: { stage: "CONTRACT", label: "계약 서명 확인" },
   CONTRACT_TERMINATION: { stage: "CONTRACT", label: "해지 요청 검토" },
   CONTRACT_CONCLUSION: {
     stage: "CONTRACT",

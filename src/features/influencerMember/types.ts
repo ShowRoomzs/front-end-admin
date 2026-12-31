@@ -124,7 +124,7 @@ export interface AdminCreatorBusiness {
   taxTypeStatus?: CreatorTaxTypeStatus | null;
   taxTypeStatusLabel?: string | null;
   taxTypeVerifiedAt?: string | null;
-  /** 반려 사유 — REJECTED일 때만 */
+  /** 반려 사유 — REJECTED일 때만. 반려가 없는 다음 서버(AF-46)의 응답에는 이 칸이 없다 */
   taxTypeRejectNote?: string | null;
   /** 변경 요청 승인으로 적용 시작한 날(KST 날짜 YYYY-MM-DD) */
   taxTypeEffectiveFrom?: string | null;
