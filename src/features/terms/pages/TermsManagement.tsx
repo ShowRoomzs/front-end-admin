@@ -30,6 +30,7 @@ import TermsRegisterForm, {
 } from "@/features/terms/components/TermsEditor/TermsRegisterForm";
 import TermsVersions from "@/features/terms/components/TermsVersions/TermsVersions";
 import {
+  isSplitConsentServer,
   needsReason,
   toDocumentRows,
   type TermsDocumentRow,
@@ -160,6 +161,7 @@ export default function TermsManagement() {
             }
             versionParam={Number(searchParams.get("ver"))}
             draft={drafts[row.id]}
+            canWriteReason={!!list.data && isSplitConsentServer(list.data)}
             onDraftChange={(draft) => setDraft(row.id, draft)}
             onSelectVersion={(versionId) => select(row.id, versionId)}
           />
@@ -175,6 +177,7 @@ function DocumentPane(props: {
   detail: TermsDocumentDetail | undefined;
   versionParam: number;
   draft: TermsDraft | undefined;
+  canWriteReason: boolean;
   onDraftChange: (draft: TermsDraft | null) => void;
   onSelectVersion: (versionId?: number) => void;
 }) {
@@ -187,6 +190,7 @@ function DocumentPane(props: {
         row={row}
         versions={versions}
         draft={draft}
+        canWriteReason={props.canWriteReason}
         onChange={onDraftChange}
         onRegistered={() => {
           onDraftChange(null);
@@ -211,6 +215,7 @@ function DocumentPane(props: {
           versionNumber: nextVersionNumber(versions),
           isUnfavorable: false,
           effectiveDate: "",
+          revisionReason: "",
         })
       }
     />
@@ -378,11 +383,16 @@ function DraftPane(props: {
   row: TermsDocumentRow;
   versions: TermsDocumentDetail["versions"];
   draft: TermsDraft;
+  /** 서버가 개정 사유를 받는가 */
+  canWriteReason: boolean;
   onChange: (draft: TermsDraft | null) => void;
   onRegistered: () => void;
 }) {
-  const { row, versions, draft, onChange, onRegistered } = props;
+  const { row, versions, draft, canWriteReason, onChange, onRegistered } =
+    props;
   const isRevision = versions.length > 0;
+  const hasReason = isRevision && needsReason(row);
+  const revisionReason = draft.revisionReason.trim();
   const [tab, setTab] = useState<"body" | "diff">("diff");
   const [dialog, setDialog] = useState<"register" | "discard" | null>(null);
 
@@ -425,6 +435,7 @@ function DraftPane(props: {
     draft.html !== "" &&
     draft.effectiveDate !== "" &&
     dateIssue === null &&
+    !(hasReason && canWriteReason && revisionReason === "") &&
     draft.versionNumber !== "" &&
     versionError(draft.versionNumber, versions) === null;
 
@@ -459,6 +470,8 @@ function DraftPane(props: {
             ...common,
             versionNumber: draft.versionNumber,
             unfavorableChange: draft.isUnfavorable,
+            // 받지 않는 서버는 칸이 잠겨 있어 보낼 글이 없다
+            ...(hasReason && canWriteReason ? { revisionReason } : {}),
           },
         });
       } else {
@@ -520,7 +533,8 @@ function DraftPane(props: {
         <TermsRegisterForm
           draft={draft}
           versions={versions}
-          hasReason={needsReason(row)}
+          hasReason={hasReason}
+          canWriteReason={canWriteReason}
           dateIssue={dateIssue}
           onChange={patch}
           onFixDate={() =>

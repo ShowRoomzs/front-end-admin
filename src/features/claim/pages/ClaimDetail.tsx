@@ -3,17 +3,26 @@ import { ActionDialog } from "@/common/components/Dialog/ActionDialog";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import { StepTrail } from "@/common/components/Panel/StatusBlocks";
-import { ClaimMain } from "@/features/claim/components/detail/ClaimMain";
+import {
+  ClaimMain,
+  type Verdict,
+} from "@/features/claim/components/detail/ClaimMain";
 import { ClaimSide } from "@/features/claim/components/detail/ClaimSide";
 import { CLAIM_LIST_PATH } from "@/features/claim/constants/params";
 import {
   useAcceptDispute,
+  useKeepDispute,
   useRefundUnanswered,
 } from "@/features/claim/hooks/useAdminClaimMutations";
 import { useGetClaimDetail } from "@/features/claim/hooks/useAdminClaimQueries";
 import { useNextClaimTask } from "@/features/claim/hooks/useNextClaimTask";
 import type { ClaimDetail as ClaimDetailData } from "@/features/claim/types";
-import { claimSteps, claimTaskKind } from "@/features/claim/utils/view";
+import { resumedDueAt } from "@/features/claim/utils/due";
+import {
+  canKeepRejection,
+  claimSteps,
+  claimTaskKind,
+} from "@/features/claim/utils/view";
 import {
   DetailPlaceholder,
   DialogLead,
@@ -35,24 +44,38 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
       (item) => item.inquiryId === dispute?.inquiryId
     )
   );
-  const [isAccepted, setIsAccepted] = useState(false);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [reason, setReason] = useState("");
   const [isConfirming, setIsConfirming] = useState(false);
   const accept = useAcceptDispute();
+  const keep = useKeepDispute();
   const refund = useRefundUnanswered();
   const openNext = useNextClaimTask();
   const kind = claimTaskKind(detail);
-  const isPending = accept.isPending || refund.isPending;
+  const isPending = accept.isPending || keep.isPending || refund.isPending;
   const close = () => !isPending && setIsConfirming(false);
   const extraFee = disputePreview?.total ?? 0;
+  const paused = detail.claim.summary.dispute;
+  const resumedDue =
+    reshipFee?.status === "PENDING" &&
+    reshipFee.dueAt &&
+    paused?.deadlinePaused &&
+    paused.filedAt
+      ? resumedDueAt(reshipFee.dueAt, paused.filedAt)
+      : null;
 
   const handleConfirm = async () => {
     try {
-      if (kind === "DISPUTE") {
+      if (kind === "DISPUTE" && verdict === "KEEP") {
+        await keep.mutateAsync({ claimId, claimNumber, reason: reason.trim() });
+      } else if (kind === "DISPUTE") {
         await accept.mutateAsync({
           claimId,
           reason: reason.trim(),
-          inquiryId: dispute && !dispute.answered ? dispute.inquiryId : null,
+          inquiryId:
+            dispute && !dispute.answered && !canKeepRejection(detail)
+              ? dispute.inquiryId
+              : null,
         });
       } else {
         await refund.mutateAsync({ claimId, reason: reason.trim() });
@@ -73,21 +96,43 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
             detail={detail}
             order={order}
             inquiry={dispute ? inquiries.get(dispute.inquiryId) : undefined}
-            verdict={isAccepted ? "ACCEPT" : null}
+            verdict={verdict}
           />
         </PanelMain>
         <ClaimSide
           detail={detail}
           order={order}
-          isAccepted={isAccepted}
-          onAccept={() => setIsAccepted(true)}
+          verdict={verdict}
+          onChangeVerdict={setVerdict}
           reason={reason}
           onChangeReason={setReason}
           onSubmit={() => setIsConfirming(true)}
         />
       </SplitPanel>
 
-      {isConfirming && kind === "DISPUTE" && (
+      {isConfirming && kind === "DISPUTE" && verdict === "KEEP" && (
+        <ActionDialog
+          title="반려 유지"
+          confirmLabel="반려 유지"
+          isSubmitting={isPending}
+          onClose={close}
+          onConfirm={handleConfirm}
+        >
+          <DialogLead>
+            <b>{claimNumber}</b>의 반려를 유지합니다. 판정 사유를 소비자 문의에
+            답변으로{" "}
+            {resumedDue ? (
+              <>
+                보내고, 재발송비 결제 기한이 <b>{resumedDue}</b>까지로 다시
+                시작됩니다.
+              </>
+            ) : (
+              "보냅니다."
+            )}
+          </DialogLead>
+        </ActionDialog>
+      )}
+      {isConfirming && kind === "DISPUTE" && verdict === "ACCEPT" && (
         <ActionDialog
           title="이의 받아들이기"
           confirmLabel="이의 받아들이기"

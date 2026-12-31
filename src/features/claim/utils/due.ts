@@ -1,6 +1,6 @@
 import { addBusinessDays, toKstDate } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
-import type { Dayjs } from "dayjs";
+import dayjs, { type Dayjs } from "dayjs";
 
 /** 소비자가 이의를 낸 날 + 3영업일 내에 판정한다(결정 7-35) */
 const DISPUTE_BUSINESS_DAYS = 3;
@@ -18,6 +18,15 @@ export function disputeDueAt(
   if (!disputedAt || !holidays) return null;
   const date = toKstDate(parseServerDateTime(disputedAt));
   return endOfKstDay(addBusinessDays(date, DISPUTE_BUSINESS_DAYS, holidays));
+}
+
+/** 멈춘 기한을 오늘 다시 세면 언제까지인가 — 서버처럼 멈춘 날수만큼 민다. 멈추기 전에 지난 기한은 그대로라 null */
+export function resumedDueAt(dueAt: string, pausedAt: string) {
+  const due = parseServerDateTime(dueAt);
+  const paused = parseServerDateTime(pausedAt);
+  if (due.isBefore(paused)) return null;
+  const days = toKstDate(dayjs()).diff(toKstDate(paused), "day");
+  return toKstDate(due).add(days, "day").format("MM.DD");
 }
 
 /** 회수 송장을 넣어야 하는 기한 */

@@ -9,4 +9,6 @@ export interface TermsDraft {
   isUnfavorable: boolean;
   /** `YYYY-MM-DD` — 고르기 전에는 빈 문자열 */
   effectiveDate: string;
+  /** 개정 사유 — 소비자 이용약관 · 서비스 운영정책의 새 버전만 */
+  revisionReason: string;
 }

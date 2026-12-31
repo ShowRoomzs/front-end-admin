@@ -28,7 +28,7 @@ export const termsService = {
       BASE_PATH,
       { params: { page: 1, size: 100, type: "ALL" } }
     );
-    return response.content;
+    return response;
   },
   getTermsDocument: async (documentId: number) => {
     const { data: response } = await apiInstance.get<TermsDocumentDetail>(

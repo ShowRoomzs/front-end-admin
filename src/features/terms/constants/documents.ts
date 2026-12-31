@@ -1,5 +1,6 @@
 import type {
   TermsListItem,
+  TermsListResponse,
   TermsTarget,
   TermsType,
 } from "@/features/terms/types/terms";
@@ -22,7 +23,7 @@ const MARKETING_NAME = "마케팅 목적의 개인정보 수집 및 이용 동�
 
 /**
  * 앱과 가입 화면이 읽는 문서 8개(AJ-41). 서버에 없는 문서는 「등록된 버전 없음」으로 보인다.
- * 서버는 아직 문서 구분값이 없어 유형 · 대상(소비자 마케팅은 이름까지)으로 찾는다.
+ * 지금 서버는 문서 구분값이 없어 유형 · 대상(소비자 마케팅은 이름까지)으로 찾는다.
  */
 export const TERMS_SLOTS: Array<TermsSlot> = [
   {
@@ -92,14 +93,33 @@ export interface TermsDocumentRow extends TermsSlot {
 }
 
 /**
+ * 광고성 정보 수신 동의와 개정 사유를 따로 받는 서버인가(AF-53 · AJ-8 — 같은 배포에 함께 들어 있다).
+ * 문서가 하나도 없어도 서버가 아는 유형은 건수에 모두 온다.
+ */
+export const isSplitConsentServer = (list: TermsListResponse) =>
+  list.typeCounts.some(({ type }) => type === "ADVERTISING_CONSENT");
+
+/**
+ * 다음 서버의 소비자 동의 두 자리 — 유형이 갈렸다. 서버가 배포하며 소비자 마케팅 문서를 모두 광고성으로 옮기는데(V261)
+ * 이름이 광고성이 아닌 것은 다른 동의라 그 자리에 넣지 않는다.
+ */
+const toSplitSlot = (slot: TermsSlot): TermsSlot =>
+  slot.id === "consumer-ad"
+    ? { ...slot, type: "ADVERTISING_CONSENT", isRegisterBlocked: false }
+    : slot;
+
+/**
  * 서버 문서를 8개 자리에 넣는다. 자리가 없는 문서(예전 [문서 등록]으로 만든 것)는
  * 맨 아래 「그 밖의 문서」로 보인다 — 숨기면 등록해 둔 본문을 볼 길이 없어진다.
  */
 export function toDocumentRows(
-  items: Array<TermsListItem>
+  list: TermsListResponse
 ): Array<TermsDocumentRow> {
-  const rest = [...items];
-  const rows: Array<TermsDocumentRow> = TERMS_SLOTS.map((slot) => {
+  const rest = [...list.content];
+  const slots = isSplitConsentServer(list)
+    ? TERMS_SLOTS.map(toSplitSlot)
+    : TERMS_SLOTS;
+  const rows: Array<TermsDocumentRow> = slots.map((slot) => {
     const index = rest.findIndex(
       (item) =>
         item.type === slot.type &&
@@ -116,6 +136,14 @@ export function toDocumentRows(
     target: item.target,
     item,
   }));
+  // 같은 유형 · 대상이 둘이면 앱이 어느 것을 보일지 알 수 없다 — 남은 문서를 정리할 때까지 새로 만들지 못하게 막는다
+  const ad = rows.find((row) => row.id === "consumer-ad");
+  if (
+    ad?.item === null &&
+    rest.some((item) => item.type === ad.type && item.target === ad.target)
+  ) {
+    ad.isRegisterBlocked = true;
+  }
   return [...rows, ...others];
 }
 

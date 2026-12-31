@@ -16,23 +16,32 @@ import { PANEL_BTN_PRIMARY } from "@/common/components/Panel/panelStyle";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { ClaimNow } from "@/features/claim/components/detail/ClaimNow";
 import type { ClaimDetail } from "@/features/claim/types";
-import { claimHistory, claimTaskKind } from "@/features/claim/utils/view";
+import type { Verdict } from "@/features/claim/components/detail/ClaimMain";
+import {
+  canKeepRejection,
+  claimHistory,
+  claimTaskKind,
+} from "@/features/claim/utils/view";
 import { MemoPending } from "@/features/order/components/shared/detailParts";
-import { inquiryPath, settlementPath } from "@/features/order/constants/params";
+import { settlementPath } from "@/features/order/constants/params";
 import type { AdminOrderDetail } from "@/features/order/types";
 import { formatMonthDay, formatWon } from "@/features/order/utils/format";
 import { cn } from "@/lib/utils";
 
 export const REASON_MAX = 500;
 const CHOICE =
-  "h-10 rounded-[6px] border text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-sz-accent-500";
+  "h-10 rounded-[6px] border text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-500";
+const CHOICE_ON =
+  "cursor-pointer border-sz-accent-600 bg-sz-accent-50 text-sz-accent-600";
+const CHOICE_OFF =
+  "cursor-pointer border-sz-n-300 bg-white enabled:hover:border-sz-n-400 enabled:hover:bg-sz-n-50";
 
 /** 상세 오른쪽 — 지금 · 판정 · 메모 · 정산 · 이력 */
 export function ClaimSide(props: {
   detail: ClaimDetail;
   order: AdminOrderDetail | undefined;
-  isAccepted: boolean;
-  onAccept: () => void;
+  verdict: Verdict | null;
+  onChangeVerdict: (verdict: Verdict) => void;
   reason: string;
   onChangeReason: (reason: string) => void;
   /** 확인 창을 연다 */
@@ -41,14 +50,16 @@ export function ClaimSide(props: {
   const {
     detail,
     order,
-    isAccepted,
-    onAccept,
+    verdict,
+    onChangeVerdict,
     reason,
     onChangeReason,
     onSubmit,
   } = props;
   const { claim, dispute, settlement } = detail;
   const kind = claimTaskKind(detail);
+  const isAccepted = verdict === "ACCEPT";
+  const canKeep = canKeepRejection(detail);
   const confirm = claim.purchaseConfirm;
   const settlementId = order?.groups.find(
     (group) => group.deliveryGroupId === detail.deliveryGroupId
@@ -69,35 +80,24 @@ export function ClaimSide(props: {
               <button
                 type="button"
                 aria-pressed={isAccepted}
-                onClick={onAccept}
-                className={cn(
-                  CHOICE,
-                  "cursor-pointer",
-                  isAccepted
-                    ? "border-sz-accent-600 bg-sz-accent-50 text-sz-accent-600"
-                    : "border-sz-n-300 bg-white hover:border-sz-n-400 hover:bg-sz-n-50"
-                )}
+                onClick={() => onChangeVerdict("ACCEPT")}
+                className={cn(CHOICE, isAccepted ? CHOICE_ON : CHOICE_OFF)}
               >
                 이의 받아들이기
               </button>
-              {/* 유지 판정 API가 없다(AH-25) — 지금은 1:1 문의에 답변하면 반려가 유지된다 */}
               <button
                 type="button"
-                disabled
+                disabled={!canKeep}
+                aria-pressed={verdict === "KEEP"}
+                onClick={() => onChangeVerdict("KEEP")}
                 className={cn(
                   CHOICE,
-                  "cursor-not-allowed border-sz-n-200 bg-sz-n-100 text-sz-n-500"
+                  verdict === "KEEP" ? CHOICE_ON : CHOICE_OFF
                 )}
               >
-                반려 유지 · 준비 중
+                {canKeep ? "반려 유지" : "반려 유지 · 준비 중"}
               </button>
             </div>
-            <p className="break-keep text-[12px] leading-5 text-sz-n-600">
-              반려를 유지하려면{" "}
-              <PanelLink to={inquiryPath(dispute.inquiryId)}>
-                1:1 문의에서 답변
-              </PanelLink>
-            </p>
             <DialogLabel
               htmlFor="claim-reason"
               required
@@ -183,14 +183,16 @@ export function ClaimSide(props: {
           note={
             refundAmount !== null && (kind === "UNANSWERED" || isAccepted)
               ? `${formatWon(refundAmount)}을 환불 대기에 넣음`
-              : undefined
+              : verdict === "KEEP"
+                ? "문의에 답변하고 종료함"
+                : undefined
           }
         >
           <button
             type="button"
             className={PANEL_BTN_PRIMARY}
             disabled={
-              reason.trim() === "" || (kind === "DISPUTE" && !isAccepted)
+              reason.trim() === "" || (kind === "DISPUTE" && verdict === null)
             }
             onClick={onSubmit}
           >

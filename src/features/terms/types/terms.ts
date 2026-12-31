@@ -1,9 +1,13 @@
 import type { PageInfo } from "@/common/types";
 
-/** 유형 4종 — 서버 `TermsType`(운영정책은 백엔드 58 4단계에서 추가). **등록 후 문서 속성으로 고정**된다(§21-2) */
+/**
+ * 서버 `TermsType`(운영정책은 백엔드 58 4단계에서 추가). 광고성 정보 수신 동의는 다음 서버부터 따로 있다(AF-53).
+ * **등록 후 문서 속성으로 고정**된다(§21-2)
+ */
 export type TermsType =
   | "TERMS_OF_SERVICE"
   | "PRIVACY_POLICY"
+  | "ADVERTISING_CONSENT"
   | "MARKETING_CONSENT"
   | "OPERATION_POLICY";
 
@@ -47,6 +51,8 @@ export interface TermsListItem {
 export interface TermsListResponse {
   content: Array<TermsListItem>;
   pageInfo: PageInfo;
+  /** 서버가 아는 유형마다 한 줄 — 문서가 없어도 0으로 온다 */
+  typeCounts: Array<{ type: TermsType | "ALL"; count: number }>;
 }
 
 /** 오른쪽 버전 목록 한 줄 */
@@ -151,4 +157,6 @@ export interface TermsVersionRegisterRequest {
   /** 서버 필수값(@NotNull) — 빠지면 등록이 400으로 실패한다 */
   unfavorableChange: boolean;
   content: string;
+  /** 소비자 이용약관 · 서비스 운영정책만(AJ-8) — 이 칸을 받는 서버에서는 필수 · 100자 */
+  revisionReason?: string;
 }

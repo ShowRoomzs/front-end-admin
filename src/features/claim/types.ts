@@ -153,6 +153,11 @@ export interface SellerClaimDispute {
   acceptedAt: string | null;
   /** 재발송비 결제 기한 · 고지 · 보관 기한이 멈췄다 — 그동안 기한 값은 멈추기 전 값이다 */
   deadlinePaused: boolean;
+  /**
+   * 운영자가 판정한 시각(AH-25) — 판정 전 null. 반려 유지 판정이 있는 서버는 늘 준다. 응답에 없으면
+   * 판정 API가 없고, 받아들여도 소비자 문의에 답변하지 않는 서버다
+   */
+  decidedAt?: string | null;
 }
 
 export interface SellerClaimListItem {
@@ -533,6 +538,12 @@ export interface ClaimDisputePreview {
 export interface ClaimActionRequest {
   /** 근거 — 필수 · 500자 */
   detail: string;
+}
+
+/** `DisputeKeepRequest` — 사유가 소비자 문의의 답변이 된다 */
+export interface ClaimDisputeKeepRequest {
+  /** 필수 · 500자 */
+  reason: string;
 }
 
 /** `DisputeAcceptResponse` — 두 조치가 같은 응답을 쓴다 */

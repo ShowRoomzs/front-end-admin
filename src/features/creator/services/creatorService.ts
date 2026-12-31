@@ -99,6 +99,11 @@ export interface CreatorApplicationDetailInfo {
   rejectReasonType: string | null;
   rejectReasonDetail: string | null;
   /**
+   * 「기타」로 반려하며 신청자에게 보낸 사유(AF-24). 이 칸을 받는 서버는 늘(null로라도) 준다 —
+   * 응답에 없으면 반려 요청에도 받는 자리가 없는 서버다
+   */
+  applicantNotice?: string | null;
+  /**
    * 반려 통지 메일(백엔드 58 5-24) — true 발송 성공 · false 발송 실패(재발송하지 않는다 · 신청자에게 따로 연락) ·
    * null 기록 없음(이 기능 이전 반려 · 업무 이메일 없음 · 발송 중)
    */
@@ -158,6 +163,8 @@ export interface CreatorRejectionNoticePreview {
 
 export interface CreatorApplicationRejectData {
   rejectReasonType: CreatorRejectionReasonType;
+  /** 신청자에게 보낼 사유 — 「기타」만. 다른 사유에 보내면 400 */
+  applicantNotice?: string;
   rejectReasonDetail?: string;
 }
 

@@ -7,6 +7,7 @@ import type {
   AdminCreatorDetail,
   AdminCreatorHistoryItem,
   CreatorPrivacyAccessReason,
+  CreatorTaxType,
 } from "@/features/influencerMember/types";
 import { useMemberHistories } from "@/features/memberShared/hooks/useMemberHistories";
 import type {
@@ -146,7 +147,8 @@ export function useInfluencerMemberActions(creatorId: number) {
     onSettled: refresh,
   });
   const verifyTaxType = useMutation({
-    mutationFn: () => adminCreatorService.verifyTaxType(creatorId),
+    mutationFn: (taxType: CreatorTaxType) =>
+      adminCreatorService.verifyTaxType(creatorId, taxType),
     onSuccess: applyDetail,
     onSettled: refresh,
   });

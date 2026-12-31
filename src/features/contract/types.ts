@@ -46,7 +46,10 @@ export type AdminContractTab =
 export type AdminContractQueue =
   | "REVIEW"
   | "CONCLUSION"
+  /** 서명 확인 — 지금 서버 */
   | "EXPIRY"
+  /** 서명 확인 — 다음 서버가 `EXPIRY` 대신 쓰는 이름(AG-16) */
+  | "SIGNATURE"
   | "RESEND"
   | "TERMINATION";
 

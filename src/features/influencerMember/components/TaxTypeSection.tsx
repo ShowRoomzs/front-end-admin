@@ -1,6 +1,7 @@
 import {
   ActionDialog,
   DialogBox,
+  DialogHint,
   DialogLabel,
   DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
@@ -15,7 +16,7 @@ import {
   PANEL_BTN_PRIMARY,
   TEXT_FAINT,
 } from "@/common/components/Panel/panelStyle";
-import { NowTitle } from "@/common/components/Panel/StatusBlocks";
+import { NowTitle, QuoteBox } from "@/common/components/Panel/StatusBlocks";
 import { DS_FOCUS } from "@/common/constants/dsStyle";
 import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
 import toast from "@/common/lib/toast";
@@ -23,13 +24,17 @@ import { HOMETAX_URL } from "@/features/influencerMember/constants/params";
 import {
   TAX_TYPE_LABELS,
   TAX_TYPES,
+  taxTypeChangedNotice,
 } from "@/features/influencerMember/constants/taxType";
 import { useInfluencerMemberActions } from "@/features/influencerMember/hooks/useInfluencerMember";
 import type {
   AdminCreatorDetail,
   CreatorTaxType,
 } from "@/features/influencerMember/types";
-import { creatorName } from "@/features/influencerMember/utils/view";
+import {
+  canChangeTaxType,
+  creatorName,
+} from "@/features/influencerMember/utils/view";
 import { Sub } from "@/features/memberShared/components/panel/MemberSections";
 import { REASON_DETAIL_MAX_LENGTH } from "@/features/memberShared/constants/params";
 import { withSubjectParticle } from "@/features/thread/utils/format";
@@ -39,10 +44,43 @@ import type { ReactNode } from "react";
 /** 홈택스에서 조회한 유형 — 아직 고르지 않았으면 빈 글 */
 export type FoundTaxType = CreatorTaxType | "";
 
-/**
- * 조회한 유형이 고른 값과 다를 때 — 운영팀이 바로 바꾸는 API가 아직 없어(AF-46) 지금 있는 반려로 알린다.
- * 생기면 시안 18 M5 「과세유형 변경」 창으로 바꾸고 조회한 값을 그대로 보낸다
- */
+/** 시안 18 M5 — 조회한 유형이 고른 값과 다르면 조회한 값으로 바꾸며 확인한다 */
+function TaxTypeChangeModal(props: {
+  name: string;
+  chosen: CreatorTaxType | null | undefined;
+  found: CreatorTaxType;
+  isSubmitting: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  const { name, chosen, found, isSubmitting, onClose, onSubmit } = props;
+  return (
+    <ActionDialog
+      title="과세유형 변경"
+      confirmLabel="변경하고 확인 완료"
+      isSubmitting={isSubmitting}
+      onClose={onClose}
+      onConfirm={onSubmit}
+    >
+      <p>
+        <b>{name}</b>의 과세유형을 바꿉니다.
+      </p>
+      <p className="mt-2">
+        {chosen ? TAX_TYPE_LABELS[chosen] : "—"} →{" "}
+        <b>{TAX_TYPE_LABELS[found]}</b>
+      </p>
+      <p className="mb-1 mt-4 text-[12px] font-medium leading-5 text-sz-n-600">
+        인플루언서에게 가는 알림
+      </p>
+      <QuoteBox>{taxTypeChangedNotice(found)}</QuoteBox>
+      <DialogHint>
+        오늘 날짜가 확인일로 남고, 앞으로 확정되는 정산부터 적용됩니다.
+      </DialogHint>
+    </ActionDialog>
+  );
+}
+
+/** 운영팀이 유형을 바꾸는 API가 없는 지금 서버 — 반려로 알리고 인플루언서가 다시 고른다 */
 function TaxTypeMismatchModal(props: {
   name: string;
   chosen: string;
@@ -102,18 +140,30 @@ export function TaxTypeConfirm(props: {
   );
   const [isMismatchOpen, setIsMismatchOpen] = useState(false);
   const name = creatorName(detail);
+  const canChange = canChangeTaxType(detail);
 
   // 처리되면 이 버튼이 먼저 사라져 `mutate`의 콜백은 불리지 않는다 — 끝나기를 기다렸다가 알린다
   const handleConfirm = async () => {
+    if (!found) return;
     if (found !== taxType) {
       setIsMismatchOpen(true);
       return;
     }
     try {
-      await verifyTaxType.mutateAsync();
+      await verifyTaxType.mutateAsync(found);
       toast.success(`${name}의 과세유형을 확인했습니다.`);
     } catch {
       // 이유는 공용 알림이 띄운다
+    }
+  };
+  const handleChange = async () => {
+    if (!found) return;
+    try {
+      await verifyTaxType.mutateAsync(found);
+      toast.success(`${name}의 과세유형을 바꿨습니다.`);
+      setIsMismatchOpen(false);
+    } catch {
+      // 이유는 공용 알림이 띄우고 창은 그대로 둔다
     }
   };
   const handleReject = async (note: string) => {
@@ -136,7 +186,17 @@ export function TaxTypeConfirm(props: {
       >
         확인 완료
       </button>
-      {isMismatchOpen && found && (
+      {isMismatchOpen && found && canChange && (
+        <TaxTypeChangeModal
+          name={name}
+          chosen={taxType}
+          found={found}
+          isSubmitting={verifyTaxType.isPending}
+          onClose={() => setIsMismatchOpen(false)}
+          onSubmit={handleChange}
+        />
+      )}
+      {isMismatchOpen && found && !canChange && (
         <TaxTypeMismatchModal
           name={name}
           chosen={taxType ? TAX_TYPE_LABELS[taxType] : "—"}

@@ -28,11 +28,21 @@ export default function TermsRegisterForm(props: {
   draft: TermsDraft;
   versions: Array<TermsVersionHistoryItem>;
   hasReason: boolean;
+  /** 서버가 개정 사유를 받는가(AJ-8) — 받지 않으면 적은 글이 사라지지 않게 막아 둔다 */
+  canWriteReason: boolean;
   dateIssue: BodyDateIssue | null;
   onChange: (patch: Partial<TermsDraft>) => void;
   onFixDate: () => void;
 }) {
-  const { draft, versions, hasReason, dateIssue, onChange, onFixDate } = props;
+  const {
+    draft,
+    versions,
+    hasReason,
+    canWriteReason,
+    dateIssue,
+    onChange,
+    onFixDate,
+  } = props;
   const isRevision = versions.length > 0;
   const error = versionError(draft.versionNumber, versions);
 
@@ -106,17 +116,24 @@ export default function TermsRegisterForm(props: {
         </p>
       )}
 
-      {isRevision && hasReason && (
+      {hasReason && (
         <>
-          {/* 서버에 받는 칸이 없다(AJ-8) — 적은 글이 사라지지 않게 막아 둔다 */}
-          <FieldLabel htmlFor="terms-reason" note={`0 / ${TERMS_REASON_MAX}`}>
+          <FieldLabel
+            htmlFor="terms-reason"
+            note={`${draft.revisionReason.length} / ${TERMS_REASON_MAX}`}
+          >
             개정 사유
           </FieldLabel>
           <textarea
             id="terms-reason"
-            disabled
-            placeholder="준비 중"
-            className="block min-h-[88px] w-full resize-none rounded-[6px] border border-sz-n-300 bg-sz-n-100 px-2.5 py-2 text-[14px] leading-[22px] placeholder:text-sz-n-500 disabled:cursor-not-allowed"
+            disabled={!canWriteReason}
+            placeholder={canWriteReason ? undefined : "준비 중"}
+            value={draft.revisionReason}
+            maxLength={TERMS_REASON_MAX}
+            onChange={(event) =>
+              onChange({ revisionReason: event.target.value })
+            }
+            className="block min-h-[88px] w-full resize-none rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[14px] leading-[22px] text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:bg-sz-n-100"
           />
         </>
       )}

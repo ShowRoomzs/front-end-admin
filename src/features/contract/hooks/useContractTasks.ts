@@ -1,11 +1,14 @@
 import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { CONTRACT_SERVER_MAX_SIZE } from "@/features/contract/constants/params";
 import { ADMIN_CONTRACT_QUERY_KEYS } from "@/features/contract/constants/queryKeys";
+import { useGetAdminContractSummary } from "@/features/contract/hooks/useAdminContractQueries";
 import { adminContractService } from "@/features/contract/services/adminContractService";
 import type {
   AdminContractDetail,
   AdminContractListItem,
   AdminContractListParams,
+  AdminContractQueue,
+  AdminContractSummary,
 } from "@/features/contract/types";
 import {
   TASK_QUEUES,
@@ -72,17 +75,30 @@ export interface ContractTaskRow {
   due: TaskDue | null;
 }
 
-const TASK_QUERIES = TASK_QUEUES.map(({ queue }) => ({
-  tab: "ALL" as const,
-  queue,
-  sort: "START_AT_ASC" as const,
-}));
+/** 서명 확인 큐의 이름이 서버마다 다르다 — 요약이 세어 주는 이름을 쓴다. 모르는 이름을 보내면 400이다 */
+const serverQueue = (
+  queue: TaskQueue,
+  counts: AdminContractSummary["queues"]
+): AdminContractQueue =>
+  queue === "SIGNATURE" && counts.SIGNATURE === undefined ? "EXPIRY" : queue;
 
 /** 처리할 일 — 서버의 네 가지 큐를 합쳐 기한이 가까운 순으로 */
 export function useContractTasks(keyword: string) {
   const holidays = useBusinessHolidays();
+  const summary = useGetAdminContractSummary();
+  const counts = summary.data?.queues;
   const queues = useQueries({
-    queries: TASK_QUERIES.map((query) => allContractsQuery(query, keyword)),
+    queries: TASK_QUEUES.map(({ queue }) => ({
+      ...allContractsQuery(
+        {
+          tab: "ALL",
+          queue: serverQueue(queue, counts ?? {}),
+          sort: "START_AT_ASC",
+        },
+        keyword
+      ),
+      enabled: counts !== undefined,
+    })),
   });
 
   const items = TASK_QUEUES.flatMap(({ queue, label }, index) =>
@@ -96,7 +112,7 @@ export function useContractTasks(keyword: string) {
   // 이 둘은 기한이 상세에만 있어 순서를 정하려면 먼저 받아야 한다
   const details = useContractDetails(
     items
-      .filter(({ queue }) => queue === "EXPIRY" || queue === "TERMINATION")
+      .filter(({ queue }) => queue === "SIGNATURE" || queue === "TERMINATION")
       .map(({ item }) => item.contractId)
   );
 
@@ -118,8 +134,12 @@ export function useContractTasks(keyword: string) {
   return {
     rows,
     isSuccess: queues.every((query) => query.isSuccess),
-    isError: queues.some((query) => query.isError),
-    refetch: () => queues.forEach((query) => query.refetch()),
+    isError:
+      (summary.isError && !counts) || queues.some((query) => query.isError),
+    refetch: () => {
+      if (counts) queues.forEach((query) => query.refetch());
+      else summary.refetch();
+    },
   };
 }
 
