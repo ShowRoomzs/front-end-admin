@@ -98,15 +98,14 @@ const STEP_OF: Partial<Record<ContractStatus, number>> = {
   CONCLUDED: 3,
 };
 
-/** 오른쪽 위 — 진행 중이면 단계, 해지 요청 · 반려는 파란 한 단어, 끝난 계약은 검정 한 단어 */
+/** 오른쪽 위 — 진행 중이면 단계(해지 요청은 맨 끝에 더한다), 반려는 파란 한 단어, 끝난 계약은 검정 한 단어 */
 function Progress({ detail }: { detail: AdminContractDetail }) {
   const { status } = detail.contract;
   const closed = CLOSED_LABEL[status];
-  const word = detail.terminationRequest
-    ? "해지 요청"
-    : status === "REVIEW_REJECTED"
-      ? "검토 반려"
-      : closed;
+  if (detail.terminationRequest) {
+    return <StepTrail steps={[...STEPS, "해지 요청"]} current={STEPS.length} />;
+  }
+  const word = status === "REVIEW_REJECTED" ? "검토 반려" : closed;
   if (word) {
     return (
       <p

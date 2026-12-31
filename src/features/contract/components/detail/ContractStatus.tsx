@@ -354,7 +354,7 @@ export function GroupBuyAndDocuments(props: {
                 {groupBuy.groupBuyNumber}
               </PanelLink>
             </KvRow>
-            <KvRow label="상태">
+            <KvRow label="공구 상태">
               {joinDot(
                 GROUP_BUY_STATUS_LABEL[groupBuy.status ?? ""] ??
                   groupBuy.status,

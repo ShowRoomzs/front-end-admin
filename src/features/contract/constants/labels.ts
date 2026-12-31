@@ -85,7 +85,7 @@ export const EVENT_LABEL: Partial<Record<ContractEventType, string>> = {
   DECLINED: "인플루언서 거절",
   EXPIRED: "서명 기한 만료",
   CANCELED: "운영자 취소",
-  FIXED_FEE_PAID: "고정 지급비 지급 기록",
+  FIXED_FEE_PAID: "원고료(고정 지급) 지급 기록",
   TERMINATION_REQUESTED: "해지 요청",
   TERMINATION_REQUEST_WITHDRAWN: "해지 요청 취소",
   TERMINATION_REQUEST_REJECTED: "해지 요청 반려",

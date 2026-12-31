@@ -12,10 +12,14 @@ import {
 } from "@/features/contract/constants/params";
 import type { AdminContractDetail } from "@/features/contract/types";
 import { monthDayTime } from "@/features/contract/utils/datetime";
-import { formatKRW, formatPercent } from "@/features/contract/utils/format";
+import { formatKRW } from "@/features/contract/utils/format";
+import { rewardText } from "@/features/contract/utils/reward";
 import {
+  fixedFeeNote,
+  isV19,
   joinDot,
   reviewChecks,
+  rewardTaxText,
   sampleText,
   secondaryUseText,
 } from "@/features/contract/utils/view";
@@ -70,6 +74,7 @@ export function ContractInfo(props: JumpProps) {
   const { detail, onJump } = props;
   const { contract, items, fixedFee, content } = detail;
   const first = items[0];
+  const taxText = rewardTaxText(detail);
   const posts = joinDot(
     !!content.feedCount && `피드 ${content.feedCount}`,
     !!content.reelsCount && `릴스 ${content.reelsCount}`,
@@ -106,28 +111,37 @@ export function ContractInfo(props: JumpProps) {
       {first && (
         <JumpRow
           label="상품"
-          note={`공구가 ${formatKRW(first.groupBuyPrice)} · 리워드율 ${formatPercent(first.rewardRate)}`}
+          note={`공구가 ${formatKRW(first.groupBuyPrice)} · ${rewardText(first)}`}
           onJump={() => onJump(`item-${first.contractItemId}`)}
         >
           {first.productName}
           {items.length > 1 && ` 외 ${items.length - 1}개`}
         </JumpRow>
       )}
+      {taxText && (
+        <JumpRow label="리워드 세금" onJump={() => onJump("tax")}>
+          {taxText}
+        </JumpRow>
+      )}
       <JumpRow
-        label="고정 지급비"
-        note={fixedFee.amount ? fixedFee.triggerLabel : undefined}
+        label="원고료(고정 지급)"
+        note={fixedFeeNote(detail)}
         onJump={() => onJump("fee")}
       >
         {fixedFee.amount ? formatKRW(fixedFee.amount) : "없음"}
       </JumpRow>
       <JumpRow
         label="게시물"
-        note={joinDot(
-          content.dueDate &&
-            `${parseServerDateTime(content.dueDate).format("MM.DD")}까지`,
-          content.postRetentionDays &&
-            `공구 종료 후 ${content.postRetentionDays}일 유지`
-        )}
+        note={
+          isV19(detail)
+            ? "공동구매 종료 이전까지"
+            : joinDot(
+                content.dueDate &&
+                  `${parseServerDateTime(content.dueDate).format("MM.DD")}까지`,
+                content.postRetentionDays &&
+                  `공구 종료 후 ${content.postRetentionDays}일 유지`
+              )
+        }
         onJump={() => onJump("content")}
       >
         {posts || "없음"}

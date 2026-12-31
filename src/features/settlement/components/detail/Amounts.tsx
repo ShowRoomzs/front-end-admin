@@ -57,10 +57,24 @@ function claimNumbers(items: Array<FreightItem>) {
     .join(" · ");
 }
 
+/**
+ * 리워드 옆 계산 — %로 서명한 계약은 서명한 비율, 아니면 「1개당 2,060원 × 200개」(AJ-70).
+ * 금액이 여러 가지이거나 명세가 다 오지 않아 하나인지 모르면 「1개당 리워드 × 확정 수량」.
+ */
+function rewardNote({ breakdown }: SettlementDetail) {
+  const { rewardRateLabel, creator, unitReward, confirmedQuantity } = breakdown;
+  if (rewardRateLabel === "상품별") return "상품마다 비율이 다름";
+  if (rewardRateLabel) return `확정 거래액의 ${rewardRateLabel}`;
+  if (creator.rewardAmount === 0) return undefined;
+  // 주문은 최근 5건만 내려와 화면에서 수량을 더할 수 없다. 금액이 여러 가지면 서버가 비워 준다
+  if (!unitReward || !confirmedQuantity) return "1개당 리워드 × 확정 수량";
+  return `1개당 ${won(unitReward)} × ${confirmedQuantity.toLocaleString()}개`;
+}
+
 /** 확정 거래액 · 인플루언서에게 보낼 금액 | 브랜드에게 보낼 금액(시안 B1). 0원인 줄은 그리지 않는다 */
 export function AmountSections(props: { detail: SettlementDetail }) {
   const { overview, breakdown } = props.detail;
-  const { brand, creator, rewardRateLabel } = breakdown;
+  const { brand, creator } = breakdown;
   const isAgreed = brand.rewardAmount !== brand.originalRewardAmount;
   const count = (value: number) => (value > 0 ? `${value}건` : undefined);
   const deductions = [
@@ -94,9 +108,7 @@ export function AmountSections(props: { detail: SettlementDetail }) {
             note={
               isAgreed
                 ? `합의한 금액 · 원래 ${won(brand.originalRewardAmount)}`
-                : rewardRateLabel === "상품별"
-                  ? "상품마다 비율이 다름"
-                  : rewardRateLabel && `확정 거래액의 ${rewardRateLabel}`
+                : rewardNote(props.detail)
             }
             value={won(creator.rewardAmount)}
           />
@@ -243,7 +255,7 @@ export function AdjustmentSection(props: { detail: SettlementDetail }) {
               ? "합의한 금액으로 확정"
               : adjustment.status === "WITHDRAWN"
                 ? "요청을 거둬 원래 금액으로 확정"
-                : `${days ? `${days}영업일 안에 ` : ""}합의하지 못해 원래 금액으로 확정`}
+                : `${days ? `${days}영업일 내에 ` : ""}합의하지 못해 원래 금액으로 확정`}
           </small>
         )}
       </h3>

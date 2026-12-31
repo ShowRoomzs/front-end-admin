@@ -75,3 +75,11 @@ export function monthDayRange(startAt: string | null, endAt: string | null) {
   const format = (value: string) => parseServerDateTime(value).format("MM.DD");
   return `${format(startAt)} ~ ${format(endAt)}`;
 }
+
+/** 계약서에 적는 날짜 「2026년 08월 14일 10:05」 — 없으면 「–」 */
+export function longDate(value: string | null, hasTime = true) {
+  if (!value) return "–";
+  return parseServerDateTime(value).format(
+    hasTime ? "YYYY년 MM월 DD일 HH:mm" : "YYYY년 MM월 DD일"
+  );
+}
