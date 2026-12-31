@@ -5,19 +5,22 @@ import {
   type DueInfo,
 } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
+import { CLOSED_LABEL } from "@/features/contract/constants/params";
 import type {
   AdminContractDetail,
   AdminContractListItem,
   AdminContractQueue,
   ContractFixedFee,
   ContractItem,
+  CreatorTaxType,
   SanctionHoldView,
 } from "@/features/contract/types";
 import { monthDayTime } from "@/features/contract/utils/datetime";
 import { formatKRW, formatPercent } from "@/features/contract/utils/format";
+import { rewardRangeText } from "@/features/contract/utils/reward";
 import dayjs, { type Dayjs } from "dayjs";
 
-/** 검토와 해지 요청은 들어온 날부터 3영업일 안에 답한다 */
+/** 검토와 해지 요청은 들어온 날부터 3영업일 내에 답한다 */
 const HANDLING_BUSINESS_DAYS = 3;
 
 export type TaskQueue = Exclude<AdminContractQueue, "RESEND">;
@@ -171,8 +174,32 @@ const discountRate = (item: ContractItem) =>
 
 export const isDiscountOver = (item: ContractItem) =>
   discountRate(item) > DISCOUNT_LIMIT;
-export const isRewardOver = (item: ContractItem) =>
-  (item.rewardRate ?? 0) > REWARD_LIMIT;
+/** 그 옵션의 1개당 리워드가 옵션 가격(공구가 + 추가금)의 40%를 넘는가 */
+const isUnitRewardOver = (reward: number | null, price: number | null) =>
+  reward !== null && !!price && reward * 100 > price * REWARD_LIMIT;
+/** 40%를 넘은 1개당 리워드 — 옵션 줄이 없으면 상품에 적힌 금액으로 본다 */
+function overUnitRewards(item: ContractItem): Array<number> {
+  const options = item.options ?? [];
+  const rows =
+    options.length > 0
+      ? options.map((option) => ({
+          reward: option.unitReward,
+          price: option.salePrice,
+        }))
+      : [{ reward: item.unitReward, price: item.groupBuyPrice }];
+  return rows.flatMap(({ reward, price }) =>
+    reward !== null && isUnitRewardOver(reward, price) ? [reward] : []
+  );
+}
+export const isRewardOver = (
+  item: ContractItem,
+  option?: { unitReward: number | null; salePrice: number | null }
+) => {
+  if (item.rewardRate !== null) return item.rewardRate > REWARD_LIMIT;
+  return option
+    ? isUnitRewardOver(option.unitReward, option.salePrice)
+    : overUnitRewards(item).length > 0;
+};
 export const isPeriodOver = (detail: AdminContractDetail) =>
   (detail.contract.days ?? 0) > PERIOD_LIMIT;
 export const isFixedFeeOver = (fee: ContractFixedFee) =>
@@ -205,12 +232,17 @@ export function reviewChecks(detail: AdminContractDetail): Array<ReviewCheck> {
       });
     }
     if (isRewardOver(item)) {
+      const isRate = item.rewardRate !== null;
       checks.push({
         key: `reward-${item.contractItemId}`,
-        label: "리워드율",
+        label: isRate ? "리워드율" : "리워드",
         name,
-        value: formatPercent(item.rewardRate),
-        reason: `${REWARD_LIMIT}%를 넘음`,
+        value: isRate
+          ? formatPercent(item.rewardRate)
+          : `1개당 ${rewardRangeText(overUnitRewards(item))}`,
+        reason: isRate
+          ? `${REWARD_LIMIT}%를 넘음`
+          : `공구가의 ${REWARD_LIMIT}%를 넘음`,
         jump: `item-${item.contractItemId}`,
       });
     }
@@ -236,7 +268,7 @@ export function reviewChecks(detail: AdminContractDetail): Array<ReviewCheck> {
   if (isFixedFeeOver(detail.fixedFee)) {
     checks.push({
       key: "fee",
-      label: "고정 지급비",
+      label: "원고료(고정 지급)",
       value: formatKRW(detail.fixedFee.amount),
       reason: "100만원을 넘음",
       jump: "fee",
@@ -306,9 +338,69 @@ export function secondaryUseText({ content }: AdminContractDetail): string {
   );
 }
 
-export function sampleText({ content }: AdminContractDetail): string {
+/** 「무료」 · 「30,000원」 — 비용을 내려 주지 않는 서버면 null */
+export function sampleFeeText({ content }: AdminContractDetail) {
+  if (content.sampleFee === undefined) return null;
+  return content.sampleFee ? formatKRW(content.sampleFee) : "무료";
+}
+
+export function sampleText(detail: AdminContractDetail): string {
+  const { content } = detail;
   if (content.sampleProvided === null) return "–";
   return content.sampleProvided
-    ? joinDot("제공", content.sampleComposition || "구성은 따로 정하지 않음")
+    ? joinDot(
+        "제공",
+        content.sampleComposition || "구성은 따로 정하지 않음",
+        sampleFeeText(detail)
+      )
     : "제공 안 함";
+}
+
+/**
+ * 양식 v1.9로 만든 계약인가(AJ-69) — 서버가 생성본에 남긴 양식 버전으로 안다.
+ * 그 앞 판의 계약은 정한 값과 글을 그대로 보인다.
+ */
+export const isV19 = (detail: AdminContractDetail) =>
+  detail.documents.some(
+    ({ type, templateVersion }) =>
+      type === "GENERATED_DRAFT" && /^v?1\.9$/.test(templateVersion ?? "")
+  );
+
+const TAX_TYPE_LABEL: Record<CreatorTaxType, string> = {
+  GENERAL: "일반과세자 · 세금계산서",
+  SIMPLIFIED_INVOICE: "간이과세자 · 세금계산서",
+  SIMPLIFIED_RECEIPT: "간이과세자 · 현금영수증",
+};
+
+/** 「리워드 세금」 — 과세유형을 모르면 사업자가 낼 수 있는 두 가지를 함께 적는다. 상대가 없으면 null */
+export function rewardTaxText({ settlement }: AdminContractDetail) {
+  const { creatorTaxType, withholdingType, withholdingLabel } = settlement;
+  if (creatorTaxType) return TAX_TYPE_LABEL[creatorTaxType];
+  if (withholdingType === null) return null;
+  return withholdingType === "TAX_INVOICE"
+    ? "사업자 · 세금계산서 또는 현금영수증"
+    : `비사업자 · ${withholdingLabel ?? "원천징수"}`;
+}
+
+/**
+ * 원고료 줄의 작은 글 — 지급 시점이 지나 기한이 정해지면 그 날짜, 아니면 지급 시점.
+ * 지급했는지는 알 수 없어 기한이 지나면 다시 지급 시점을 적는다(AJ-72).
+ */
+export function fixedFeeNote({ contract, fixedFee }: AdminContractDetail) {
+  if (!fixedFee.amount) return undefined;
+  if (CLOSED_LABEL[contract.status]) return "계약이 종료되어 지급되지 않음";
+  const { paymentDueDate, paymentBusinessDays, triggerLabel } = fixedFee;
+  if (paymentDueDate) {
+    const due = toKstDate(parseServerDateTime(paymentDueDate));
+    if (!due.isBefore(toKstDate(dayjs()), "day")) {
+      return `${due.format("MM.DD")}까지 브랜드가 지급`;
+    }
+  }
+  return [
+    triggerLabel,
+    paymentBusinessDays && `${paymentBusinessDays}영업일 내에`,
+    "브랜드가 지급",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

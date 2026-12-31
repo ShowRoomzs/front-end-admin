@@ -13,11 +13,19 @@ import type { PageInfo, PageParams } from "@/common/types/page";
 
 /** SettlementStatus — 분배 실패는 어드민만 본다(수취자 화면은 지급 완료로 접는다) */
 export type SettlementStatus =
-  "REVIEWING" | "ADJUSTING" | "PAYOUT_SCHEDULED" | "PAID" | "PAYOUT_FAILED";
+  | "REVIEWING"
+  | "ADJUSTING"
+  | "PAYOUT_SCHEDULED"
+  | "PAID"
+  | "PAYOUT_FAILED";
 
 /** SettlementTone — 배지 색은 서버 enum 한 곳이 정한다 */
 export type SettlementTone =
-  "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER";
+  | "NEUTRAL"
+  | "INFO"
+  | "WARNING"
+  | "SUCCESS"
+  | "DANGER";
 
 /** 화면 조각(StlBadge · 이력 점)이 쓰는 색 — 서버 톤과 같은 집합 */
 export type Tone = SettlementTone;
@@ -79,11 +87,18 @@ export type SettlementEventType =
   | "RECALCULATED";
 
 export type SettlementActorType =
-  "SYSTEM" | "PG" | "ADMIN" | "SELLER" | "CREATOR";
+  | "SYSTEM"
+  | "PG"
+  | "ADMIN"
+  | "SELLER"
+  | "CREATOR";
 
 /** WITHDRAWN = 조정 요청 철회 → 원래 금액(1021 기-14) */
 export type SettlementConfirmReason =
-  "AUTO" | "AGREED" | "EXPIRED" | "WITHDRAWN";
+  | "AUTO"
+  | "AGREED"
+  | "EXPIRED"
+  | "WITHDRAWN";
 
 /** TaxDocumentType */
 export type TaxDocumentType =
@@ -153,7 +168,11 @@ export interface SettlementListParams extends PageParams {
 }
 
 export type ScheduleKind =
-  "REVIEW_DUE" | "AGREEMENT_DUE" | "PAYOUT_DUE" | "PAID_AT" | "FAILED_AT";
+  | "REVIEW_DUE"
+  | "AGREEMENT_DUE"
+  | "PAYOUT_DUE"
+  | "PAID_AT"
+  | "FAILED_AT";
 
 /** AdminSettlementListItem */
 export interface SettlementListItem {
@@ -435,10 +454,16 @@ export interface Breakdown {
   creator: CreatorAxis;
   platformShareAmount: number;
   /**
-   * 리워드율 표기(기-11 · 58 계획 5-18) — 계약 상품의 율이 하나면 「10%」, 여럿이면 「상품별」 · 없으면 null.
-   * 판매 리워드 칩 「확정 거래액 × 리워드율 10%」에 그대로 붙인다.
+   * 리워드율 표기(기-11 · 58 계획 5-18) — 계약 상품의 율이 하나면 「10%」, 여럿이면 「상품별」.
+   * 1개당 금액으로 정한 계약은 null이고 화면이 「1개당 리워드 × 확정 수량」을 적는다(AJ-70).
    */
   rewardRateLabel: string | null;
+  /** 1개당 금액으로 서명한 계약의 정산만 — 지금 서버에는 없다(이름은 스튜디오와 같다 · 확정 전) */
+  unitRewards?: Array<{
+    productName: string;
+    unitReward: number;
+    quantity: number;
+  }>;
 }
 
 export interface AppliedClawback {
@@ -608,8 +633,8 @@ export interface SettlementItem {
   status: SettlementItemStatus;
   statusLabel: string;
   settledAmount: number;
-  /** 퍼센트 값(10.0 = 10%) */
-  rewardRate: number;
+  /** 퍼센트 값(10.0 = 10%) — %로 정한 계약만. 1개당 금액으로 정한 계약은 null */
+  rewardRate: number | null;
   rewardAmount: number;
 }
 

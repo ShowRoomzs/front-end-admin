@@ -11,7 +11,8 @@ import {
   INFLUENCER_PATH,
 } from "@/features/contract/constants/params";
 import { monthDayTime } from "@/features/contract/utils/datetime";
-import { formatKRW, formatPercent } from "@/features/contract/utils/format";
+import { formatKRW } from "@/features/contract/utils/format";
+import { rewardText } from "@/features/contract/utils/reward";
 import { joinDot } from "@/features/contract/utils/view";
 import { count, type Detail } from "@/features/groupBuy/utils/view";
 import { productPath } from "@/features/product/constants/params";
@@ -53,7 +54,7 @@ export default function GroupBuyInfo({ detail }: { detail: Detail }) {
               <small className="block text-[12px] leading-[18px] text-sz-n-600">
                 {joinDot(
                   `공구가 ${formatKRW(item.groupBuyPrice)}`,
-                  `리워드율 ${formatPercent(item.rewardRate)}`,
+                  rewardText({ ...item, unitReward: item.expectedUnitReward }),
                   item.minQuantity !== null &&
                     `준비 ${count(item.minQuantity)}개`
                 )}
@@ -68,6 +69,9 @@ export default function GroupBuyInfo({ detail }: { detail: Detail }) {
                     {joinDot(
                       option.variantName,
                       option.salePrice !== null && formatKRW(option.salePrice),
+                      item.rewardRate === null &&
+                        option.unitReward != null &&
+                        `1개당 ${formatKRW(option.unitReward)}`,
                       option.minQuantity !== null &&
                         `${count(option.minQuantity)}개`
                     )}
@@ -76,7 +80,7 @@ export default function GroupBuyInfo({ detail }: { detail: Detail }) {
             </span>
           ))}
         </KvRow>
-        <KvRow label="고정 지급비">
+        <KvRow label="원고료(고정 지급)">
           {fixedFee.amount
             ? joinDot(formatKRW(fixedFee.amount), fixedFee.triggerLabel)
             : "없음"}

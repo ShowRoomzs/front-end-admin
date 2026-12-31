@@ -7,7 +7,11 @@
 */
 
 export type GroupBuyTone =
-  "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER";
+  | "NEUTRAL"
+  | "INFO"
+  | "WARNING"
+  | "SUCCESS"
+  | "DANGER";
 
 /** GroupBuyStatus — 서버 상태 8종(TERMINATED 해지 포함 · 58 계획 6-5) */
 export type GroupBuyStatus =
@@ -45,10 +49,15 @@ export type AdminGroupBuyTab =
   | "SUSPENDED";
 
 export type AdminGroupBuySort =
-  "ACTION_REQUIRED_FIRST" | "CREATED_DESC" | "END_AT_ASC";
+  | "ACTION_REQUIRED_FIRST"
+  | "CREATED_DESC"
+  | "END_AT_ASC";
 
 export type AdminGroupBuyQueue =
-  "OPEN_REVIEW" | "SUSPEND_REQUEST" | "EARLY_CLOSE_REQUEST" | "APPEAL_REVIEW";
+  | "OPEN_REVIEW"
+  | "SUSPEND_REQUEST"
+  | "EARLY_CLOSE_REQUEST"
+  | "APPEAL_REVIEW";
 
 export type GroupBuyActorType = "SELLER" | "CREATOR" | "ADMIN" | "SYSTEM";
 
@@ -78,21 +87,36 @@ export type PostHideReason =
   | "ETC";
 
 export type SuspensionReasonClause =
-  "ART17_1_LAW" | "ART17_2_IP_DEFECT" | "ART17_3_BREACH" | "ART17_4_DISPUTE";
+  | "ART17_1_LAW"
+  | "ART17_2_IP_DEFECT"
+  | "ART17_3_BREACH"
+  | "ART17_4_DISPUTE";
 
 export type EmergencySuspensionReason =
-  "CONSUMER_HARM" | "AUTHORITY_ORDER" | "DAMAGE_SURGE";
+  | "CONSUMER_HARM"
+  | "AUTHORITY_ORDER"
+  | "DAMAGE_SURGE";
 
 export type SuspensionWithdrawReason =
-  "RECTIFIED" | "NOT_A_VIOLATION" | "NOT_BRAND_FAULT" | "ETC";
+  | "RECTIFIED"
+  | "NOT_A_VIOLATION"
+  | "NOT_BRAND_FAULT"
+  | "ETC";
 
 export type GroupBuyIssueType =
-  "CONTENT_FULFILLMENT" | "TERMS_INTERPRETATION" | "SETTLEMENT_AMOUNT" | "ETC";
+  | "CONTENT_FULFILLMENT"
+  | "TERMS_INTERPRETATION"
+  | "SETTLEMENT_AMOUNT"
+  | "ETC";
 
 export type FulfillmentResult = "FULFILLED" | "UNFULFILLED";
 
 export type FulfillmentDuty =
-  "SHOWROOM_POST" | "FEED" | "REELS" | "STORY" | "ORDER_DELIVERY";
+  | "SHOWROOM_POST"
+  | "FEED"
+  | "REELS"
+  | "STORY"
+  | "ORDER_DELIVERY";
 
 export type SettlementBlocker =
   | "UNCLOSED_ORDERS"
@@ -208,9 +232,10 @@ export interface AdminGroupBuyDetail {
     productName: string;
     regularPrice: number | null;
     groupBuyPrice: number | null;
+    /** %로 정한 계약만. 1개당 금액으로 정한 계약은 null */
     rewardRate: number | null;
     /**
-     * 상품 개당 리워드 = 공구가 × 리워드율 — 기본 옵션 1개 기준이다. 옵션가가 있으면
+     * 상품 개당 리워드 — 기본 옵션 1개 기준이다. 옵션가가 있으면
      * 옵션마다 다르니 `options[].unitReward`를 본다
      */
     expectedUnitReward: number | null;
@@ -223,7 +248,7 @@ export interface AdminGroupBuyDetail {
       salePrice: number | null;
       minQuantity: number | null;
       /**
-       * 옵션 개당 리워드 = ⌊옵션 판매가 × 리워드율 ÷ 100⌋ — 정산 · 계약서 PDF와 같은 계산(2026-11-15 백엔드 반영).
+       * 옵션 개당 리워드. %로 정한 계약은 ⌊옵션 판매가 × 리워드율 ÷ 100⌋ — 정산 · 계약서 PDF와 같은 계산(2026-11-15 백엔드 반영).
        * 옛 배포 서버는 내리지 않는다(undefined) · null이면 상품 `expectedUnitReward`로 대신 적는다
        */
       unitReward?: number | null;
@@ -473,7 +498,10 @@ export interface AdminGroupBuyDetail {
     canUnhidePost: boolean;
     canNoticeSuspension: boolean;
     noticeUnavailableReason:
-      "STATUS" | "REQUEST_PENDING" | "NO_WINDOW_BEFORE_END" | null;
+      | "STATUS"
+      | "REQUEST_PENDING"
+      | "NO_WINDOW_BEFORE_END"
+      | null;
     canEmergencySuspend: boolean;
     canExecuteSuspension: boolean;
     canWithdrawSuspension: boolean;

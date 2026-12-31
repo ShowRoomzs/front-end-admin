@@ -2,7 +2,7 @@ import type { BaseParams } from "@/common/types";
 
 /*
   어드민 계약 관리(§28) 타입 — 백엔드 `api/admin/contract/dto/AdminContractDto.java`와 1:1.
-  상품 항목·콘텐츠 의무·고정 지급비·정산·종결은 셀러 상세(`ContractDetailResponse`)의
+  상품 항목·콘텐츠 의무·원고료(고정 지급)·정산·종결은 셀러 상세(`ContractDetailResponse`)의
   중첩 record를 그대로 재사용하므로 모양이 파트너센터와 같다.
 */
 
@@ -24,7 +24,11 @@ export type ContractStatus =
 
 /** 배지 색 — 서버가 상태별로 하나만 내린다(같은 계약이 세 화면에서 같은 색) */
 export type ContractStatusTone =
-  "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER";
+  | "NEUTRAL"
+  | "INFO"
+  | "WARNING"
+  | "SUCCESS"
+  | "DANGER";
 
 /** 목록 탭 6종 — 작성중·검토 반려는 탭이 없다(전체 탭에 배지로만 남는다) */
 export type AdminContractTab =
@@ -40,12 +44,18 @@ export type AdminContractTab =
  * `RESEND`는 rev.8 ②로 화면에서 뺐다(재발송 요청은 20a 운영팀 채널 카드) — 응답 호환으로만 남긴다.
  */
 export type AdminContractQueue =
-  "REVIEW" | "CONCLUSION" | "EXPIRY" | "RESEND" | "TERMINATION";
+  | "REVIEW"
+  | "CONCLUSION"
+  | "EXPIRY"
+  | "RESEND"
+  | "TERMINATION";
 
 export type AdminContractSort =
-  "REVIEW_REQUESTED_ASC" | "CREATED_DESC" | "START_AT_ASC";
+  | "REVIEW_REQUESTED_ASC"
+  | "CREATED_DESC"
+  | "START_AT_ASC";
 
-/** 고정 지급비 지급 시점 — 화면 글자는 서버 `triggerLabel`을 쓴다 */
+/** 원고료(고정 지급) 지급 시점 — 화면 글자는 서버 `triggerLabel`을 쓴다 */
 export type FixedFeeTrigger =
   /** 계약 체결 후(12-20 J-1) */
   | "CONTRACT_SIGNED"
@@ -56,9 +66,16 @@ export type FixedFeeTrigger =
 export type SecondaryUsePeriodType = "FIXED" | "UNLIMITED";
 
 export type WithholdingType = "WITHHOLDING_3_3" | "TAX_INVOICE";
+/** 사업자 인플루언서의 과세유형 — 일반과세자 · 간이과세자(세금계산서 발급 가능 / 불가) */
+export type CreatorTaxType =
+  | "GENERAL"
+  | "SIMPLIFIED_INVOICE"
+  | "SIMPLIFIED_RECEIPT";
 
 export type ContractDocumentType =
-  "GENERATED_DRAFT" | "SIGNED_PDF" | "AUDIT_TRAIL";
+  | "GENERATED_DRAFT"
+  | "SIGNED_PDF"
+  | "AUDIT_TRAIL";
 
 export type ContractActorType = "SELLER" | "CREATOR" | "ADMIN" | "SYSTEM";
 
@@ -247,15 +264,30 @@ export interface AdminContractSignature {
   deadlineOverdueWhileHeld: boolean;
 }
 
+/** 옵션 없는 상품은 이름이 null인 한 줄 */
+export interface ContractItemOption {
+  contractItemOptionId: number;
+  variantId: number | null;
+  variantName: string | null;
+  /** 옵션 추가금 */
+  optionExtraPrice: number | null;
+  /** 공구가 + 옵션 추가금 */
+  salePrice: number | null;
+  minQuantity: number | null;
+  unitReward: number | null;
+}
+
 export interface ContractItem {
   contractItemId: number;
   productId: number | null;
   productName: string | null;
   regularPrice: number | null;
   groupBuyPrice: number | null;
+  /** %로 정한 계약만. 1개당 금액으로 정한 계약은 null */
   rewardRate: number | null;
   unitReward: number | null;
   minQuantity: number | null;
+  options: Array<ContractItemOption>;
 }
 
 export interface ContractContent {
@@ -276,6 +308,8 @@ export interface ContractContent {
   sampleProvided: boolean | null;
   /** 샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null */
   sampleComposition: string | null;
+  /** 샘플 비용(원) — 0이나 null이면 무료. 아직 내려 주지 않는 서버는 undefined */
+  sampleFee?: number | null;
 }
 
 export interface ContractFixedFee {
@@ -289,6 +323,8 @@ export interface ContractFixedFee {
   triggerDescription: string | null;
   /** 지급 시점 뒤 N영업일 — null이면 [정책값 미정] */
   paymentBusinessDays: number | null;
+  /** 지급 기한(한국 날짜) — 지급 시점이 지난 뒤에만. 아직 내려 주지 않는 서버는 undefined(AJ-72) */
+  paymentDueDate?: string | null;
 }
 
 export interface ContractSettlement {
@@ -296,6 +332,8 @@ export interface ContractSettlement {
   pgFeeRate: number | null;
   withholdingType: WithholdingType | null;
   withholdingLabel: string | null;
+  /** 비사업자면 null. 아직 내려 주지 않는 서버는 undefined(AJ-72) */
+  creatorTaxType?: CreatorTaxType | null;
 }
 
 export interface ContractClosure {

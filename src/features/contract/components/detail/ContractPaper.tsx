@@ -3,72 +3,39 @@ import {
   isPeriodOver,
   isDiscountOver,
   isRewardOver,
+  isV19,
   joinDot,
   sampleText,
   secondaryUseText,
 } from "@/features/contract/utils/view";
+import ContractPaperV19 from "@/features/contract/components/detail/ContractPaperV19";
+import {
+  Article,
+  Value,
+} from "@/features/contract/components/detail/PaperParts";
+import {
+  ActiveKey,
+  PAPER,
+  TABLE,
+} from "@/features/contract/components/detail/paperStyle";
 import type { AdminContractDetail } from "@/features/contract/types";
-import { parseServerDateTime } from "@/common/utils/formatDate";
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
+import { longDate } from "@/features/contract/utils/datetime";
 import { formatPercent } from "@/features/contract/utils/format";
+import { rewardRangeText, unitRewards } from "@/features/contract/utils/reward";
 import { cn } from "@/lib/utils";
-import { createContext, useContext } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 
-const ActiveKey = createContext<string | null>(null);
-
-const longDate = (value: string | null, hasTime = true) =>
-  value
-    ? parseServerDateTime(value).format(
-        hasTime ? "YYYY년 MM월 DD일 HH:mm" : "YYYY년 MM월 DD일"
-      )
-    : "–";
 const number = (value: number | null) => value?.toLocaleString() ?? "–";
-
-/** 계약에서 정한 값 — 진한 글씨. 기준을 넘으면 노란 바탕, 오른쪽에서 눌러 찾아왔으면 파란 테두리 */
-function Value(props: {
-  jump?: string;
-  isOver?: boolean;
-  children: ReactNode;
-}) {
-  const { jump, isOver = false, children } = props;
-  const isActive = useContext(ActiveKey) === jump && !!jump;
-  return (
-    <span
-      data-jump={jump}
-      className={cn(
-        "-mx-0.5 rounded-[3px] px-0.5 py-px font-semibold text-sz-n-900",
-        isOver && "bg-sz-warning-bg",
-        isActive && "outline-2 outline-offset-1 outline-sz-accent-500"
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-const TABLE =
-  "my-2 w-full border-collapse text-[12px] leading-[18px] [&_td]:border [&_td]:border-sz-n-300 [&_td]:px-2 [&_td]:py-1.5 [&_th]:border [&_th]:border-sz-n-300 [&_th]:bg-sz-n-100 [&_th]:px-2 [&_th]:py-1.5 [&_th]:font-normal [&_th]:text-sz-n-700";
-const PAPER =
-  "mx-auto max-w-[640px] break-keep border border-sz-n-200 bg-white px-11 text-[12.5px] leading-5 text-sz-n-700";
-
-function Article(props: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-5">
-      <h3 className="mb-1.5 text-[13.5px] font-semibold text-sz-n-900">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
-  );
-}
 
 const count = (value: number | null) => `${value ?? 0}건`;
 
-/** 계약서에 적히는 값을 종이 모양으로 — 조항 전문을 화면에 주는 API는 아직 없다(AG-25) */
+/** v1.9보다 앞 판의 계약 — 적힌 값과 글을 그대로 둔다. 조항 전문을 화면에 주는 API는 아직 없다(AG-25) */
 function Terms({ detail }: { detail: AdminContractDetail }) {
   const { contract, review, items, content, fixedFee, settlement } = detail;
   const hasFee = !!fixedFee.amount;
+  // 1개당 금액으로 정한 계약에는 리워드율이 없다
+  const hasRate = items.some((item) => item.rewardRate !== null);
 
   return (
     <article className={cn(PAPER, "pb-12 pt-10")}>
@@ -128,7 +95,7 @@ function Terms({ detail }: { detail: AdminContractDetail }) {
               <th>상품명</th>
               <th className="w-[68px]">정가(원)</th>
               <th className="w-[68px]">공구가(원)</th>
-              <th className="w-[62px]">리워드율</th>
+              {hasRate && <th className="w-[62px]">리워드율</th>}
               <th className="w-[76px]">1개당 리워드(원)</th>
               <th className="w-[64px]">최소 물량(개)</th>
             </tr>
@@ -149,13 +116,21 @@ function Terms({ detail }: { detail: AdminContractDetail }) {
                     {number(item.groupBuyPrice)}
                   </Value>
                 </td>
-                <td className="text-center">
-                  <Value isOver={isRewardOver(item)}>
-                    {formatPercent(item.rewardRate)}
-                  </Value>
-                </td>
+                {hasRate && (
+                  <td className="text-center">
+                    <Value isOver={isRewardOver(item)}>
+                      {formatPercent(item.rewardRate)}
+                    </Value>
+                  </td>
+                )}
                 <td className="text-right">
-                  <Value>{number(item.unitReward)}</Value>
+                  {hasRate ? (
+                    <Value>{number(item.unitReward)}</Value>
+                  ) : (
+                    <Value isOver={isRewardOver(item)}>
+                      {rewardRangeText(unitRewards(item)).replaceAll("원", "")}
+                    </Value>
+                  )}
                 </td>
                 <td className="text-right">
                   <Value>{number(item.minQuantity)}</Value>
@@ -190,7 +165,8 @@ function Terms({ detail }: { detail: AdminContractDetail }) {
           {settlement.withholdingLabel && (
             <>
               {" "}
-              · 리워드 세금 처리 <Value>{settlement.withholdingLabel}</Value>
+              · 리워드 세금 처리{" "}
+              <Value jump="tax">{settlement.withholdingLabel}</Value>
             </>
           )}
         </p>
@@ -315,6 +291,7 @@ export default function ContractPaper(props: {
   onDownload: () => void;
 }) {
   const { detail, activeKey, scrollRef, canDownload, onDownload } = props;
+  const isNew = isV19(detail);
   return (
     <div className="flex min-h-0 min-w-0 flex-col bg-sz-n-100">
       <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-sz-n-200 bg-white px-5 text-[13px] text-sz-n-900">
@@ -341,11 +318,16 @@ export default function ContractPaper(props: {
         className="min-h-0 flex-1 overflow-y-auto p-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sz-accent-500"
       >
         <p className="mx-auto mb-3 max-w-[640px] text-center text-[12px] text-sz-n-600">
-          조항 전문을 여기에서 보는 기능은 준비 중입니다.
-          {canDownload && " 다운로드한 계약서에서 볼 수 있습니다."}
+          {isNew
+            ? "대표자, 사업자등록번호, 주소, SNS 계정, 전화번호는 다운로드한 계약서에서 볼 수 있습니다."
+            : `조항 전문을 여기에서 보는 기능은 준비 중입니다.${canDownload ? " 다운로드한 계약서에서 볼 수 있습니다." : ""}`}
         </p>
         <ActiveKey.Provider value={activeKey}>
-          <Terms detail={detail} />
+          {isNew ? (
+            <ContractPaperV19 detail={detail} />
+          ) : (
+            <Terms detail={detail} />
+          )}
           <Notices detail={detail} />
         </ActiveKey.Provider>
       </div>
