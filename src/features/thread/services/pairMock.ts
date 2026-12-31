@@ -80,7 +80,11 @@ const MESSAGES: Array<[ParticipantType, string, string]> = [
 
 const logs: Record<string, Array<ViewLog>> = {
   "pair-3": [
-    { at: "2026-08-05T05:22:00Z", by: "김운영", reason: "고정 지급비 확인" },
+    {
+      at: "2026-08-05T05:22:00Z",
+      by: "김운영",
+      reason: "원고료(고정 지급) 확인",
+    },
   ],
 };
 
@@ -110,20 +114,22 @@ export const pairMock = {
 
   getMessages: (pair: PairThread) =>
     mockDelay(
-      MESSAGES.map(([senderType, createdAt, content], index): MessageItem => ({
-        messageId: index + 1,
-        messageType: "TEXT",
-        senderType,
-        mine: false,
-        senderName:
-          senderType === "SELLER" ? pair.brand.name : pair.influencer.name,
-        operatorName: null,
-        autoNotice: false,
-        content,
-        attachments: [],
-        card: null,
-        createdAt,
-      }))
+      MESSAGES.map(
+        ([senderType, createdAt, content], index): MessageItem => ({
+          messageId: index + 1,
+          messageType: "TEXT",
+          senderType,
+          mine: false,
+          senderName:
+            senderType === "SELLER" ? pair.brand.name : pair.influencer.name,
+          operatorName: null,
+          autoNotice: false,
+          content,
+          attachments: [],
+          card: null,
+          createdAt,
+        })
+      )
     ),
 
   getLogs: (key: string) => mockDelay([...(logs[key] ?? [])], 0),

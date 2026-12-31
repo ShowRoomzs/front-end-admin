@@ -89,7 +89,7 @@ export const METRICS: Record<MetricId, MetricDefinition> = {
   roi: {
     name: "브랜드 ROI",
     unit: "배",
-    rule: "거래액 ÷ (리워드 + 고정 지급비) · 기간 중 종료된 공구의 가운데 값",
+    rule: "거래액 ÷ (리워드 + 원고료(고정 지급)) · 기간 중 종료된 공구의 가운데 값",
     serverKey: "BRAND_ROI",
   },
   inf: {

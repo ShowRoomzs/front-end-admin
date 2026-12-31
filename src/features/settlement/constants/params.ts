@@ -1,6 +1,6 @@
 import type { SettlementStatus } from "@/features/settlement/types";
 
-/** 정산 관리는 하위 메뉴 없이 공구 정산 하나다 — 고정 지급비는 브랜드가 직접 지급해 여기서 다루지 않는다 */
+/** 정산 관리는 하위 메뉴 없이 공구 정산 하나다 — 원고료(고정 지급)는 브랜드가 직접 지급해 여기서 다루지 않는다 */
 export const SETTLEMENT_LIST_PATH = "/settlement/group-buy";
 
 /** 인플루언서 회원 상세 */
