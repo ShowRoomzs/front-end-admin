@@ -6,7 +6,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 const CLAMP_HEIGHT = 240;
 
 const RICH_CLASS =
-  "break-keep text-sz-n-900 [overflow-wrap:anywhere] [&_a]:text-sz-accent-600 [&_a]:underline [&_a]:underline-offset-[3px] [&_h1]:mb-1.5 [&_h1]:font-semibold [&_h2]:mb-1.5 [&_h2]:font-semibold [&_h3]:mb-1.5 [&_h3]:font-semibold [&_img]:mb-2.5 [&_img]:max-w-full [&_li]:ml-4 [&_ol]:mb-2.5 [&_ol]:list-decimal [&_p]:mb-2.5 [&_table]:max-w-full [&_td]:border [&_td]:border-sz-n-200 [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-sz-n-200 [&_th]:px-2 [&_th]:py-1 [&_ul]:mb-2.5 [&_ul]:list-disc";
+  "break-keep text-sz-n-900 [overflow-wrap:anywhere] [&_a]:text-sz-accent-600 [&_a]:underline [&_a]:underline-offset-[3px] [&_h1]:mb-1.5 [&_h1]:font-semibold [&_h2]:mb-1.5 [&_h2]:font-semibold [&_h3]:mb-1.5 [&_h3]:font-semibold [&_img]:max-w-full [&>img:has(+:not(img))]:mb-2.5 [&_li]:ml-4 [&_ol]:mb-2.5 [&_ol]:list-decimal [&_p]:mb-2.5 [&_p[data-photo]:has(+p[data-photo])]:mb-0 [&_table]:max-w-full [&_td]:border [&_td]:border-sz-n-200 [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-sz-n-200 [&_th]:px-2 [&_th]:py-1 [&_ul]:mb-2.5 [&_ul]:list-disc";
+
+/** 사진만 든 문단에 표시를 단다 — 그런 문단이 이어지면 사진 사이를 띄우지 않는다(AJ-71) */
+function markPhotoParagraphs(html: string) {
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  body.querySelectorAll("p").forEach((paragraph) => {
+    if (paragraph.querySelector("img") && !paragraph.textContent?.trim()) {
+      paragraph.setAttribute("data-photo", "");
+    }
+  });
+  return body.innerHTML;
+}
 
 /** 브랜드가 쓴 HTML — 허용한 태그만 남긴 뒤 그린다(AF-57) */
 function RichHtml(props: { html: string; className: string }) {
@@ -24,7 +35,7 @@ export default function ProductDescription(props: {
 }) {
   const { description } = props;
   const html = useMemo(
-    () => sanitizeRichHtml(description ?? ""),
+    () => markPhotoParagraphs(sanitizeRichHtml(description ?? "")),
     [description]
   );
   const imageCount = useMemo(() => html.match(/<img\b/gi)?.length ?? 0, [html]);

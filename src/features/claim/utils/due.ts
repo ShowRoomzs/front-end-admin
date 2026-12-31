@@ -2,7 +2,7 @@ import { addBusinessDays, toKstDate } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import type { Dayjs } from "dayjs";
 
-/** 소비자가 이의를 낸 날 + 3영업일 안에 판정한다(결정 7-35) */
+/** 소비자가 이의를 낸 날 + 3영업일 내에 판정한다(결정 7-35) */
 const DISPUTE_BUSINESS_DAYS = 3;
 /** 회수 송장을 7일 안에 넣지 않으면 신청이 저절로 취소된다 */
 const COLLECT_DAYS = 7;

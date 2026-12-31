@@ -52,7 +52,11 @@ import { countTasks } from "@/features/memberShared/utils/tasks";
 import { useState } from "react";
 
 type InfluencerStat =
-  "TASKS" | "GROUP_BUYS" | "BRANDS" | "CONTRACTS" | "REWARDS";
+  | "TASKS"
+  | "GROUP_BUYS"
+  | "BRANDS"
+  | "CONTRACTS"
+  | "REWARDS";
 
 /** 지난 계약 — 서버가 함께 내려 회색으로 둔다(AF-44) */
 const ENDED_CONTRACTS = ["DECLINED", "EXPIRED", "CANCELED", "TERMINATED"];
@@ -108,8 +112,8 @@ const CONTRACT_COLUMNS: Array<StatColumn<AdminCreatorContractRow>> = [
   },
   {
     key: "fee",
-    header: "고정 지급비",
-    width: 108,
+    header: "원고료(고정 지급)",
+    width: 124,
     render: (row) => (row.fixedFeeAmount ? won(row.fixedFeeAmount) : "없음"),
   },
   {
@@ -287,7 +291,7 @@ export function InfluencerStats(props: {
             rowPath={(row) => `${CONTRACT_PATH}/${row.contractId}`}
             isQuietRow={(row) => ENDED_CONTRACTS.includes(row.status)}
             empty="계약이 없습니다"
-            note="고정 지급비는 브랜드가 직접 줍니다. 지급했는지는 확인할 수 없습니다"
+            note="원고료(고정 지급)는 브랜드가 직접 줍니다. 지급했는지는 확인할 수 없습니다"
             links={[
               {
                 label: "계약 관리에서 모두 보기",

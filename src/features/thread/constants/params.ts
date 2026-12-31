@@ -45,7 +45,7 @@ export const ISSUE_READ_REASONS = [
 /** 「스레드」에서 찾아 열 때의 사유(AJ-56) */
 export const THREAD_READ_REASONS = [
   "계약 해지 · 공구 중단 확인",
-  "고정 지급비 확인",
+  "원고료(고정 지급) 확인",
   "정지 이의 신청 확인",
   "부정 거래 조사",
   "수사기관 협조",

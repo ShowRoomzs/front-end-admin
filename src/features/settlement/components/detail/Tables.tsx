@@ -381,7 +381,7 @@ export function GroupBuySection(props: {
           </PanelLink>
         </KvRow>
         {(fixedFee?.amount ?? 0) > 0 && (
-          <KvRow label="고정 지급비">
+          <KvRow label="원고료(고정 지급)">
             {won(fixedFee!.amount!)}
             {small(
               [fixedFee!.triggerLabel, "브랜드가 직접 지급"]
