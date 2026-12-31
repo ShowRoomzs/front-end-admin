@@ -76,12 +76,6 @@ export default function ClaimList() {
 
   const { tasks, ...taskQuery } = useClaimTasks();
   const counts = useClaimCounts(state);
-  const list = useGetClaimList(
-    toClaimQuery(state, tab === "TASK" ? "ALL" : tab),
-    !isTask && !isSearching && !state.overdue
-  );
-  const found = useGetClaimSearch(keyword, page, size);
-  const active = isSearching ? found : list;
   const issueTab =
     !isSearching && tab in CLAIM_ISSUE_KIND
       ? (tab as keyof typeof CLAIM_ISSUE_KIND)
@@ -89,7 +83,15 @@ export default function ClaimList() {
   const issues = useClaimIssues(
     issueTab ? CLAIM_ISSUE_KIND[issueTab] : undefined
   );
-  const isOverdueOnly = state.overdue && issueTab !== null;
+  // 어떤 건이 늦었는지 서버가 주지 않으면 이 조건을 두지 않는다
+  const hasOverdueFilter = issueTab !== null && issues.data !== null;
+  const isOverdueOnly = state.overdue && hasOverdueFilter;
+  const list = useGetClaimList(
+    toClaimQuery(state, tab === "TASK" ? "ALL" : tab),
+    !isTask && !isSearching && !isOverdueOnly
+  );
+  const found = useGetClaimSearch(keyword, page, size);
+  const active = isSearching ? found : list;
   const stage = useOverdueClaims(
     toClaimQuery(state, issueTab ?? "INSPECTION"),
     isOverdueOnly
@@ -265,7 +267,7 @@ export default function ClaimList() {
                     options={CLAIM_REASON_OPTIONS}
                     onChange={(reason) => setParams({ reason, tab })}
                   />
-                  {issueTab && (
+                  {hasOverdueFilter && (
                     <FilterSelect
                       ariaLabel="기한"
                       value={isOverdueOnly ? "true" : ""}

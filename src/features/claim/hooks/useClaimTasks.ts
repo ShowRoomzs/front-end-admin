@@ -123,5 +123,6 @@ export function useClaimTasks() {
 export function useClaimTaskCount() {
   const { data: summary } = useGetClaimSummary();
   const { data: inspects } = useInspectTasks();
-  return summary && summary.disputeCount + (inspects?.length ?? 0);
+  // 한쪽만 세면 실제보다 적게 보인다
+  return summary && inspects && summary.disputeCount + inspects.length;
 }

@@ -34,6 +34,9 @@ const QUEUE_PATH: Record<string, string> = {
   WITHDRAWAL: "/market/list?tab=WITHDRAWAL_PENDING",
   PROCESSING_DELAY: "/order/list",
   DELIVERY_EXCEPTION: "/order/list?tab=ISSUE",
+  // 다음 서버는 위 둘 대신 아래 둘을 준다(AH-18)
+  ORDER_PROCESSING_DELAY: "/order/list",
+  EXCHANGE_INSPECTION_OVERDUE: "/order/claim",
   CLAIM_DISPUTE: "/order/claim",
   POST_REPORT: "/monitoring/posts?tab=REPORTED",
 };

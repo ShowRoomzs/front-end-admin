@@ -149,7 +149,9 @@ export default function OrderList() {
         isPending: active.isPending,
         refetch: active.refetch,
       };
-  const { rows, total } = shown;
+  const { rows } = shown;
+  // 못 받은 것을 「0건」으로 적지 않는다
+  const total = shown.isError || shown.isPending ? undefined : shown.total;
   const isBlank = shown.isError || (!shown.isPending && rows.length === 0);
   const scrollKey = [search, tab].join("|");
   const goPage = (next: number) => setParams({ page: next });

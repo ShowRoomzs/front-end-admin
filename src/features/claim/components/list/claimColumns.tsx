@@ -5,7 +5,7 @@ import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
 import type { ClaimTask } from "@/features/claim/hooks/useClaimTasks";
 import type { ClaimListItem, ClaimListState } from "@/features/claim/types";
 import { collectDueAt } from "@/features/claim/utils/due";
-import type { ExceptionItem } from "@/features/order/exceptionTypes";
+import type { ClaimIssue } from "@/features/order/exceptionTypes";
 import {
   formatMonthDay,
   formatShortDateTime,
@@ -62,7 +62,7 @@ const invoiceText = (carrier: string | null, trackingNumber: string | null) =>
   [carrier, trackingNumber].filter(Boolean).join(" ");
 
 /** 검수 기한이 지나면 — 서버 목록에 환불 예정 금액이 없어 반품의 금액은 상세에만 적는다 */
-function inspectNext(claim: ClaimListItem["claim"], issue?: ExceptionItem) {
+function inspectNext(claim: ClaimListItem["claim"], issue?: ClaimIssue) {
   return issue?.actOnBehalfAvailable
     ? "운영자 환불 가능"
     : INSPECT_NEXT_LABEL[claim.type];
@@ -95,7 +95,7 @@ const check: ClaimColumn = {
 /** 칸마다 다른 열(시안 A2 ~ A2-g) */
 export function claimColumns(
   state: ClaimListState,
-  issues: Map<number, ExceptionItem> | undefined
+  issues: Map<number, ClaimIssue> | null | undefined
 ): Array<ClaimColumn> {
   const base = [number, type, consumer, brand, product];
   const all = [

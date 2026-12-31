@@ -61,6 +61,17 @@ export const TODO_QUEUES: Record<string, TodoQueueMeta> = {
     label: "주문 처리 지연 확인",
     noDeadline: true,
   },
+  // 다음 서버는 위 둘 대신 아래 둘을 준다(AH-18)
+  ORDER_PROCESSING_DELAY: {
+    stage: "DELIVERY",
+    label: "주문 처리 지연 확인",
+    noDeadline: true,
+  },
+  EXCHANGE_INSPECTION_OVERDUE: {
+    stage: "DELIVERY",
+    label: "교환 검수 기한 지남 확인",
+    noDeadline: true,
+  },
   CLAIM_DISPUTE: { stage: "DELIVERY", label: "반려 이의 확인" },
   PAYOUT_FAILED: { stage: "SETTLEMENT", label: "지급 실패" },
   CLAWBACK_UNRECOVERABLE: {
