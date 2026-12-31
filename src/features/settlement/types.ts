@@ -458,10 +458,12 @@ export interface Breakdown {
    * 1개당 금액으로 정한 계약은 null이고 화면이 「1개당 리워드 × 확정 수량」을 적는다(AJ-70).
    */
   rewardRateLabel: string | null;
-  /** 1개당 리워드(원) — 금액이 하나일 때만. 아직 내려 주지 않는 서버는 undefined(AJ-70) */
-  unitReward?: number | null;
-  /** 확정 수량 — 결제에서 취소 · 반품을 뺀 수(AJ-70) */
-  confirmedQuantity?: number | null;
+  /** 1개당 금액으로 서명한 계약의 정산만 — 지금 서버에는 없다(이름은 스튜디오와 같다 · 확정 전) */
+  unitRewards?: Array<{
+    productName: string;
+    unitReward: number;
+    quantity: number;
+  }>;
 }
 
 export interface AppliedClawback {
