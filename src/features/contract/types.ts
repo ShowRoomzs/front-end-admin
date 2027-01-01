@@ -365,6 +365,14 @@ export interface AdminContractDocument {
   templateVersion: string | null;
 }
 
+/** 화면에 펼칠 계약서 글 — 서버 `AdminContractDto.DocumentHtml`. 글을 만들기 전 계약은 `html`이 null */
+export interface AdminContractDocumentHtml {
+  contractId: number;
+  html: string | null;
+  templateVersion: string | null;
+  sourceReviewRequestedAt: string | null;
+}
+
 /** 상품 정보 제공 고시 한 줄 — 서버 `ProductNoticeDto.Item`(적은 칸만 양식 순서대로) */
 export interface ProductNoticeItem {
   key: string;

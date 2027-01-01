@@ -66,6 +66,7 @@ import {
   getApiErrorCode,
   getApiErrorMessage,
 } from "@/features/contract/utils/apiError";
+import { findDocumentMark } from "@/features/contract/utils/documentHtml";
 import { toHistoryEntries } from "@/features/contract/utils/history";
 import {
   initialDrafts,
@@ -213,9 +214,12 @@ function Loaded(props: {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const jumpTo = (key: string) => {
     setActiveKey(key);
-    paperRef.current
-      ?.querySelector(`[data-jump="${key}"]`)
-      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const paper = paperRef.current;
+    const frame = paper?.querySelector("iframe")?.contentDocument;
+    const target =
+      paper?.querySelector(`[data-jump="${key}"]`) ??
+      (frame && findDocumentMark(frame, detail, key));
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -239,13 +243,7 @@ function Loaded(props: {
     }
     const from = state as FromListState | null;
     const nextId = getNextTaskId(taskIds, contractId);
-    toast.success(message, {
-      action: {
-        label: "보기",
-        onClick: () =>
-          navigate(`${CONTRACT_LIST_PATH}/${contractId}`, { state: from }),
-      },
-    });
+    toast.success(message);
     if (nextId) {
       navigate(`${CONTRACT_LIST_PATH}/${nextId}`, { state: from });
     } else {
@@ -265,11 +263,7 @@ function Loaded(props: {
         onSuccess: () => {
           setDraftState(null);
           setIsEditingSign(false);
-          toast.success(
-            result.brandSignedAt && result.creatorSignedAt
-              ? `${title}의 두 사람 서명을 저장했습니다.`
-              : `${title}의 서명을 저장했습니다.`
-          );
+          toast.success(`${title}의 서명을 저장했습니다.`);
         },
         onError: (error) => {
           if (getApiErrorCode(error) === "CONTRACT_MODIFIED_ELSEWHERE") {
@@ -495,7 +489,7 @@ function Loaded(props: {
           onConfirm={(body) =>
             approve.mutate(
               { contractId, body },
-              { onSuccess: () => finish(`${title} 계약을 승인했습니다.`) }
+              { onSuccess: () => finish(`${title} 검토를 승인했습니다.`) }
             )
           }
         />

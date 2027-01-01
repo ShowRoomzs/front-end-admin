@@ -12,8 +12,11 @@ import FileRow from "@/features/contract/components/shared/FileRow";
 import ModusignLink from "@/features/contract/components/shared/ModusignLink";
 import {
   ACTOR_LABEL,
+  CANCEL_REASONS,
+  DECLINE_REASON_LABEL,
   DOCUMENT_LABEL,
   REJECT_REASONS,
+  TERMINATION_REASONS,
   labelOf,
 } from "@/features/contract/constants/labels";
 import {
@@ -26,6 +29,7 @@ import { monthDayTime } from "@/features/contract/utils/datetime";
 import type { SignDrafts } from "@/features/contract/utils/signature";
 import {
   actorOf,
+  lastEventAt,
   handlingDue,
   heldName,
   isSignatureOverdue,
@@ -73,22 +77,24 @@ export function ReviewStatus(props: {
 
   return (
     <>
-      <PanelSection title="지금">
-        <NowTitle>계약 검토</NowTitle>
-        {isHeld && (
+      {isHeld ? (
+        // 멈춘 동안은 기한이 없어 까닭만 적는다
+        <section className="pb-3.5 pt-3">
           <GrayBox>
             {heldPartyName(detail)} 계정이 이용 정지 중이라 승인할 수 없습니다.
             정지가 풀리면 이어서 검토합니다. 반려는 지금도 할 수 있습니다.
           </GrayBox>
-        )}
-        <KvList labelWidth={116}>
-          <KvRow label="검토 기한">
-            {isHeld
-              ? `멈춤 · ${heldPartyName(detail)} 이용 정지`
-              : due && <DueLabel due={due.info} />}
-          </KvRow>
-        </KvList>
-      </PanelSection>
+        </section>
+      ) : (
+        <PanelSection title="지금">
+          <NowTitle>계약 검토</NowTitle>
+          <KvList labelWidth={116}>
+            <KvRow label="검토 기한">
+              {due && <DueLabel due={due.info} />}
+            </KvRow>
+          </KvList>
+        </PanelSection>
+      )}
       <ReviewChecks detail={detail} onJump={onJump} />
     </>
   );
@@ -435,7 +441,11 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
             <KvRow label="거절">
               {joinDot("인플루언서", monthDayTime(closure.closedAt))}
             </KvRow>
-            <KvRow label="사유">{closure.reasonLabel ?? "–"}</KvRow>
+            <KvRow label="사유">
+              {DECLINE_REASON_LABEL[closure.reasonCode ?? ""] ??
+                closure.reasonLabel ??
+                "–"}
+            </KvRow>
             {closure.memo && <KvRow label="메모">{closure.memo}</KvRow>}
           </KvList>
           <GrayBox>
@@ -452,7 +462,9 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
         <PanelSection title="만료 내용">
           <KvList labelWidth={116}>
             <KvRow label="서명 기한">
-              {monthDayTime(signature.deadlineAt)}
+              {signature.deadlineAt
+                ? `${monthDayTime(signature.deadlineAt)}까지`
+                : "–"}
             </KvRow>
             <KvRow label={names.brand}>{signed(signature.brandSignedAt)}</KvRow>
             <KvRow label={names.creator}>
@@ -478,7 +490,11 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
                       monthDayTime(cancelRequest.requestedAt)
                   ) || "–"}
             </KvRow>
-            <KvRow label="사유">{closure.reasonLabel ?? "–"}</KvRow>
+            <KvRow label="사유">
+              {labelOf(CANCEL_REASONS, closure.reasonCode) ??
+                closure.reasonLabel ??
+                "–"}
+            </KvRow>
             <KvRow label="전달한 설명">{closure.memo ?? "–"}</KvRow>
             <KvRow label="처리">
               {joinDot(
@@ -489,7 +505,9 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
           </KvList>
         </PanelSection>
       );
-    case "TERMINATED":
+    case "TERMINATED": {
+      // 해지 결과에는 요청한 때가 없어 이력에서 찾는다
+      const requestedAt = lastEventAt(detail, "TERMINATION_REQUESTED");
       return (
         <PanelSection title="해지 내용">
           <KvList labelWidth={116}>
@@ -497,18 +515,17 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
               {termination?.requesterType
                 ? joinDot(
                     ACTOR_LABEL[termination.requesterType],
-                    termination.requesterName
+                    requestedAt
+                      ? monthDayTime(requestedAt)
+                      : termination.requesterName
                   )
                 : "운영자 결정"}
             </KvRow>
-            {termination?.requestReasonLabel && (
-              <KvRow label="요청한 사유">
-                {termination.requestReasonLabel}
-                {termination.requestMemo && `\n${termination.requestMemo}`}
-              </KvRow>
-            )}
             <KvRow label="사유">
-              {termination?.reasonLabel ?? closure.reasonLabel ?? "–"}
+              {labelOf(TERMINATION_REASONS, termination?.reasonCode) ??
+                termination?.reasonLabel ??
+                closure.reasonLabel ??
+                "–"}
             </KvRow>
             <KvRow label="전달한 설명">
               {termination?.explanation ?? closure.memo ?? "–"}
@@ -532,6 +549,7 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
           </KvList>
         </PanelSection>
       );
+    }
     default:
       return null;
   }

@@ -69,6 +69,11 @@ export function monthDayTime(value: string | null) {
   return value ? parseServerDateTime(value).format("MM.DD HH:mm") : "–";
 }
 
+/** 「2026.08.18 10:00」 — 없으면 「–」 */
+export function yearDateTime(value: string | null) {
+  return value ? parseServerDateTime(value).format("YYYY.MM.DD HH:mm") : "–";
+}
+
 /** 「08.22 ~ 09.05」 */
 export function monthDayRange(startAt: string | null, endAt: string | null) {
   if (!startAt || !endAt) return "–";

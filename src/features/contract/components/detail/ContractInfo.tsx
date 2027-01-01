@@ -17,6 +17,7 @@ import { rewardText } from "@/features/contract/utils/reward";
 import {
   fixedFeeNote,
   isV19,
+  isFixedFeeOver,
   joinDot,
   reviewChecks,
   rewardTaxText,
@@ -75,6 +76,9 @@ export function ContractInfo(props: JumpProps) {
   const { contract, items, fixedFee, content } = detail;
   const first = items[0];
   const taxText = rewardTaxText(detail);
+  // 기준을 넘은 원고료는 바로 위 「확인할 것」에 있어 되풀이하지 않는다
+  const isFeeShownAbove =
+    contract.status === "REVIEW_PENDING" && isFixedFeeOver(fixedFee);
   const posts = joinDot(
     !!content.feedCount && `피드 ${content.feedCount}`,
     !!content.reelsCount && `릴스 ${content.reelsCount}`,
@@ -123,13 +127,15 @@ export function ContractInfo(props: JumpProps) {
           {taxText}
         </JumpRow>
       )}
-      <JumpRow
-        label="원고료(고정 지급)"
-        note={fixedFeeNote(detail)}
-        onJump={() => onJump("fee")}
-      >
-        {fixedFee.amount ? formatKRW(fixedFee.amount) : "없음"}
-      </JumpRow>
+      {!isFeeShownAbove && (
+        <JumpRow
+          label="원고료(고정 지급)"
+          note={fixedFeeNote(detail)}
+          onJump={() => onJump("fee")}
+        >
+          {fixedFee.amount ? formatKRW(fixedFee.amount) : "없음"}
+        </JumpRow>
+      )}
       <JumpRow
         label="게시물"
         note={
