@@ -2,16 +2,22 @@ import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
 import { KvRow } from "@/common/components/Panel/PanelSide";
 import { PanelEmpty } from "@/common/components/Panel/PanelTable";
-import { FOCUS_RING, PANEL_BTN } from "@/common/components/Panel/panelStyle";
+import {
+  FOCUS_RING,
+  LINK_CLASS,
+  PANEL_BTN,
+} from "@/common/components/Panel/panelStyle";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { useGetBrandMemberDetail } from "@/features/brandMember/hooks/useBrandMember";
 import { threadPath } from "@/features/memberShared/constants/params";
+import { trackingUrlOf } from "@/features/order/constants/labels";
 import {
   brandPath,
   creatorPath,
   groupBuyPath,
 } from "@/features/order/constants/params";
-import { formatWon } from "@/features/order/utils/format";
+import type { DeliveryCarrier } from "@/features/order/types";
+import { formatInvoice, formatWon } from "@/features/order/utils/format";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
@@ -110,6 +116,39 @@ export function DealHeading(props: { deal: DealInfo; children?: ReactNode }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** 송장 한 장 — 택배사 이름 · 번호 · [복사] · 택배사 조회 */
+export function InvoiceText(props: {
+  carrier: DeliveryCarrier | null;
+  carrierLabel: string | null;
+  trackingNumber: string;
+}) {
+  const { carrier, carrierLabel, trackingNumber } = props;
+  const url = trackingUrlOf(carrier, trackingNumber);
+  return (
+    <>
+      {carrierLabel} {formatInvoice(trackingNumber)}
+      <CopyButton text={trackingNumber} />
+      {url && (
+        <>
+          {/* 줄이 바뀌면 들여쓰지 않게 여백 대신 빈칸으로 띄운다 */}
+          {"\u2002"}
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(
+              LINK_CLASS,
+              "inline-block whitespace-nowrap text-[12px]"
+            )}
+          >
+            택배사 조회 ↗
+          </a>
+        </>
+      )}
+    </>
   );
 }
 

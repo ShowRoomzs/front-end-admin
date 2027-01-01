@@ -158,8 +158,14 @@ export interface SellerClaimDispute {
   acceptedAt: string | null;
   /** 재발송비 결제 기한 · 고지 · 보관 기한이 멈췄다 — 그동안 기한 값은 멈추기 전 값이다 */
   deadlinePaused: boolean;
+  /** 운영자 판정 — 판정 전 null */
+  decision: "ACCEPTED" | "REJECT_KEPT" | null;
+  /** 판정 사유 — 소비자에게 간 답변과 같은 글 */
+  decisionReason: string | null;
   /** 운영자가 판정한 시각 — 판정 전 null */
   decidedAt: string | null;
+  /** 「운영팀」 */
+  decidedByLabel: string | null;
 }
 
 export interface SellerClaimListItem {
@@ -584,6 +590,32 @@ export interface ClaimDisputeKeepRequest {
   reason: string;
 }
 
+/** 지금 고를 수 있는 반려 사유(`ClaimRejectReason`) */
+export type ClaimRejectReason =
+  | "USED"
+  | "PRODUCT_MISMATCH"
+  | "PERIOD_EXPIRED"
+  | "ETC";
+
+/** 탈퇴한 브랜드 대신 하는 검수 — 아직 내지 않은 값 */
+export interface InspectDraft {
+  result: "PASS" | "REJECT" | null;
+  reasonCode: "" | ClaimRejectReason;
+  photos: Array<File>;
+  message: string;
+}
+
+/** `SellerClaimRejectRequest` — 탈퇴한 브랜드 대신 운영자가 반려할 때. 수량을 비우면 전부 반려 */
+export interface ClaimRejectRequest {
+  reasonCode: ClaimRejectReason;
+  /** 브랜드 · 어드민 기록용 */
+  detail: string;
+  /** 소비자에게 그대로 보낸다 */
+  consumerMessage: string;
+  /** 1장 이상 5장 이하 */
+  evidenceImageUrls: Array<string>;
+}
+
 /** `DisputeAcceptResponse` — 두 조치가 같은 응답을 쓴다 */
 export interface ClaimActionResponse {
   refundTaskId: number | null;
@@ -652,9 +684,8 @@ export interface ClaimListQuery {
   types?: Array<ClaimType>;
   reason?: ClaimReason;
   from?: string;
-  keyword?: string;
-  marketName?: string;
-  consumerName?: string;
+  /** 한 칸 검색 — 있으면 나머지 조건을 무시하고 전체에서 찾는다 */
+  q?: string;
   sort?: ClaimSort;
   page: number;
   size: number;

@@ -8,6 +8,7 @@ import type {
   ClaimDisputeKeepRequest,
   ClaimListItem,
   ClaimListQuery,
+  ClaimRejectRequest,
   ClaimSummary,
   ClaimSummaryQuery,
   ClaimTask,
@@ -63,6 +64,16 @@ export const adminClaimService = {
   /** 반려 유지(AH-25) — 사유를 소비자 문의에 답변하고 멈춘 기한을 다시 센다 */
   keepDispute: async (claimId: number, body: ClaimDisputeKeepRequest) => {
     await apiInstance.post(`${BASE}/${claimId}/dispute-rejection`, body);
+  },
+
+  /** 탈퇴한 브랜드의 검수 통과 — 반품은 바로 환불, 교환은 재발송 대기 */
+  passInspection: async (claimId: number) => {
+    await apiInstance.post(`${BASE}/${claimId}/inspection/pass`);
+  },
+
+  /** 탈퇴한 브랜드의 검수 반려 */
+  rejectInspection: async (claimId: number, body: ClaimRejectRequest) => {
+    await apiInstance.post(`${BASE}/${claimId}/inspection/reject`, body);
   },
 
   /** 검수 무응답 → 운영자 사유 환불 편입. 금액은 서버 계산 */

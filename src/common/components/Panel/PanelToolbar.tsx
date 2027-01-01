@@ -14,7 +14,7 @@ export interface PanelTab<T extends string> {
   isCountHidden?: boolean;
 }
 
-/** 시안 `.tb0` — 목록 맨 위 글자 줄(46px). 오른쪽에 `PanelSelect`를 놓는다 */
+/** 시안 `.tb0` — 목록 맨 위 글자 줄(46px). 오른쪽에 `PanelSelect`를 놓는다. 창이 좁아 한 줄에 안 들어가면 선택칸이 아래 줄로 내려간다(탭이 가려지지 않게) */
 export function PanelToolbar<T extends string>(props: {
   tabs: Array<PanelTab<T>>;
   value: T;
@@ -24,10 +24,10 @@ export function PanelToolbar<T extends string>(props: {
   const { tabs, value, onChange, children } = props;
 
   return (
-    <div className="flex h-[46px] shrink-0 items-center gap-1 border-b border-sz-n-200 px-3 text-[13px]">
+    <div className="flex min-h-[46px] shrink-0 flex-wrap items-center gap-1 border-b border-sz-n-200 px-3 py-2 text-[13px]">
       <div
         role="tablist"
-        className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]"
+        className="flex min-w-0 max-w-full gap-1 overflow-x-auto [scrollbar-width:none]"
       >
         {tabs.map((tab) => {
           const isOn = tab.value === value;

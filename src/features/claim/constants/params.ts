@@ -3,8 +3,10 @@ import type {
   ClaimListTab,
   ClaimPeriod,
   ClaimReason,
+  ClaimRejectReason,
   ClaimSort,
   ClaimType,
+  InspectDraft,
 } from "@/features/claim/types";
 
 export const CLAIM_LIST_PATH = "/order/claim";
@@ -71,6 +73,25 @@ export const INSPECT_NEXT_LABEL: Record<ClaimType, string> = {
   RETURN: "자동 승인",
   EXCHANGE: "자동 알림 3회 뒤 운영자 환불",
 };
+
+/** 검수 반려 사유 — 서버가 지금 받는 것만(파트너센터와 같다) */
+export const CLAIM_REJECT_REASONS: Array<{
+  value: ClaimRejectReason;
+  label: string;
+}> = [
+  { value: "USED", label: "개봉·사용 흔적" },
+  { value: "PRODUCT_MISMATCH", label: "상품 불일치" },
+  { value: "PERIOD_EXPIRED", label: "기간 경과" },
+  { value: "ETC", label: "기타" },
+];
+export const EMPTY_INSPECT: InspectDraft = {
+  result: null,
+  reasonCode: "",
+  photos: [],
+  message: "",
+};
+export const REJECT_PHOTO_MAX = 5;
+export const REJECT_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
 /** 기한이 지난 신청만 볼 수 있는 칸 */
 export const CLAIM_OVERDUE_LABEL: Partial<Record<ClaimListTab, string>> = {

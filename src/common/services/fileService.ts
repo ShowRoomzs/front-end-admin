@@ -1,6 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 
-export type FileType = "CATEGORY";
+export type FileType = "CATEGORY" | "CLAIM";
 interface UploadResponse {
   imageUrl: string;
 }

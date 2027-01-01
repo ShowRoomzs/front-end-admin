@@ -1,3 +1,4 @@
+import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { DueText } from "@/common/components/Panel/DueText";
 import {
   KvList,
@@ -7,16 +8,21 @@ import {
 import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime, toKstDate } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
+import { useGetBrandMemberDetail } from "@/features/brandMember/hooks/useBrandMember";
 import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
 import type { ClaimDetail } from "@/features/claim/types";
 import { remainingDays } from "@/features/claim/utils/due";
-import { claimNowTitle } from "@/features/claim/utils/view";
+import {
+  claimNowTitle,
+  isFreightDispute,
+  type ClaimTaskKind,
+} from "@/features/claim/utils/view";
 import {
   BrandContactRow,
   Note,
 } from "@/features/order/components/shared/detailParts";
 import type { AdminOrderDetail } from "@/features/order/types";
-import { formatWon } from "@/features/order/utils/format";
+import { formatMonthDay, formatWon } from "@/features/order/utils/format";
 import dayjs from "dayjs";
 import type { ReactNode } from "react";
 
@@ -26,12 +32,37 @@ const OPERATOR_REFUND_EVENTS = ["DISPUTE_ACCEPTED", "INSPECTION_UNANSWERED"];
 /** 회수 송장을 7일 안에 넣지 않으면 신청이 저절로 취소된다 — 상세는 이 기한을 주지 않는다 */
 const COLLECT_DAYS = 7;
 
+/** 탈퇴한 브랜드 — 언제 탈퇴했는지와 마지막 담당자 연락처 */
+function WithdrawnBrandRows(props: {
+  brandName: string;
+  marketId: number | null;
+}) {
+  const { data } = useGetBrandMemberDetail(props.marketId);
+  const approvedAt = data?.rail.currentStatus.withdrawal?.approvedAt;
+  const { managerName = null, managerContact = null } = data?.basicInfo ?? {};
+  return (
+    <>
+      <KvRow label="브랜드">
+        {props.brandName}
+        {approvedAt ? ` · ${formatMonthDay(approvedAt)} 탈퇴` : " · 탈퇴"}
+      </KvRow>
+      {data && (
+        <KvRow label="마지막 연락처">
+          {[managerName, managerContact].filter(Boolean).join(" ") || "—"}
+          {managerContact && <CopyButton text={managerContact} />}
+        </KvRow>
+      )}
+    </>
+  );
+}
+
 /** 지금 — 누구 차례이고 언제까지인지 */
 export function ClaimNow(props: {
   detail: ClaimDetail;
   order: AdminOrderDetail | undefined;
+  kind: ClaimTaskKind | null;
 }) {
-  const { detail, order } = props;
+  const { detail, order, kind } = props;
   const { claim, dispute, inspectNotice, legalDeadline } = detail;
   const row = claim.summary;
   const { stage, reshipFee, outcome } = row;
@@ -58,17 +89,42 @@ export function ClaimNow(props: {
     OPERATOR_REFUND_EVENTS.includes(item.eventType)
   );
   const refundAmount = row.amount ?? claim.refund?.requestExpectedAmount;
+  const refundText = [
+    refundAmount !== undefined && formatWon(refundAmount),
+    detail.refundExecutedAt && formatEventTime(detail.refundExecutedAt),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const isBrandTurn =
-    outcome === null &&
-    (stage === "INSPECTION" || stage === "RESHIP" || stage === "REJECT_HOLD");
+    kind === "DISPUTE" ||
+    (outcome === null &&
+      (stage === "INSPECTION" ||
+        stage === "RESHIP" ||
+        stage === "REJECT_HOLD"));
+  const marketId = group?.marketId ?? null;
 
   return (
     <PanelSection title="지금">
-      <NowTitle>{claimNowTitle(detail)}</NowTitle>
+      <NowTitle>{claimNowTitle(detail, kind)}</NowTitle>
       <KvList labelWidth={116}>
-        {outcome === null && dispute && !dispute.answered && (
+        {kind === "DISPUTE" && dispute && (
           <KvRow label="답변 기한">
             <DueText dueAt={dispute.dueAt} unit="business" isFull />
+          </KvRow>
+        )}
+        {kind === "DISPUTE" && isFreightDispute(detail) && isRefund && (
+          <KvRow label="이미 환불">{refundText}</KvRow>
+        )}
+        {kind === "DISPUTE" && stage === "RESHIP" && (
+          <KvRow
+            label={
+              row.reshipReason === "REJECT_RETURN"
+                ? "원래 상품 재발송"
+                : "새 상품 재발송"
+            }
+          >
+            {row.reshipTrackingNumber ? "송장 등록됨" : "송장 등록 전"}
+            {isPaused && " · 멈춤"}
           </KvRow>
         )}
         {outcome === null &&
@@ -83,13 +139,15 @@ export function ClaimNow(props: {
             </KvRow>
           )}
         {outcome === null && stage === "COLLECT_WAIT" && (
-          <KvRow label="입력 기한">
-            {toKstDate(parseServerDateTime(row.requestedAt))
-              .add(COLLECT_DAYS, "day")
-              .format("MM.DD")}
-            까지
-            <Note>지나면 신청이 자동으로 취소됨</Note>
-          </KvRow>
+          <>
+            <KvRow label="입력 기한">
+              {toKstDate(parseServerDateTime(row.requestedAt))
+                .add(COLLECT_DAYS, "day")
+                .format("MM.DD")}
+              까지
+            </KvRow>
+            <KvRow label="기한이 지나면">신청 자동 취소</KvRow>
+          </>
         )}
         {outcome === null && stage === "INSPECTION" && (
           <>
@@ -120,25 +178,21 @@ export function ClaimNow(props: {
             )}
           </>
         )}
-        {outcome === null &&
-          isReturn &&
-          (stage === "COLLECT_WAIT" || stage === "COLLECTING") &&
-          claim.refund && (
-            <KvRow label="통과하면">
-              {formatWon(claim.refund.requestExpectedAmount)} 환불
-            </KvRow>
-          )}
-        {outcome === null && stage === "RESHIP" && (
+        {outcome === null && stage === "RESHIP" && kind === null && (
           <KvRow label="보낼 상품">{row.shipLabel ?? row.productLabel}</KvRow>
         )}
         {outcome === null && row.storage && stage === "REJECT_HOLD" && (
           <>
-            <KvRow label="보관 안내">
-              {row.storage.noticeCount}회
-              {row.storage.lastNoticeAt && (
-                <Note>마지막 {formatEventTime(row.storage.lastNoticeAt)}</Note>
-              )}
-            </KvRow>
+            {row.storage.noticeCount > 0 && (
+              <KvRow label="보관 안내">
+                {row.storage.noticeCount}회
+                {row.storage.lastNoticeAt && (
+                  <Note>
+                    마지막 {formatEventTime(row.storage.lastNoticeAt)}
+                  </Note>
+                )}
+              </KvRow>
+            )}
             {row.storage.storageDueAt && (
               <KvRow label="보관 기한">
                 {dueRow(row.storage.storageDueAt)}
@@ -146,37 +200,29 @@ export function ClaimNow(props: {
             )}
           </>
         )}
-        {legalDeadline && outcome === null && (
+        {legalDeadline && outcome === null && stage === "COLLECT_WAIT" && (
           <KvRow label="반품 가능 기한">
-            {dayjs(legalDeadline.appliedDeadline).format("YYYY.MM.DD")}
-            <span className="block text-[12px] text-sz-n-600">
+            {dayjs(legalDeadline.appliedDeadline).format("MM.DD")}
+            <Note>
               {legalDeadline.noticeDeadline === legalDeadline.appliedDeadline
-                ? `하자를 안 날 ${dayjs(legalDeadline.noticedOn).format("MM.DD")}부터 30일`
-                : `받은 날 ${dayjs(legalDeadline.suppliedOn).format("MM.DD")}부터 3개월`}
-            </span>
+                ? `하자를 안 날 ${dayjs(legalDeadline.noticedOn).format("MM.DD")} + 30일`
+                : `받은 날 ${dayjs(legalDeadline.suppliedOn).format("MM.DD")} + 3개월`}
+            </Note>
           </KvRow>
         )}
-        {isRefund && (
+        {isRefund && kind !== "DISPUTE" && (
           <>
-            {refundAmount !== undefined && (
-              <KvRow label="환불">{formatWon(refundAmount)}</KvRow>
-            )}
-            {detail.refundExecutedAt && (
-              <KvRow label="환불한 때">
-                {formatEventTime(detail.refundExecutedAt)}
-              </KvRow>
-            )}
-            <KvRow label="보내는 방법">
-              {isByOperator
-                ? "환불 관리에서 운영자가 보냄"
-                : "PG가 자동으로 보냄"}
-              <span className="block">
+            <KvRow label="환불">{refundText}</KvRow>
+            <KvRow label="환불 방법">
+              {isByOperator ? (
                 <PanelLink
                   to={`/order/refund?keyword=${encodeURIComponent(claim.orderNumber)}`}
                 >
                   환불 관리
                 </PanelLink>
-              </span>
+              ) : (
+                "결제 취소 · PG 자동"
+              )}
             </KvRow>
           </>
         )}
@@ -188,7 +234,14 @@ export function ClaimNow(props: {
             <DueText dueAt={claim.result.confirmDueAt} isFull />
           </KvRow>
         )}
-        {isBrandTurn && <BrandContactRow marketId={group?.marketId ?? null} />}
+        {kind === "INSPECTION" ? (
+          <WithdrawnBrandRows
+            brandName={detail.brandName}
+            marketId={marketId}
+          />
+        ) : (
+          isBrandTurn && <BrandContactRow marketId={marketId} />
+        )}
       </KvList>
     </PanelSection>
   );
