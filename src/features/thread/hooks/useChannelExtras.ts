@@ -6,7 +6,7 @@ import { pairMock, type PairThread } from "@/features/thread/services/pairMock";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 /*
-  서버 대기 기능(AJ-48 · AJ-52 ~ AJ-56)의 데이터. 배포본에서는 조회하지 않아 늘 비어 있다.
+  서버 대기 기능(AJ-48 · AJ-52 ~ AJ-54 · AJ-56)의 데이터. 배포본에서는 조회하지 않아 늘 비어 있다.
 */
 
 const { MOCK } = ADMIN_THREAD_QUERY_KEYS;
@@ -21,8 +21,6 @@ function useMockQuery<T>(name: string, queryFn: () => Promise<T>) {
 
 export const useQuickReplies = () =>
   useMockQuery("quick-replies", channelMock.getQuickReplies);
-export const useChannelWorks = () =>
-  useMockQuery("works", channelMock.getWorks);
 export const useBroadcasts = () =>
   useMockQuery("broadcasts", broadcastMock.getList);
 export const useBroadcastRecipients = () =>

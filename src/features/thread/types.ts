@@ -12,7 +12,10 @@ export type AdminIssueState = "OPEN" | "CLOSED";
 
 /** `AdminChannelMemberStatus` — 인플루언서의 NORMAL은 서버가 ACTIVE로 맞춰 내린다 */
 export type AdminChannelMemberStatus =
-  "ACTIVE" | "DORMANT" | "SUSPENDED" | "WITHDRAWN";
+  | "ACTIVE"
+  | "DORMANT"
+  | "SUSPENDED"
+  | "WITHDRAWN";
 
 export type CreatorBusinessType = "BUSINESS" | "INDIVIDUAL";
 
@@ -367,6 +370,39 @@ export interface ChannelInfo {
   pair: PairInfo | null;
   /** [운영팀 채널] 「답할 것」과 확인 완료 — 그 밖의 스레드는 null */
   awaiting: AwaitingState | null;
+  /** [운영팀 채널] 진행 중인 일 — 그 밖의 스레드는 null */
+  ongoing: Ongoing | null;
+  /** [탈퇴 회원의 운영팀 채널] 탈퇴한 때와 대화가 지워지는 날 — 그 밖은 null */
+  withdrawal: {
+    withdrawnAt: string;
+    /** KST 날짜 */
+    deletesOn: string;
+    deletedAt: string | null;
+  } | null;
+}
+
+/** `AdminThreadDto.Ongoing` — 빈 묶음은 제목째 그리지 않는다 */
+export interface Ongoing {
+  requests: Array<OngoingItem>;
+  contracts: Array<OngoingItem>;
+  groupBuys: Array<OngoingItem>;
+  settlements: Array<OngoingItem>;
+}
+
+export interface OngoingItem {
+  id: number;
+  /** 공구명. 요청이면 요청 이름 */
+  title: string;
+  /** 상대 이름 — 요청은 null */
+  counterpart: string | null;
+  /** 단계 코드 — 요청이면 요청 유형 */
+  stage: string;
+  stageLabel: string | null;
+  dueAt: string | null;
+  /** [정산] 지급일(KST 날짜) */
+  payDate: string | null;
+  /** [계약] 이용 정지로 멈췄을 때 — 기한 대신 적는다 */
+  note: string | null;
 }
 
 // ── 메시지 ────────────────────────────────────────────────────────────

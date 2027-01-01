@@ -1,21 +1,14 @@
 import { mockDelay } from "@/common/utils/devMock";
-import dayjs from "dayjs";
 
 /*
   운영팀 채널의 서버 대기 기능 — 개발 서버에서만 이 브라우저 안에서 돌아간다.
-  자주 쓰는 답변(AJ-53) · 진행 중인 일(AJ-55).
+  자주 쓰는 답변(AJ-53).
 */
 
 export interface QuickReply {
   id: number;
   title: string;
   content: string;
-}
-
-export interface WorkItem {
-  title: string;
-  to: string;
-  note: string;
 }
 
 let quickReplies: Array<QuickReply> = [
@@ -57,48 +50,5 @@ export const channelMock = {
   deleteQuickReply: (id: number) => {
     quickReplies = quickReplies.filter((item) => item.id !== id);
     return mockDelay(undefined);
-  },
-
-  getWorks: () => {
-    const day = (after: number) =>
-      dayjs().add(after, "day").format("MM.DD") + "까지";
-    const works: Array<{ title: string; items: Array<WorkItem> }> = [
-      {
-        title: "계약",
-        items: [
-          {
-            title: "가을 리페어 크림 공구",
-            to: "/contract/1",
-            note: `예린 뷰티 · 검토 대기 · ${day(3)}`,
-          },
-          {
-            title: "앰플 리필 공구",
-            to: "/contract/2",
-            note: "예린 뷰티 · 검토 반려",
-          },
-        ],
-      },
-      {
-        title: "공구",
-        items: [
-          {
-            title: "글로우 세럼 공구",
-            to: "/group-buy/1",
-            note: `다은의 화장대 · 판매 중 · ${day(7)}`,
-          },
-        ],
-      },
-      {
-        title: "정산",
-        items: [
-          {
-            title: "봄 진정 토너 공구",
-            to: "/settlement/group-buy/1",
-            note: "하린 뷰티랩 · 정산 확인 중",
-          },
-        ],
-      },
-    ];
-    return mockDelay(works);
   },
 };

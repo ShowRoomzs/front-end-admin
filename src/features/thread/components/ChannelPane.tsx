@@ -1,5 +1,6 @@
 import { PanelEmpty } from "@/common/components/Panel/PanelTable";
 import { PANEL_BTN } from "@/common/components/Panel/panelStyle";
+import { formatDateOnly } from "@/common/utils/formatDate";
 import ChannelMessages from "@/features/thread/components/ChannelMessages";
 import Composer from "@/features/thread/components/Composer";
 import { PaneHead } from "@/features/thread/components/SideBlocks";
@@ -130,6 +131,10 @@ export default function ChannelPane(props: {
       ) : (
         <p className="shrink-0 border-t border-sz-n-200 px-6 py-4 text-[13px] leading-5 text-sz-n-700">
           탈퇴한 회원이라 메시지를 보낼 수 없습니다.
+          {info.withdrawal &&
+            (info.withdrawal.deletedAt
+              ? " 대화와 첨부는 지워졌습니다."
+              : ` 대화와 첨부는 ${formatDateOnly(info.withdrawal.deletesOn)}에 지워집니다.`)}
         </p>
       )}
     </>

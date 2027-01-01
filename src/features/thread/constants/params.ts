@@ -11,6 +11,7 @@ export const THREAD_PAGE_PATH = "/monitoring/threads";
 export const CONTRACT_DETAIL_PATH = "/contract";
 export const GROUP_BUY_DETAIL_PATH = "/group-buy";
 export const SETTLEMENT_DETAIL_PATH = "/settlement/group-buy";
+export const CHANGE_REQUEST_PATH = "/market/change-requests";
 export const BRAND_MEMBER_DETAIL_PATH = "/market/list";
 export const INFLUENCER_MEMBER_DETAIL_PATH = "/showroom/list";
 
