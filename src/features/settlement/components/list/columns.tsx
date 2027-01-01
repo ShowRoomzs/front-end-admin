@@ -61,7 +61,7 @@ export const TODO_COLUMNS: Array<PanelColumn<SettlementTodo>> = [
   {
     key: "due",
     header: <span className="pl-5">기한</span>,
-    width: 104,
+    width: 122,
     render: ({ dueAt, kind }) => (
       <span className="pl-5">
         {dueAt ? <DueText dueAt={dueAt} unit={todoDueUnit(kind)} /> : "—"}
