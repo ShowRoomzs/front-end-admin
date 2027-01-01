@@ -8,7 +8,7 @@ import {
 import { threadPath } from "@/features/memberShared/constants/params";
 import { externalHref } from "@/features/memberShared/utils/format";
 
-/** 연락처 — 이름과 휴대폰은 서버가 아직 가려서 내린다(AF-41). 풀리면 [복사]가 저절로 나온다 */
+/** 연락처 — 이름과 휴대폰은 가리지 않는다(AF-41). 생년월일만 사유를 고르고 본다 */
 export function InfluencerContact(props: {
   detail: AdminCreatorDetail;
   /** 상세 화면 — 운영팀 채널까지 */

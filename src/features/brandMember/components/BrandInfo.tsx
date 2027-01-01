@@ -93,6 +93,9 @@ export function BrandInfo({ detail }: { detail: AdminBrandDetail }) {
         </InfoRow>
         <InfoRow label="대표자">
           {businessInfo.representativeName ?? "—"}
+          {businessInfo.representativeBirthday && (
+            <small> {businessInfo.representativeBirthday}</small>
+          )}
         </InfoRow>
         <InfoRow label="사업자등록번호">
           {businessNumber ?? "—"}
