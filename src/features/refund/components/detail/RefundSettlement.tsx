@@ -8,14 +8,30 @@ import { Note } from "@/features/order/components/shared/detailParts";
 import { settlementPath } from "@/features/order/constants/params";
 import type { AdminOrderGroupDetail } from "@/features/order/types";
 import { formatMonthDay, formatWon } from "@/features/order/utils/format";
-import type { RefundSettlement as Settlement } from "@/features/refund/types";
+import type { RefundDetail } from "@/features/refund/types";
+
+/** 아직 정산 전이면 이 환불 때문에 정산이 어떻게 되는지 */
+function settlementText(
+  detail: RefundDetail,
+  group: AdminOrderGroupDetail | undefined
+) {
+  const { settlement, method, status, target, source } = detail;
+  if (method === "BANK_TRANSFER") return "영향 없음";
+  if (settlement.state !== "BEFORE_SETTLEMENT") return settlement.stateLabel;
+  if (status === "VOID") return "그대로 들어감";
+  if (target?.partial) return "남은 상품만 들어감";
+  return source.claimId !== null || group?.status === "CANCELLED"
+    ? "들어가지 않음"
+    : "이번 정산에서 빠짐";
+}
 
 /** 정산 — 이미 정산됐으면 브랜드의 다음 정산에서 얼마를 차감하는지 */
 export function RefundSettlement(props: {
-  settlement: Settlement;
+  detail: RefundDetail;
   group: AdminOrderGroupDetail | undefined;
 }) {
-  const { settlement, group } = props;
+  const { detail, group } = props;
+  const { settlement } = detail;
   const { clawback, expectedClawback, settlementNumber } = settlement;
   const deduct = clawback ?? expectedClawback;
   const settlementId = group?.settlement?.settlementId;
@@ -47,7 +63,7 @@ export function RefundSettlement(props: {
               ·{" "}
             </>
           )}
-          {settlement.stateLabel}
+          {settlementText(detail, group)}
         </KvRow>
         {deduct && (
           <KvRow label={clawback ? "이 환불" : "환불하면"}>

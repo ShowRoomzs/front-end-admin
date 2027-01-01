@@ -80,7 +80,8 @@ export function versionPeriod(
   index: number
 ) {
   const { effectiveDate, status } = versions[index];
-  const next = index > 0 ? versions[index - 1] : null;
+  if (status === "CANCELED") return `${dotDate(effectiveDate)} 시행 예정이었음`;
+  const next = activeVersions(versions.slice(0, index)).at(-1);
   return next && status !== "SCHEDULED"
     ? `${dotDate(effectiveDate)} ~ ${dotDate(addDays(next.effectiveDate, -1))}`
     : `${dotDate(effectiveDate)}부터`;

@@ -76,11 +76,8 @@ function ContractDue({ row }: { row: AdminBrandPreContract }) {
   if (!row.dueAt) return <>—</>;
   const due = formatDue(row.dueAt);
   if (due.tone === "over") return <DueLabel due={due} />;
-  return (
-    <>
-      <DueLabel due={due} /> {row.status === "SIGNING" ? "서명" : "검토"}
-    </>
-  );
+  // 할 일의 기한은 「처리할 일」에서 강조한다. 이 표에는 색 없이 적는다
+  return <>{`${due.text} ${row.status === "SIGNING" ? "서명" : "검토"}`}</>;
 }
 
 const CONTRACT_COLUMNS: Array<StatColumn<AdminBrandPreContract>> = [

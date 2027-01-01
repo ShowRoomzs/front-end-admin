@@ -1,3 +1,4 @@
+import { columnWidth } from "@/common/components/Panel/columnWidth";
 import { LoadMoreRow } from "@/common/components/Panel/SideList";
 import { FOCUS_RING_INSET } from "@/common/components/Panel/panelStyle";
 import { cn } from "@/lib/utils";
@@ -7,8 +8,8 @@ import type { KeyboardEvent, ReactNode } from "react";
 export interface PanelColumn<R> {
   key: string;
   header: ReactNode;
-  /** px. 비우면 남는 폭을 모두 쓴다(열 하나만 비운다) */
-  width?: number;
+  /** px 또는 시안 표의 %. 비우면 남는 폭을 모두 쓴다(열 하나만 비운다) */
+  width?: number | `${number}%`;
   /** 창 폭 1280에서의 폭. 1440까지 `width`로 넓어진다 — 비운 열에 읽을 자리를 남길 때 쓴다 */
   narrowWidth?: number;
   align?: "right";
@@ -17,16 +18,6 @@ export interface PanelColumn<R> {
 
 /** 폭을 비운 열의 최소 폭 — 창이 좁아 이보다 줄어들면 표만 가로로 스크롤한다 */
 const FLEX_MIN_WIDTH = 100;
-
-function columnWidth(column: {
-  width?: number;
-  narrowWidth?: number;
-}): number | string | undefined {
-  const { width, narrowWidth } = column;
-  if (!width || !narrowWidth) return width;
-  const growth = (width - narrowWidth) / (1440 - 1280);
-  return `clamp(${narrowWidth}px, ${narrowWidth}px + (100vw - 1280px) * ${growth}, ${width}px)`;
-}
 
 interface PanelTableProps<R> {
   columns: Array<PanelColumn<R>>;
@@ -105,7 +96,9 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
 
   const minWidth = columns.reduce(
     (sum, column) =>
-      sum + (column.narrowWidth ?? column.width ?? FLEX_MIN_WIDTH),
+      sum +
+      (column.narrowWidth ??
+        (typeof column.width === "number" ? column.width : FLEX_MIN_WIDTH)),
     0
   );
 

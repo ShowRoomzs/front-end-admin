@@ -33,6 +33,7 @@ export const adminCreatorService = {
       params: {
         tab: params.tab,
         keyword: params.keyword || undefined,
+        sort: params.sort,
         page: params.page,
         size: params.size,
       },
@@ -52,7 +53,9 @@ export const adminCreatorService = {
 
   getDetail: async (creatorId: number) => {
     const { data } = await apiInstance.get<AdminCreatorDetail>(
-      `${BASE}/${creatorId}`
+      `${BASE}/${creatorId}`,
+      // 화면이 실패를 직접 그린다
+      { suppressErrorToast: true }
     );
     return data;
   },

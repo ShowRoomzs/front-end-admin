@@ -585,6 +585,7 @@ function DetailContent(props: {
       {dialog === "PAY_DONE" && detail.rail.failedPayout && task && (
         <RecordDialog
           kind="PAY_DONE"
+          settlementNumber={detail.settlementNumber}
           amount={detail.rail.failedPayout.amount}
           partyName={
             detail.rail.failedPayout.payee === "BRAND"
@@ -611,6 +612,7 @@ function DetailContent(props: {
         dialog === task.kind && (
           <RecordDialog
             kind={task.kind}
+            settlementNumber={detail.settlementNumber}
             amount={task.clawback.brandAmount}
             partyName={overview.brandName}
             isSubmitting={action.isPending}

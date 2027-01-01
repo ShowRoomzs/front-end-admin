@@ -20,6 +20,7 @@ import {
   PanelSide,
   PanelSideBody,
 } from "@/common/components/Panel/PanelSide";
+import { columnWidth } from "@/common/components/Panel/columnWidth";
 import { PanelEmpty } from "@/common/components/Panel/PanelTable";
 import {
   LINK_CLASS,
@@ -441,10 +442,22 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
                 <colgroup>
                   <col style={{ width: 42 }} />
                   <col style={{ width: 132 }} />
-                  <col style={{ width: 72 }} />
+                  <col
+                    style={{
+                      width: columnWidth({ width: 72, narrowWidth: 66 }),
+                    }}
+                  />
                   <col />
-                  <col style={{ width: 156 }} />
-                  <col style={{ width: 132 }} />
+                  <col
+                    style={{
+                      width: columnWidth({ width: 156, narrowWidth: 146 }),
+                    }}
+                  />
+                  <col
+                    style={{
+                      width: columnWidth({ width: 132, narrowWidth: 112 }),
+                    }}
+                  />
                 </colgroup>
                 <thead>
                   <tr>

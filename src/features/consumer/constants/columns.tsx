@@ -25,6 +25,7 @@ export function consumerColumns(
       key: "nickname",
       header: "닉네임",
       width: 136,
+      narrowWidth: 110,
       render: (row, isSelected) => (
         <b
           title={row.nickname}
@@ -38,6 +39,7 @@ export function consumerColumns(
       key: "contact",
       header: "이름 · 휴대폰",
       width: 166,
+      narrowWidth: 150,
       render: (row) =>
         row.status === "WITHDRAWN" ? (
           <span className={TEXT_QUIET}>파기됨</span>
@@ -57,6 +59,7 @@ export function consumerColumns(
       key: "status",
       header: "상태",
       width: 74,
+      narrowWidth: 70,
       render: (row) => <MemberStatusText status={consumerStatus(row.status)} />,
     },
     {

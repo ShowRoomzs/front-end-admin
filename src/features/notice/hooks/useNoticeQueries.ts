@@ -12,21 +12,27 @@ export interface NoticeGroup {
   notices: Array<NoticeListItem>;
 }
 
-/** 소비자 앱 차례대로 — 중요 · 일반 · 게시 종료, 그 안에서 등록 최신순 */
+/**
+ * 소비자 앱 차례대로 — 중요 · 일반 · 게시 종료, 그 안에서 등록 최신순.
+ * 본문은 목록에 없어 제목 · 본문 검색은 서버가 한다.
+ */
 export function useNoticeGroups(keyword: string) {
-  const query = useQuery({
+  const list = useQuery({
     queryKey: NOTICE_KEYS.LIST,
-    queryFn: noticeService.getAllNotices,
+    queryFn: () => noticeService.getAllNotices(),
   });
+  const search = useQuery({
+    queryKey: [...NOTICE_KEYS.SEARCH, keyword],
+    queryFn: () => noticeService.getAllNotices(keyword),
+    enabled: keyword !== "",
+  });
+  const query = keyword ? search : list;
 
   const groups = useMemo<Array<NoticeGroup>>(() => {
-    const word = keyword.toLowerCase();
-    const notices = (query.data ?? [])
-      .filter((notice) => notice.title.toLowerCase().includes(word))
-      .sort(
-        (a, b) =>
-          b.createdAt.localeCompare(a.createdAt) || b.noticeId - a.noticeId
-      );
+    const notices = [...(query.data ?? [])].sort(
+      (a, b) =>
+        b.createdAt.localeCompare(a.createdAt) || b.noticeId - a.noticeId
+    );
     const isEnded = (notice: NoticeListItem) => notice.status === "ENDED";
     return [
       {
@@ -39,7 +45,7 @@ export function useNoticeGroups(keyword: string) {
       },
       { title: "게시 종료", notices: notices.filter(isEnded) },
     ].filter((group) => group.notices.length > 0);
-  }, [query.data, keyword]);
+  }, [query.data]);
 
   return { ...query, groups };
 }
@@ -58,6 +64,7 @@ function useInvalidateNotices() {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: NOTICE_KEYS.LIST }),
+      queryClient.invalidateQueries({ queryKey: NOTICE_KEYS.SEARCH }),
       queryClient.invalidateQueries({ queryKey: NOTICE_KEYS.DETAIL }),
     ]);
 }

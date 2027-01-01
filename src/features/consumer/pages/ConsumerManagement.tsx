@@ -64,7 +64,7 @@ export default function ConsumerManagement() {
       <MemberListLayout
         title="소비자"
         searchPlaceholder="이름 · 휴대폰 · 주문번호 · 회원번호 · 닉네임"
-        searchHint="이름, 휴대폰, 주문번호, 회원번호, 닉네임으로 찾습니다"
+        searchHint="이름은 성까지 모두 적어야 찾습니다. 탈퇴한 소비자는 회원번호와 주문번호로만 찾습니다"
         params={params}
         onChangeParams={setParams}
         tabs={[

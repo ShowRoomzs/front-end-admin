@@ -1,5 +1,6 @@
 import type { CreatorApplicationDetailInfo } from "@/features/creator/services/creatorService";
 import { adminCreatorService } from "@/features/influencerMember/services/adminCreatorService";
+import { MEMBER_LIST_INITIAL_PARAMS } from "@/features/memberShared/constants/params";
 import { useQuery } from "@tanstack/react-query";
 
 /**
@@ -14,10 +15,8 @@ export function useGetApplicationCreatorId(
     queryKey: ["creator-application-member", detail.applicationId, email],
     queryFn: () =>
       adminCreatorService.getList({
-        tab: "ALL",
+        ...MEMBER_LIST_INITIAL_PARAMS,
         keyword: email!,
-        page: 1,
-        size: 20,
       }),
     select: (list) => {
       const members = list.content.filter((row) => row.businessEmail === email);

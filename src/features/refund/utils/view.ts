@@ -29,7 +29,7 @@ export const isAccountWaiting = ({ transfer, status }: RefundDetail) =>
 export function refundSteps(detail: RefundDetail) {
   const { status, method } = detail;
   if (status === "VOID") {
-    return { steps: ["환불 대기", "환불 거절"], current: 1, isClosed: true };
+    return { steps: ["환불 대기", "환불 거절"], current: 1 };
   }
   if (method === "BANK_TRANSFER") {
     return {

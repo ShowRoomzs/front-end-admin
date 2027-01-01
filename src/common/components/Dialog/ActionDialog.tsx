@@ -153,9 +153,23 @@ export function DialogHint(props: {
   );
 }
 
+/** 시안 `.modal .sm0` — 무엇을 처리하는지 적는 회색 칸 */
+export function DialogSummary(props: { children: ReactNode }) {
+  return (
+    <div className="mt-2.5 break-keep rounded-[6px] bg-sz-n-100 px-3 py-2.5 text-[12px] leading-[1.7] text-sz-n-700">
+      {props.children}
+    </div>
+  );
+}
+
 /** 시안 `.mwarn` — 꼭 알아야 할 결과. 피해가 생기면 `isDanger`(붉은 바탕), 알려 주는 말이면 회색 */
-export function DialogBox(props: { isDanger?: boolean; children: ReactNode }) {
-  const { isDanger = false, children } = props;
+export function DialogBox(props: {
+  isDanger?: boolean;
+  /** 붉은 칸 앞의 세모 그림 */
+  hasIcon?: boolean;
+  children: ReactNode;
+}) {
+  const { isDanger = false, hasIcon = isDanger, children } = props;
   return (
     <div
       className={cn(
@@ -165,7 +179,7 @@ export function DialogBox(props: { isDanger?: boolean; children: ReactNode }) {
           : "bg-sz-n-100 text-sz-n-700"
       )}
     >
-      {isDanger && (
+      {hasIcon && (
         <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       )}
       <div className="min-w-0">{children}</div>

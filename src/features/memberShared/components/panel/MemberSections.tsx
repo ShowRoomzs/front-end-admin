@@ -13,6 +13,7 @@ import {
   PANEL_BTN_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
 import { formatEventTime } from "@/common/utils/dueText";
+import { Highlight } from "@/features/consumer/components/Highlight";
 import { ApprovalDue } from "@/features/memberShared/components/panel/MemberTasks";
 import type { SanctionTerm } from "@/features/memberShared/types";
 import {
@@ -210,12 +211,15 @@ export function ContactSection(props: {
   name: string | null;
   lastLoginAt: string | null;
   phone: string | null;
+  /** 번호로 찾았으면 맞은 숫자를 파랗게 */
+  keyword?: string;
   /** 가운데를 가린 값이면 복사해도 쓸 수 없어 [복사]를 두지 않는다 */
   isMasked?: boolean;
   email: string | null;
   children?: ReactNode;
 }) {
   const { title, name, lastLoginAt, phone, isMasked, email, children } = props;
+  const { keyword = "" } = props;
 
   return (
     <PanelSection title={title}>
@@ -230,7 +234,9 @@ export function ContactSection(props: {
         </span>
         {phone && (
           <span>
-            <b className="text-[16px] font-semibold tabular-nums">{phone}</b>
+            <b className="text-[16px] font-semibold tabular-nums">
+              <Highlight text={phone} keyword={keyword} />
+            </b>
             {!isMasked && <CopyButton text={phone} />}
           </span>
         )}

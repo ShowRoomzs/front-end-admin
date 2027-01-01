@@ -27,10 +27,43 @@ function hiddenNote(detail: Detail): string | null {
     : null;
 }
 
+interface Chunk extends PostPart {
+  /** 한 문장이 두 문단에 걸치면 설명은 마지막 조각에만 적는다 */
+  isEnd: boolean;
+}
+
+/** 빈 줄을 경계로 문단을 나눈다. 줄바꿈이 두 조각에 나뉘어 붙어 있어도 이어서 센다 */
+function toParagraphs(parts: Array<PostPart>): Array<Array<Chunk>> {
+  const paragraphs: Array<Array<Chunk>> = [[]];
+  let breaks = 0;
+  parts.forEach((part) => {
+    const lines = part.text.split("\n");
+    const lastLine = lines.map((line) => !!line.trim()).lastIndexOf(true);
+    lines.forEach((line, index) => {
+      if (index > 0) breaks += 1;
+      if (!line.trim()) return;
+      if (breaks > 1) paragraphs.push([]);
+      const current = paragraphs[paragraphs.length - 1];
+      // 지운 문장의 설명은 이미 한 줄을 차지한다
+      const isNewLine =
+        breaks === 1 &&
+        current.length > 0 &&
+        current.at(-1)?.kind !== "removed";
+      current.push({
+        ...part,
+        text: isNewLine ? `\n${line}` : line,
+        isEnd: index === lastLine,
+      });
+      breaks = 0;
+    });
+  });
+  return paragraphs.filter((chunks) => chunks.length > 0);
+}
+
 /** 지운 문장은 취소선과 언제 지웠는지, 새 문장은 파란 바탕 */
-function ChangedText(props: { parts: Array<PostPart>; hiddenAt?: string }) {
-  const { parts, hiddenAt } = props;
-  return parts.map(({ text, kind, removedAt }, index) => {
+function ChangedText(props: { chunks: Array<Chunk>; hiddenAt?: string }) {
+  const { chunks, hiddenAt } = props;
+  return chunks.map(({ text, kind, removedAt, isEnd }, index) => {
     if (kind === "same") return text;
     if (kind === "added") {
       return (
@@ -45,11 +78,13 @@ function ChangedText(props: { parts: Array<PostPart>; hiddenAt?: string }) {
     return (
       <span key={index}>
         <del className="text-sz-n-500">{text.trimEnd()}</del>
-        <small className="block text-[12px] leading-[18px] text-sz-n-600">
-          {hiddenAt
-            ? `${monthDayTime(hiddenAt)}에 노출을 중지할 때 있던 문장`
-            : `${removedAt ? `${monthDayTime(removedAt)}에 ` : ""}인플루언서가 지웠습니다`}
-        </small>
+        {isEnd && (
+          <small className="mb-2.5 block text-[12px] leading-[18px] text-sz-n-600">
+            {hiddenAt
+              ? `${monthDayTime(hiddenAt)}에 노출을 중지한 문장`
+              : `${removedAt ? `${monthDayTime(removedAt)}에 ` : ""}인플루언서가 지웠습니다`}
+          </small>
+        )}
       </span>
     );
   });
@@ -69,9 +104,14 @@ export default function PostPaper({ detail }: { detail: Detail }) {
     groupBuy.groupBuyId,
     basis !== null
   );
-  const parts = useMemo(
-    () => basis && revisions && postChange(revisions, basis),
-    [basis, revisions]
+  const paragraphs = useMemo(
+    () =>
+      toParagraphs(
+        (basis && revisions && postChange(revisions, basis)) || [
+          { text: post.content ?? "", kind: "same" },
+        ]
+      ),
+    [basis, revisions, post.content]
   );
   const note = hiddenNote(detail);
 
@@ -106,17 +146,19 @@ export default function PostPaper({ detail }: { detail: Detail }) {
             <h2 className="mb-2.5 mt-2 text-[17px] font-semibold leading-[25px] text-sz-n-900">
               {post.title}
             </h2>
-            <div className="whitespace-pre-line text-[14px] leading-[23px] text-sz-n-700 [overflow-wrap:anywhere]">
-              {parts ? (
-                <ChangedText
-                  parts={parts}
-                  hiddenAt={
-                    basis === "hiddenBasis" ? post.hidden?.hiddenAt : undefined
-                  }
-                />
-              ) : (
-                post.content
-              )}
+            <div className="whitespace-pre-line text-[14px] leading-[23px] text-[#2b2d33] [overflow-wrap:anywhere]">
+              {paragraphs.map((chunks, index) => (
+                <p key={index} className="mb-2">
+                  <ChangedText
+                    chunks={chunks}
+                    hiddenAt={
+                      basis === "hiddenBasis"
+                        ? post.hidden?.hiddenAt
+                        : undefined
+                    }
+                  />
+                </p>
+              ))}
             </div>
             <ul className="mt-4 border-t border-sz-n-200">
               {items.map((item, index) => (

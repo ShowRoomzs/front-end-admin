@@ -1,6 +1,7 @@
 import {
   ActionDialog,
   DialogBox,
+  DialogSummary,
   DialogLabel,
   DialogSelect,
   DialogTextarea,
@@ -186,7 +187,7 @@ export function MemberSuspendModal(
       <p>
         <b>{name}</b>의 계정 이용을 정지합니다.
       </p>
-      {summary && <DialogBox>{summary}</DialogBox>}
+      {summary && <DialogSummary>{summary}</DialogSummary>}
       <ReasonSelect
         label="정지 사유"
         reasons={reasons}
@@ -278,7 +279,7 @@ export function MemberReleaseModal(
       <p>
         <b>{name}</b>의 이용 정지를 해제합니다.
       </p>
-      {summary && <DialogBox>{summary}</DialogBox>}
+      {summary && <DialogSummary>{summary}</DialogSummary>}
       <ReasonSelect
         label="해제 사유"
         reasons={reasons}
@@ -327,14 +328,16 @@ export function MemberApproveModal(
       <p>
         <b>{name}</b>의 탈퇴를 승인합니다.
       </p>
-      <DialogBox>
+      <DialogSummary>
         신청 {eventDateTime(requestedAt)} · 승인 기한{" "}
-        <ApprovalDue dueAt={dueAt} />
+        <ApprovalDue dueAt={dueAt} isPlain />
         <br />
         {conditions.map((item) => `${item.label} ${item.count}건`).join(" · ")}
+      </DialogSummary>
+      {notice && <DialogSummary>{notice}</DialogSummary>}
+      <DialogBox isDanger hasIcon={false}>
+        {warning}
       </DialogBox>
-      {notice && <DialogBox>{notice}</DialogBox>}
-      <DialogBox isDanger>{warning}</DialogBox>
     </ActionDialog>
   );
 }

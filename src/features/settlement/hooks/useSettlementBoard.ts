@@ -61,31 +61,21 @@ async function fetchBoard(): Promise<SettlementBoard> {
   const todos = await fetchPages((page) =>
     adminSettlementService.getTodos({ page, size: SERVER_PAGE_SIZE })
   );
-  const all = await fetchAll(adminSettlementService.getSettlementList, {
-    sort: "SCHEDULE_DESC",
-  });
-  // 지급 실패는 오래돼도 빠지면 안 되므로 따로 받아 합친다
-  const failed = await adminSettlementService.getSettlementList({
-    ...BASE_PARAMS,
-    tab: "PAYOUT_FAILED",
-  });
-  const evidence = await fetchAll(adminSettlementService.getEvidenceList);
+  const upcoming = await adminSettlementService.getUpcoming();
+  const paid = await fetchPages((page) =>
+    adminSettlementService.getPaid({ page, size: SERVER_PAGE_SIZE })
+  );
   const clawbacks = await fetchAll(adminSettlementService.getClawbackList);
   const overdue = await fetchAll(
     adminSettlementService.getCashReceiptOverdueList
   );
-  const known = new Set(all.content.map((row) => row.settlementId));
   return {
     todos: todos.content,
-    settlements: [
-      ...all.content,
-      ...failed.content.filter((row) => !known.has(row.settlementId)),
-    ],
-    evidence: evidence.content,
+    upcoming: upcoming.groups,
+    paid: paid.content,
     clawbacks: clawbacks.content,
     overdueReceipts: overdue.content,
-    undeliveredAmount: failed.toolbar?.undeliveredAmount ?? 0,
-    isTruncated: all.isTruncated,
+    isTruncated: paid.isTruncated,
   };
 }
 

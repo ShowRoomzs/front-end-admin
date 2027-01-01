@@ -67,8 +67,7 @@ export default function NoticePage() {
         <PanelSearch
           key={keyword}
           keyword={keyword}
-          // 본문 검색은 서버를 기다린다(AJ-35 ④)
-          placeholder="제목 검색"
+          placeholder="제목 · 본문 검색"
           ariaLabel="공지 검색"
           onSearch={(next) =>
             guard(() => {

@@ -1,29 +1,31 @@
 import type { SettlementView } from "@/features/settlement/constants/params";
-import { STATUS_TEXT } from "@/features/settlement/constants/params";
+import {
+  STATUS_TEXT,
+  TAX_INVOICE_UNVERIFIED,
+} from "@/features/settlement/constants/params";
 import type {
   CashReceiptOverdueItem,
   ClawbackListItem,
   ClawbackRowStatus,
-  EvidenceListItem,
+  PaidItem,
+  PayoutStatus,
   SettlementDetail,
-  SettlementListItem,
   SettlementTodo,
   SettlementTodoKind,
+  SettlementUpcoming,
+  UpcomingItem,
 } from "@/features/settlement/types";
 import { kst, md, won } from "@/features/settlement/utils/format";
-import { isInvoiceOpen } from "@/features/settlement/utils/view";
 import { todayInKst, type DueUnit } from "@/common/utils/dueText";
 
 /** 목록 한 화면이 쓰는 값 — 차례로 받아 모은다 */
 export interface SettlementBoard {
   todos: Array<SettlementTodo>;
-  settlements: Array<SettlementListItem>;
-  evidence: Array<EvidenceListItem>;
+  upcoming: SettlementUpcoming["groups"];
+  paid: Array<PaidItem>;
   clawbacks: Array<ClawbackListItem>;
   overdueReceipts: Array<CashReceiptOverdueItem>;
-  /** 지급 실패로 못 보낸 금액의 합 */
-  undeliveredAmount: number;
-  /** 정산이 너무 많아 최근 것까지만 받았다 */
+  /** 지급한 정산이 너무 많아 최근 것까지만 받았다 */
   isTruncated: boolean;
 }
 
@@ -68,132 +70,117 @@ export function isRetryOver(detail: SettlementDetail | undefined): boolean {
 // ── 지급할 정산 ──────────────────────────────────────
 
 export interface PayableRow {
-  row: SettlementListItem;
+  row: UpcomingItem;
   /** 「지금」 */
   text: string;
   /** 「다음에 일어날 일」 */
   next: string;
-  groupKey: string;
-  groupTitle: string;
+  isFailed: boolean;
+  /** 합의 기한이 오늘 */
+  isNear: boolean;
+  /** 이 묶음의 날짜에 보낼 금액 */
+  amount: number;
+  /** 지급일 — 정해지지 않았으면 빈 글자 */
+  payDate: string;
 }
 
-const UNDECIDED = "z-undecided";
-const BEFORE_CONFIRM = "y-before";
+const SETTLED: ReadonlyArray<PayoutStatus> = ["PAID", "NOT_APPLICABLE"];
 
-/**
- * 지급일이 정해진 것부터 날짜로 묶는다. 확정 전 정산의 지급일은 서버 목록에 없어 「확정 전」으로,
- * 세금계산서를 기다리거나 지급에 실패한 것은 「지급일 미정」으로 모은다.
- */
-export function buildPayables(board: SettlementBoard): Array<PayableRow> {
+/** 매일 지급하는 시각(서버 settlement.payout-hour) */
+export const PAYOUT_TIME = "10:00";
+
+/** 지급일별 묶음(서버)을 줄로 편다 — 브랜드와 인플루언서의 지급일이 다르면 두 묶음에 나온다 */
+export function buildPayables(
+  board: SettlementBoard,
+  /** 「3영업일」 */
+  payoutDays: string
+): Array<PayableRow> {
   const today = todayInKst().format("YYYY-MM-DD");
-  const invoiceOf = new Map(
-    board.evidence
-      .filter(
-        (row) => row.type === "CREATOR_TAX_INVOICE" && isInvoiceOpen(row.status)
-      )
-      .map((row) => [row.settlementId, row.status])
+  // 제출한 세금계산서는 「처리할 일」에 확인할 것으로 나온다
+  const submitted = new Set(
+    board.todos
+      .filter(({ kind }) => kind === "TAX_INVOICE_VERIFY")
+      .map(({ settlementId }) => settlementId)
   );
-
-  const rows = board.settlements
-    .filter((row) => row.status !== "PAID")
-    .map((row): PayableRow => {
-      const text = STATUS_TEXT[row.status];
-      const due = row.scheduleAt ? md(row.scheduleAt) : null;
+  return board.upcoming.flatMap((group) =>
+    group.items.map((row): PayableRow => {
+      const sides = [row.brand, row.creator].filter(
+        (side) =>
+          !SETTLED.includes(side.status) &&
+          side.amount > 0 &&
+          side.payDate === group.payDate
+      );
+      const base = {
+        row,
+        text: STATUS_TEXT[row.status],
+        next: "—",
+        isFailed: false,
+        isNear: false,
+        amount: sides.reduce((sum, side) => sum + side.amount, 0),
+        payDate: group.payDate ?? "",
+      };
       if (row.status === "REVIEWING") {
+        const due = row.reviewDueAt && kst(row.reviewDueAt);
         return {
-          row,
-          text,
+          ...base,
           next: due
-            ? `${due}까지 조정 요청이 없으면 확정`
+            ? `${due.format("MM.DD")}까지 조정 요청이 없으면 ${due.add(1, "day").format("MM.DD")} 확정`
             : "조정 요청이 없으면 확정",
-          groupKey: BEFORE_CONFIRM,
-          groupTitle: "확정 전",
         };
       }
       if (row.status === "ADJUSTING") {
+        const due = row.agreementDueAt && kst(row.agreementDueAt);
         return {
-          row,
-          text,
-          next: `${due ? `${due}까지 ` : ""}합의가 없으면 원래 금액으로 확정`,
-          groupKey: BEFORE_CONFIRM,
-          groupTitle: "확정 전",
+          ...base,
+          next: `${due ? `${due.format("MM.DD")}까지 ` : ""}합의가 없으면 원래 금액으로 확정`,
+          isNear: !!due && due.format("YYYY-MM-DD") === today,
         };
       }
-      if (row.status === "PAYOUT_FAILED") {
+      if (sides.some(({ status }) => status === "FAILED")) {
         return {
-          row,
-          text,
+          ...base,
+          text: "지급 실패",
           next: "운영자가 다시 보내야 지급",
-          groupKey: UNDECIDED,
-          groupTitle: "지급일 미정",
+          isFailed: true,
         };
       }
-      const dueDate = row.scheduleAt
-        ? kst(row.scheduleAt).format("YYYY-MM-DD")
-        : null;
-      const invoice = invoiceOf.get(row.settlementId);
-      const invoiceText =
-        invoice === "SUBMITTED"
-          ? "세금계산서 확인 전"
-          : invoice === "REJECTED"
-            ? "세금계산서 다시 받는 중"
-            : invoice && "세금계산서 제출 전";
-      // 예정일이 지났는데 남아 있으면 브랜드는 지급했고 인플루언서만 세금계산서를 기다린다
-      if (invoiceText && (!dueDate || dueDate < today)) {
+      const blocked = sides.find(({ status }) => status === "BLOCKED");
+      if (blocked?.blockReason === TAX_INVOICE_UNVERIFIED) {
+        return submitted.has(row.settlementId)
+          ? {
+              ...base,
+              text: "세금계산서 확인 전",
+              next: `승인하면 ${payoutDays} 뒤 지급`,
+            }
+          : {
+              ...base,
+              text: "세금계산서 제출 전",
+              next: "인플루언서가 제출하면 확인",
+            };
+      }
+      if (blocked) {
         return {
-          row,
-          text: invoiceText,
-          next: "세금계산서를 승인하면 인플루언서에게 지급",
-          groupKey: UNDECIDED,
-          groupTitle: "지급일 미정",
+          ...base,
+          text: "지급 멈춤",
+          next: blocked.blockReasonLabel ?? "—",
         };
       }
       return {
-        row,
-        text: invoiceText || text,
-        next: invoiceText
-          ? `${due}에 브랜드 지급 · 인플루언서는 승인 뒤`
-          : due
-            ? `${due}에 자동으로 지급`
-            : "—",
-        groupKey: dueDate ?? UNDECIDED,
-        groupTitle: due ?? "지급일 미정",
+        ...base,
+        text: STATUS_TEXT.PAYOUT_SCHEDULED,
+        next: group.payDate
+          ? `${md(group.payDate)} ${PAYOUT_TIME}에 자동으로 지급`
+          : "—",
       };
-    });
-
-  return rows.sort(
-    (a, b) =>
-      a.groupKey.localeCompare(b.groupKey) ||
-      (a.row.scheduleAt ?? "").localeCompare(b.row.scheduleAt ?? "")
+    })
   );
 }
 
 /** 묶음 머리 오른쪽 — 「보낼 금액 5,803,360원」 */
-export function payableGroupSum(
-  group: Array<PayableRow>,
-  /** 지급 실패로 못 보낸 금액. 브랜드로 좁혀 알 수 없으면 `null` */
-  undeliveredAmount: number | null
-): { label: string; amount: string } | null {
-  if (group[0].groupKey !== UNDECIDED) {
-    return {
-      label: "보낼 금액",
-      amount: won(
-        group.reduce(
-          (sum, { row }) =>
-            sum + row.brandPayoutAmount + row.creatorPayoutAmount,
-          0
-        )
-      ),
-    };
-  }
-  const hasFailed = group.some(({ row }) => row.status === "PAYOUT_FAILED");
-  if (hasFailed && undeliveredAmount === null) return null;
-  const waiting = group
-    .filter(({ row }) => row.status !== "PAYOUT_FAILED")
-    .reduce((sum, { row }) => sum + row.creatorPayoutAmount, 0);
+export function payableGroupSum(group: Array<PayableRow>) {
   return {
-    label: "못 보낸 금액",
-    amount: won(waiting + (hasFailed ? (undeliveredAmount ?? 0) : 0)),
+    label: group[0].payDate ? "보낼 금액" : "못 보낸 금액",
+    amount: won(group.reduce((sum, { amount }) => sum + amount, 0)),
   };
 }
 
@@ -248,15 +235,9 @@ export function clawbackNext(row: ClawbackListItem): string {
 
 // ── 지급 내역 ────────────────────────────────────────
 
-export function buildPaid(board: SettlementBoard): Array<SettlementListItem> {
-  return board.settlements
-    .filter((row) => row.status === "PAID")
-    .sort((a, b) => (b.scheduleAt ?? "").localeCompare(a.scheduleAt ?? ""));
-}
-
 /** 지급한 달 `YYYY-MM` */
-export function paidMonth(row: SettlementListItem): string {
-  return row.scheduleAt ? kst(row.scheduleAt).format("YYYY-MM") : "";
+export function paidMonth(row: PaidItem): string {
+  return kst(row.paidAt).format("YYYY-MM");
 }
 
 export type SettlementCounts = Record<SettlementView, number>;

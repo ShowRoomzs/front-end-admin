@@ -51,6 +51,9 @@ const Note = (props: { children: ReactNode }) => (
   </p>
 );
 
+/** 사유 이름 앞에 붙는 묶음 — 상세에서는 「효과 단정」만 적는다 */
+const AD_LAW_PREFIX = "표시광고법 위반 문구 · ";
+
 const orDash = (text: string | null | undefined) => text || "–";
 
 const TaskDueLabel = ({ detail }: DetailProps) => (
@@ -103,7 +106,7 @@ function RequestStatus({ detail }: DetailProps) {
     isSuspend &&
       basis?.productInquiries &&
       `상품 문의 ${count(basis.productInquiries.count)}건`,
-    basis?.soldOutInquiriesSinceRequest != null &&
+    !!basis?.soldOutInquiriesSinceRequest &&
       `재입고 문의 ${count(basis.soldOutInquiriesSinceRequest)}건`
   );
   return (
@@ -150,7 +153,10 @@ function HiddenStatus({ detail }: DetailProps) {
           </>
         )}
         <KvRow label="중지 사유">
-          {labelOf(HIDE_REASON_OPTIONS, hidden.code) ??
+          {labelOf(HIDE_REASON_OPTIONS, hidden.code)?.replace(
+            AD_LAW_PREFIX,
+            ""
+          ) ??
             hidden.label ??
             hidden.code}
         </KvRow>
@@ -199,10 +205,7 @@ function NoticeStatus(
             </KvRow>
             {appeal && (
               <KvRow label="제출">
-                {joinDot(
-                  monthDayTime(appeal.submittedAt),
-                  appeal.submittedByName ?? detail.brand.name
-                )}
+                {joinDot(monthDayTime(appeal.submittedAt), detail.brand.name)}
               </KvRow>
             )}
           </KvList>
@@ -235,9 +238,11 @@ function NoticeStatus(
             {joinDot(monthDayTime(notice.noticedAt), notice.noticedByName)}
           </KvRow>
           {!isTask && executeAt}
-          <KvRow label="의견 제출 기한">
-            {monthDayTime(notice.appealDeadlineAt)}
-          </KvRow>
+          {!appeal && (
+            <KvRow label="의견 제출 기한">
+              {monthDayTime(notice.appealDeadlineAt)}
+            </KvRow>
+          )}
         </KvList>
       </PanelSection>
       {!isTask && (
@@ -306,9 +311,6 @@ function TerminationRequest({ detail }: DetailProps) {
             monthDayTime(request.requestedAt)
           )}
         </KvRow>
-        <KvRow label="처리 기한">
-          <DueText dueAt={request.dueAt} unit="business" isFull />
-        </KvRow>
       </KvList>
       <Note>
         해지는 계약 관리에서 처리합니다. 해지되면 이 공구도 종료되고, 반려하면{" "}
@@ -361,7 +363,8 @@ const GATES = {
 } as const;
 
 function Readiness({ detail }: DetailProps) {
-  if (!detail.readiness) return null;
+  // 반려한 뒤에는 「반려 사유」가 다음 할 일을 말해 준다
+  if (!detail.readiness || detail.post.status === "REJECTED") return null;
   // 승인할 차례면 승인 버튼이 있으므로 적지 않는다
   const gates = detail.readiness.gates.filter(
     ({ key, done }) => key !== "OPEN_APPROVED" || done
@@ -411,12 +414,15 @@ function EndedStatus({ detail }: DetailProps) {
             )}
           </KvRow>
           <KvRow label="판매 금액">{formatKRW(salesAmount(detail))}</KvRow>
-          <KvRow label="상태">{orDash(settlement?.stageLabel)}</KvRow>
-          {detail.groupBuy.settledAt && (
-            <KvRow label="정산 완료">
-              {monthDayTime(detail.groupBuy.settledAt)}
-            </KvRow>
-          )}
+          <KvRow label="상태">
+            {orDash(
+              joinDot(
+                settlement?.stageLabel,
+                detail.groupBuy.settledAt &&
+                  parseServerDateTime(detail.groupBuy.settledAt).format("MM.DD")
+              )
+            )}
+          </KvRow>
         </KvList>
       </PanelSection>
     );
@@ -450,7 +456,12 @@ function EndedStatus({ detail }: DetailProps) {
                 )}
               </KvRow>
             </KvList>
-            <Note>남은 주문이 모두 완료되면 정산 관리로 넘어갑니다.</Note>
+            <Note>
+              남은 주문이 모두 완료되면 정산 관리로 넘어갑니다.
+              {settlement?.watch &&
+                !settlement.watch.reached &&
+                ` ${parseServerDateTime(settlement.watch.dueAt).format("MM.DD")}에도 남아 있으면 운영팀에 알림이 옵니다.`}
+            </Note>
           </>
         ) : (
           <p className="text-[13px] leading-5 text-sz-n-600">

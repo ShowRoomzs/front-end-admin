@@ -30,6 +30,7 @@ import {
 } from "@/features/post/utils/postText";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 function Section(props: { title: string; children: ReactNode }) {
   return (
@@ -61,12 +62,15 @@ export function ReportList(props: { reports: Array<AdminPostReport> }) {
             {report.reporterUserId && (
               <>
                 {" · "}
-                <PanelLink
+                {/* 시안 `.gi small a` — 글자처럼 두고, 올리면 파랑과 밑줄 */}
+                <Link
                   to={`/member/list/${report.reporterUserId}`}
-                  isNewTab
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sz-n-700 hover:text-sz-accent-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sz-accent-500"
                 >
                   {report.reporterMaskedName ?? "소비자"}
-                </PanelLink>
+                </Link>
               </>
             )}
           </p>

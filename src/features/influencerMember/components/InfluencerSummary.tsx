@@ -31,17 +31,23 @@ import { useMemberGroupBuys } from "@/features/memberShared/hooks/useMemberRelat
 import { eventDate, won } from "@/features/memberShared/utils/format";
 import { Link, useLocation } from "react-router-dom";
 
-const BUSINESS_TEXT = { BUSINESS: "사업자", INDIVIDUAL: "비사업자" };
+/** 「일반과세자」 · 「간이과세자」 · 「비사업자」 — 과세유형을 아직 모르면 「사업자」 */
+function businessText({ business }: AdminCreatorDetail) {
+  const { businessType, taxType } = business;
+  if (businessType === "INDIVIDUAL") return "비사업자";
+  if (taxType) return taxType === "GENERAL" ? "일반과세자" : "간이과세자";
+  return businessType === "BUSINESS" ? "사업자" : null;
+}
 
 /** 인플루언서 목록의 오른쪽 요약(시안 16 rev.12 · 420px) */
 export function InfluencerSummary(props: {
   detail: AdminCreatorDetail;
+  keyword: string;
   onOpen: (kind: InfluencerModalKind) => void;
 }) {
-  const { detail, onOpen } = props;
+  const { detail, keyword, onOpen } = props;
   const { search } = useLocation();
   const { creatorId, basic } = detail;
-  const { businessType } = detail.business;
 
   const name = creatorName(detail);
   const status = creatorStatus(detail);
@@ -63,7 +69,7 @@ export function InfluencerSummary(props: {
         meta={
           <>
             <MemberStatusText status={status} isStrong />
-            {[detail.memberNo, businessType && BUSINESS_TEXT[businessType]]
+            {[detail.memberNo, businessText(detail)]
               .filter(Boolean)
               .map((text) => ` · ${text}`)}
           </>
@@ -83,7 +89,9 @@ export function InfluencerSummary(props: {
           detail={detail}
           connectedCount={operations?.connectedBrandCount}
         />
-        {!isWithdrawn && <InfluencerContact detail={detail} />}
+        {!isWithdrawn && (
+          <InfluencerContact detail={detail} keyword={keyword} />
+        )}
         {(!isWithdrawn || memoTotal > 0) && (
           <MemoSection
             memos={memos.data?.content ?? []}

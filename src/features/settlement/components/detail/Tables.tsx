@@ -15,6 +15,10 @@ import {
   INFLUENCER_DETAIL_PATH,
 } from "@/features/settlement/constants/params";
 import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params";
+import { usePayoutDate } from "@/features/settlement/hooks/usePayoutDate";
+import { toKstDate } from "@/common/utils/dueText";
+import { columnWidth } from "@/common/components/Panel/columnWidth";
+import { parseServerDateTime } from "@/common/utils/formatDate";
 import type {
   Payout,
   SettlementDetail,
@@ -40,6 +44,8 @@ interface Cell {
   key: string;
   header: string;
   width?: number;
+  /** 창 폭 1280에서의 폭 */
+  narrowWidth?: number;
   isRight?: boolean;
 }
 
@@ -58,7 +64,7 @@ function MiniTable(props: {
     <table className="w-full table-fixed text-[12px] text-sz-n-900">
       <colgroup>
         {cells.map((cell) => (
-          <col key={cell.key} style={{ width: cell.width }} />
+          <col key={cell.key} style={{ width: columnWidth(cell) }} />
         ))}
       </colgroup>
       <thead>
@@ -141,6 +147,19 @@ function payoutState(row: Payout, detail: SettlementDetail): ReactNode {
   return row.dueDate ? `${md(row.dueDate)} 예정` : "지급일 미정";
 }
 
+const PAYOUT_CELLS: Array<Cell> = [
+  { key: "payee", header: "받는 곳", width: 190, narrowWidth: 137 },
+  {
+    key: "amount",
+    header: "금액",
+    width: 120,
+    narrowWidth: 113,
+    isRight: true,
+  },
+  { key: "account", header: "계좌" },
+  { key: "state", header: "지급일", width: 170, narrowWidth: 132 },
+];
+
 export function PayoutSection(props: {
   detail: SettlementDetail;
   isRevealed: boolean;
@@ -149,6 +168,15 @@ export function PayoutSection(props: {
 }) {
   const { detail, isRevealed, onToggleAccount } = props;
   const { payouts } = detail;
+  const payoutDate = usePayoutDate();
+  const decideAt =
+    detail.status === "ADJUSTING"
+      ? detail.adjustment?.deadlineAt
+      : detail.rail.reviewDueAt;
+  // 확정 전 — 조정 · 환불이 없을 때의 예정일
+  const expectedDate = decideAt
+    ? payoutDate(toKstDate(parseServerDateTime(decideAt)).add(1, "day"))
+    : null;
   const rows = (payouts?.rows ?? []).filter(
     (row) => row.payee !== "PLATFORM" || row.amount !== 0
   );
@@ -170,15 +198,39 @@ export function PayoutSection(props: {
       }
     >
       {rows.length === 0 ? (
-        <Quiet>금액이 확정되면 받는 계좌와 지급일이 정해집니다</Quiet>
+        <MiniTable
+          cells={PAYOUT_CELLS}
+          rows={[
+            {
+              key: 0,
+              name: detail.overview.brandName,
+              kind: "브랜드",
+              amount: detail.rail.brandPayoutAmount,
+            },
+            {
+              key: 1,
+              name: detail.overview.showroomName,
+              kind: "인플루언서",
+              amount: detail.rail.creatorPayoutAmount,
+            },
+          ].map(({ key, name, kind, amount }) => ({
+            key,
+            values: {
+              payee: (
+                <>
+                  {name}
+                  {small(kind)}
+                </>
+              ),
+              amount: won(amount),
+              account: "확정할 때 등록된 계좌",
+              state: expectedDate ? `${expectedDate} 예정` : "지급일 미정",
+            },
+          }))}
+        />
       ) : (
         <MiniTable
-          cells={[
-            { key: "payee", header: "받는 곳" },
-            { key: "amount", header: "금액", width: 122, isRight: true },
-            { key: "account", header: "계좌", width: 172 },
-            { key: "state", header: "지급일", width: 158 },
-          ]}
+          cells={PAYOUT_CELLS}
           rows={rows.map((row) => ({
             key: row.payoutId,
             values: {
@@ -192,12 +244,7 @@ export function PayoutSection(props: {
               account:
                 accountText(row, isRevealed) ??
                 (row.payee === "PLATFORM" ? "쇼룸즈 계좌" : "등록한 계좌 없음"),
-              state: (
-                <>
-                  {payoutState(row, detail)}
-                  {row.attempt > 0 && small(`다시 보냄 ${row.attempt}번`)}
-                </>
-              ),
+              state: payoutState(row, detail),
             },
           }))}
         />
@@ -217,12 +264,6 @@ const PAYEE_TEXT: Record<Payout["payee"], string> = {
   PLATFORM: "플랫폼 수수료 · 부가세",
 };
 
-function Quiet(props: { children: ReactNode }) {
-  return (
-    <p className="text-[12px] leading-5 text-sz-n-600">{props.children}</p>
-  );
-}
-
 // ── 증빙 ─────────────────────────────────────────────
 
 /** 발행하는 쪽 → 받는 쪽 */
@@ -234,26 +275,78 @@ function documentParties(doc: TaxDocument, detail: SettlementDetail) {
     : [showroomName, brandName];
 }
 
+const EVIDENCE_CELLS: Array<Cell> = [
+  { key: "name", header: "서류", width: 132, narrowWidth: 99 },
+  { key: "from", header: "발행하는 쪽" },
+  { key: "to", header: "받는 쪽" },
+  {
+    key: "amount",
+    header: "금액",
+    width: 120,
+    narrowWidth: 121,
+    isRight: true,
+  },
+  { key: "state", header: "지금", width: 170, narrowWidth: 144 },
+  { key: "view", header: "", width: 32, narrowWidth: 24, isRight: true },
+];
+
+/** 금액을 확정하기 전 — 확정한 뒤 만들 서류(서버는 확정할 때 만든다) */
+function expectedDocuments({ overview, breakdown, rail }: SettlementDetail) {
+  const { brandName, showroomName, creatorBusinessType } = overview;
+  const { creator, brand } = breakdown;
+  const isReceipt = creator.evidenceType === "CASH_RECEIPT";
+  const creatorRow =
+    creatorBusinessType === "BUSINESS"
+      ? {
+          name: isReceipt ? "현금영수증" : "세금계산서",
+          from: showroomName,
+          to: brandName,
+          amount: won(rail.creatorPayoutAmount),
+          state: isReceipt
+            ? "지급한 날 발급 · 5일 안에 제출"
+            : "금액이 확정되면 제출",
+        }
+      : {
+          name: "원천징수영수증",
+          from: brandName,
+          to: showroomName,
+          amount: won(creator.withholding?.amount ?? 0),
+          state: "지급하면 자동 발급",
+        };
+  return [
+    creatorRow,
+    {
+      name: "수수료 세금계산서",
+      from: "쇼룸즈",
+      to: brandName,
+      amount: won(brand.pgFee.amount + brand.platformFee.amount),
+      state: "금액이 확정되면 발행",
+    },
+  ];
+}
+
 export function EvidenceSection(props: {
   detail: SettlementDetail;
   onView: (document: TaxDocument) => void;
 }) {
   const { detail, onView } = props;
   const docs = detail.taxDocuments;
+  const rejectedAt = detail.history.find(
+    (row) => row.eventType === "TAX_INVOICE_REJECTED"
+  )?.occurredAt;
   return (
     <DetailSection title="증빙">
       {docs.length === 0 ? (
-        <Quiet>금액이 확정되면 필요한 서류가 나옵니다</Quiet>
+        <MiniTable
+          cells={EVIDENCE_CELLS}
+          rows={expectedDocuments(detail).map((values, key) => ({
+            key,
+            values,
+          }))}
+        />
       ) : (
         <MiniTable
-          cells={[
-            { key: "name", header: "서류" },
-            { key: "from", header: "발행하는 쪽", width: 96 },
-            { key: "to", header: "받는 쪽", width: 96 },
-            { key: "amount", header: "금액", width: 112, isRight: true },
-            { key: "state", header: "지금", width: 132 },
-            { key: "view", header: "", width: 32 },
-          ]}
+          cells={EVIDENCE_CELLS}
           rows={docs.map((doc) => {
             const [from, to] = documentParties(doc, detail);
             return {
@@ -268,7 +361,7 @@ export function EvidenceSection(props: {
                     : won(doc.totalAmount),
                 state: (
                   <span className={cn(doc.submitOverdue && TEXT_OVER)}>
-                    {documentStateText(doc)}
+                    {documentStateText(doc, rejectedAt)}
                   </span>
                 ),
                 // 원천징수영수증에는 주민등록번호가 있어 열지 않는다(결정 7-41)
@@ -303,12 +396,16 @@ export function OrderSection(props: {
   return (
     <DetailSection
       title={`주문 ${items.total.toLocaleString()}건`}
-      note={actions.canDownloadStatement ? undefined : "엑셀은 금액이 확정되면"}
       action={
         <button
           type="button"
           className={PANEL_BTN_SM}
           disabled={!actions.canDownloadStatement || isDownloading}
+          title={
+            actions.canDownloadStatement
+              ? undefined
+              : "금액이 확정되면 받을 수 있습니다"
+          }
           onClick={onDownload}
         >
           정산 명세 엑셀
@@ -317,12 +414,18 @@ export function OrderSection(props: {
     >
       <MiniTable
         cells={[
-          { key: "number", header: "최근 주문", width: 114 },
-          { key: "consumer", header: "소비자", width: 64 },
+          { key: "number", header: "최근 주문", width: 122 },
+          { key: "consumer", header: "소비자", width: 80, narrowWidth: 54 },
           { key: "product", header: "상품" },
-          { key: "state", header: "상태", width: 80 },
-          { key: "paid", header: "결제 금액", width: 104, isRight: true },
-          { key: "reward", header: "리워드", width: 70, isRight: true },
+          { key: "state", header: "상태", width: 110, narrowWidth: 66 },
+          { key: "paid", header: "결제 금액", width: 113, isRight: true },
+          {
+            key: "reward",
+            header: "리워드",
+            width: 90,
+            narrowWidth: 84,
+            isRight: true,
+          },
         ]}
         rows={items.rows.map((row) => ({
           key: row.itemId,
@@ -331,7 +434,7 @@ export function OrderSection(props: {
             consumer: row.consumerNameMasked,
             product: (
               <span
-                title={[row.productName, row.optionName]
+                title={[row.productName, row.optionName, `${row.quantity}개`]
                   .filter(Boolean)
                   .join(" ")}
               >
@@ -376,11 +479,6 @@ export function GroupBuySection(props: {
             {overview.showroomName}
           </PanelLink>
           {small(props.creatorTaxText)}
-        </KvRow>
-        <KvRow label="계약">
-          <PanelLink to={`/contract/${overview.contractId}`}>
-            계약 보기
-          </PanelLink>
         </KvRow>
         {(fixedFee?.amount ?? 0) > 0 && (
           <KvRow label="원고료(고정 지급)">

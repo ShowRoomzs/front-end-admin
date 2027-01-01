@@ -56,7 +56,11 @@ function on(at: string | null, word: string) {
 }
 
 /** 증빙 표의 「지금」 */
-export function documentStateText(doc: TaxDocument): string {
+export function documentStateText(
+  doc: TaxDocument,
+  /** 세금계산서를 반려한 때(처리 이력) */
+  rejectedAt?: string
+): string {
   switch (doc.type) {
     case "WITHHOLDING_RECEIPT":
       return doc.status === "GENERATED"
@@ -66,7 +70,8 @@ export function documentStateText(doc: TaxDocument): string {
       if (doc.status === "SUBMITTED")
         return `${on(doc.submittedAt, "제출")} · 확인 전`;
       if (doc.status === "VERIFIED") return on(doc.verifiedAt, "승인");
-      if (doc.status === "REJECTED") return "반려 · 다시 제출 전";
+      if (doc.status === "REJECTED")
+        return `${on(rejectedAt ?? null, "반려")} · 다시 제출 전`;
       return `제출 전${until(doc.dueDate)}`;
     case "CREATOR_CASH_RECEIPT":
       if (doc.submitOverdue) return `미제출${until(doc.dueDate)}`;
@@ -74,7 +79,10 @@ export function documentStateText(doc: TaxDocument): string {
         return `${on(doc.submittedAt, "제출")} · 브랜드 확인 전`;
       if (doc.status === "VERIFIED") return on(doc.verifiedAt, "확인");
       if (doc.status === "REJECTED") return "브랜드가 반려 · 다시 제출 전";
-      return `제출 전${until(doc.dueDate)}`;
+      // 기한은 지급한 날부터 센다 — 없으면 아직 지급 전이다
+      return doc.dueDate
+        ? `제출 전${until(doc.dueDate)}`
+        : "지급한 날 발급 · 5일 안에 제출";
     default:
       return doc.status === "ISSUED"
         ? on(doc.issuedDate, "발행")

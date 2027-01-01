@@ -1,4 +1,5 @@
 import type { TermsDiff } from "@/features/terms/utils/termsDiff";
+import { indentTermsItems } from "@/features/terms/utils/termsHtml";
 import { cn } from "@/lib/utils";
 import { useMemo } from "react";
 
@@ -23,11 +24,7 @@ export const TERMS_BODY_CLASS = cn(
 
 /** 등록한 본문. `html`은 `toViewHtml`이 정화한 것이다 */
 export function TermsBody(props: { html: string }) {
-  // 「1. …」 항목은 조 · 항보다 한 칸 들여 보인다
-  const html = useMemo(
-    () => props.html.replace(/<p>(?=\d{1,2}\. )/g, '<p class="pl-5">'),
-    [props.html]
-  );
+  const html = useMemo(() => indentTermsItems(props.html), [props.html]);
   return (
     <div tabIndex={0} aria-label="본문" className={TERMS_SCROLL_CLASS}>
       <div

@@ -148,6 +148,9 @@ export interface TermsVersionDetail {
   unfavorableChange: boolean;
   /** 고지일(등록일 · KST `YYYY-MM-DD`) — 2026-11-10 이전 등록 버전은 null */
   noticedOn: string | null;
+  /** 등록을 취소한 때 · 운영자 — `CANCELED`만 */
+  canceledAt: string | null;
+  canceledByName: string | null;
 }
 
 /**

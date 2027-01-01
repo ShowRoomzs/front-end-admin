@@ -31,9 +31,10 @@ import { Link, useLocation } from "react-router-dom";
 /** 브랜드 목록의 오른쪽 요약(시안 14 rev.11 · 420px) */
 export function BrandSummary(props: {
   detail: AdminBrandDetail;
+  keyword: string;
   onOpen: (kind: BrandModalKind) => void;
 }) {
-  const { detail, onOpen } = props;
+  const { detail, keyword, onOpen } = props;
   const { search } = useLocation();
   const { marketId, brandName, basicInfo, businessInfo, operations } = detail;
 
@@ -81,6 +82,7 @@ export function BrandSummary(props: {
             name={basicInfo.managerName}
             lastLoginAt={detail.rail.currentStatus.lastLoginAt}
             phone={basicInfo.managerContact}
+            keyword={keyword}
             email={basicInfo.email}
           />
         )}

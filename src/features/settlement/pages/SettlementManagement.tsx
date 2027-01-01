@@ -13,6 +13,10 @@ import {
 } from "@/common/components/Panel/PanelToolbar";
 import { LINK_CLASS, PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
+import {
+  policyDaysText,
+  usePolicyValues,
+} from "@/common/hooks/usePolicyValues";
 import { useListUrlState } from "@/common/hooks/useListUrlState";
 import toast from "@/common/lib/toast";
 import { ResultBar } from "@/features/settlement/components/list/Cells";
@@ -34,9 +38,8 @@ import {
   useSettlementBoard,
   useSettlementSearch,
 } from "@/features/settlement/hooks/useSettlementBoard";
-import type { SettlementListItem } from "@/features/settlement/types";
+import type { PaidItem } from "@/features/settlement/types";
 import {
-  buildPaid,
   buildPayables,
   buildRefunds,
   isClaimable,
@@ -46,18 +49,17 @@ import {
   todoKeyOf,
   type SettlementBoard,
 } from "@/features/settlement/utils/board";
-import { won } from "@/features/settlement/utils/format";
+import { md, won } from "@/features/settlement/utils/format";
 import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const EMPTY_BOARD: SettlementBoard = {
   todos: [],
-  settlements: [],
-  evidence: [],
+  upcoming: [],
+  paid: [],
   clawbacks: [],
   overdueReceipts: [],
-  undeliveredAmount: 0,
   isTruncated: false,
 };
 
@@ -85,8 +87,13 @@ function nameOptions(allLabel: string, names: Array<string | null>) {
 }
 
 const sumOf = (
-  rows: Array<SettlementListItem>,
-  key: "brandPayoutAmount" | "creatorPayoutAmount" | "confirmedSalesAmount"
+  rows: Array<PaidItem>,
+  key:
+    | "brandAmount"
+    | "creatorAmount"
+    | "withholdingAmount"
+    | "pgFeeAmount"
+    | "confirmedSalesAmount"
 ) => won(rows.reduce((sum, row) => sum + row[key], 0));
 
 /**
@@ -108,13 +115,15 @@ export default function SettlementManagement() {
   const search = useSettlementSearch({ keyword, marketId, creatorId });
   const board = query.data ?? EMPTY_BOARD;
 
+  const { data: policy } = usePolicyValues();
+  const payoutDays = policyDaysText(policy, "settlementPayoutBusinessDays");
   const all = useMemo(
     () => ({
-      payables: buildPayables(board),
-      paid: buildPaid(board),
+      payables: buildPayables(board, payoutDays),
+      paid: board.paid,
       refunds: buildRefunds(board),
     }),
-    [board]
+    [board, payoutDays]
   );
 
   // 브랜드로 좁히면 위의 숫자도 함께 바뀐다
@@ -148,6 +157,14 @@ export default function SettlementManagement() {
       overdue || kind === "PAYOUT_RESEND" || kind === "PAYOUT_MANUAL"
   );
   const isReady = query.isSuccess;
+  // 좁힐 줄이 없는 목록에는 선택칸도 없다
+  const hasRows =
+    {
+      TODO: board.todos,
+      PAYABLE: all.payables,
+      PAID: all.paid,
+      REFUND: all.refunds,
+    }[view].length > 0;
   const tabs = [
     {
       value: "TODO" as const,
@@ -158,7 +175,9 @@ export default function SettlementManagement() {
     {
       value: "PAYABLE" as const,
       label: "지급할 정산",
-      count: isReady ? payables.length : undefined,
+      count: isReady
+        ? new Set(payables.map(({ row }) => row.settlementId)).size
+        : undefined,
     },
     {
       value: "PAID" as const,
@@ -187,7 +206,7 @@ export default function SettlementManagement() {
       return;
     }
     // 정산번호를 끝까지 넣었으면 바로 상세를 연다
-    const exact = board.settlements.find(
+    const exact = [...all.payables.map(({ row }) => row), ...all.paid].find(
       (row) => row.settlementNumber === value.toUpperCase()
     );
     if (exact) {
@@ -230,33 +249,33 @@ export default function SettlementManagement() {
       );
     }
     if (view === "PAYABLE") {
+      const payableRows = pageSlice(payables);
       return (
         <>
           <PanelTable
             columns={PAYABLE_COLUMNS}
-            rows={pageSlice(payables)}
-            rowKey={({ row }) => row.settlementId}
+            rows={payableRows}
+            rowKey={(item) => payableRows.indexOf(item)}
             selectedKey={null}
             opensDetail
-            onSelect={(id) => openDetail(id)}
+            onSelect={(index) =>
+              openDetail(payableRows[index].row.settlementId)
+            }
             placeholder={placeholder}
             scrollKey={scrollKey}
             groupOf={(item) => {
               // 쪽이 나뉘어도 합계는 그 묶음 전체다
               const sum = payableGroupSum(
-                payables.filter((other) => other.groupKey === item.groupKey),
-                brand ? null : board.undeliveredAmount
+                payables.filter((other) => other.payDate === item.payDate)
               );
               return {
-                key: item.groupKey,
+                key: item.payDate,
                 label: (
                   <>
-                    <b className="mr-3.5 text-[13px]">{item.groupTitle}</b>
-                    {sum && (
-                      <>
-                        {sum.label} <b>{sum.amount}</b>
-                      </>
-                    )}
+                    <b className="mr-3.5 text-[13px]">
+                      {item.payDate ? md(item.payDate) : "지급일 미정"}
+                    </b>
+                    {sum.label} <b>{sum.amount}</b>
                   </>
                 ),
               };
@@ -280,8 +299,10 @@ export default function SettlementManagement() {
             scrollKey={scrollKey}
             footer={{
               paidAt: "합계",
-              brandAmount: sumOf(paid, "brandPayoutAmount"),
-              creatorAmount: sumOf(paid, "creatorPayoutAmount"),
+              brandAmount: sumOf(paid, "brandAmount"),
+              creatorAmount: sumOf(paid, "creatorAmount"),
+              withholding: sumOf(paid, "withholdingAmount"),
+              pgFee: sumOf(paid, "pgFeeAmount"),
               sales: sumOf(paid, "confirmedSalesAmount"),
             }}
           />
@@ -381,7 +402,8 @@ export default function SettlementManagement() {
       value={brand}
       options={nameOptions("브랜드 전체", [
         ...board.todos.map((todo) => todo.brandName),
-        ...board.settlements.map((row) => row.brandName),
+        ...all.payables.map(({ row }) => row.brandName),
+        ...all.paid.map((row) => row.brandName),
         ...all.refunds.map((row) => row.brandName),
       ])}
       onChange={(value) => setParams({ brand: value })}
@@ -414,7 +436,7 @@ export default function SettlementManagement() {
               })
             }
           >
-            {isReady && !isSearching && (
+            {isReady && !isSearching && (hasRows || brand) && (
               <>
                 {view === "PAID" && hasPaidFilter && (
                   <button
@@ -455,20 +477,23 @@ export default function SettlementManagement() {
                       )}
                       onChange={(value) => setParams({ creator: value })}
                     />
-                    <PanelSelect
-                      ariaLabel="현금영수증"
-                      value={isReceiptOnly ? "Y" : ""}
-                      options={[
-                        { value: "", label: "현금영수증 전체" },
-                        {
-                          value: "Y",
-                          label: `현금영수증 미제출 ${receiptRows.length}건`,
-                        },
-                      ]}
-                      onChange={(value) =>
-                        setParams({ tab: "PAID", receipt: value })
-                      }
-                    />
+                    {/* 홈 할 일에서 현금영수증 미제출만 모아 열었을 때 */}
+                    {isReceiptOnly && (
+                      <PanelSelect
+                        ariaLabel="현금영수증"
+                        value="Y"
+                        options={[
+                          { value: "", label: "현금영수증 전체" },
+                          {
+                            value: "Y",
+                            label: `현금영수증 미제출 ${receiptRows.length}건`,
+                          },
+                        ]}
+                        onChange={(value) =>
+                          setParams({ tab: "PAID", receipt: value })
+                        }
+                      />
+                    )}
                   </>
                 )}
                 {view === "TODO" && (
@@ -483,9 +508,9 @@ export default function SettlementManagement() {
             )}
           </PanelToolbar>
           {renderTable()}
-          {board.isTruncated && !isSearching && view !== "TODO" && (
+          {board.isTruncated && !isSearching && view === "PAID" && (
             <p className="shrink-0 border-t border-sz-n-200 px-5 py-2.5 text-[12px] text-sz-n-600">
-              최근 정산 {board.settlements.length.toLocaleString()}건까지
+              최근 지급한 정산 {board.paid.length.toLocaleString()}건까지
               보입니다. 더 오래된 정산은 검색으로 찾아 주세요.
             </p>
           )}

@@ -194,14 +194,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
     }
     const from = state as FromListState | null;
     const nextId = getNextTaskId(ids, groupBuyId);
-    toast.success(message, {
-      description,
-      action: {
-        label: "보기",
-        onClick: () =>
-          navigate(`${GROUP_BUY_LIST_PATH}/${groupBuyId}`, { state: from }),
-      },
-    });
+    toast.success(message, { description });
     if (nextId) {
       navigate(`${GROUP_BUY_LIST_PATH}/${nextId}`, { state: from });
     } else {
@@ -213,7 +206,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
     approveOpen.mutate(groupBuyId, {
       onSuccess: (result) =>
         finish(
-          `${titleObject} 승인했습니다.`,
+          `${title}의 오픈을 승인했습니다.`,
           result.status === "PREPARING"
             ? "준비 물량이 확보되면 열립니다."
             : undefined
@@ -289,9 +282,15 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
     actions = (
       <PanelActions
         note={
-          timeline.startOverdue
-            ? "시작 시각이 지나 승인하면 바로 열립니다"
-            : `승인하면 ${monthDayTime(timeline.startAt)}에 판매가 시작됩니다`
+          timeline.startOverdue ? (
+            "시작 시각이 지나 승인하면 바로 열립니다"
+          ) : (
+            <>
+              승인하면 {monthDayTime(timeline.startAt)}에
+              <br />
+              판매가 시작됩니다
+            </>
+          )
         }
       >
         {permissions.canRejectOpen && openButton("반려", "rejectOpen")}
@@ -316,10 +315,11 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
           permissions.canExecuteSuspension ? (
             "중단 시각이 되었습니다"
           ) : (
-            <span className="break-keep">
-              {monthDayTime(adminSuspension.executeScheduledAt)}부터 중단할 수
-              있습니다
-            </span>
+            <>
+              {monthDayTime(adminSuspension.executeScheduledAt)}부터
+              <br />
+              중단할 수 있습니다
+            </>
           )
         }
       >
@@ -414,7 +414,9 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
           onConfirm={(body) =>
             rejectOpen.mutate(
               { groupBuyId, body },
-              { onSuccess: () => finish(`${title}의 게시물을 반려했습니다.`) }
+              {
+                onSuccess: () => finish(`${title}의 오픈 승인을 반려했습니다.`),
+              }
             )
           }
         />
@@ -455,8 +457,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
                 },
               },
               {
-                onSuccess: () =>
-                  finish(`${title}의 게시물 노출 중지를 유지했습니다.`),
+                onSuccess: () => finish(`${title}의 노출 중지를 유지했습니다.`),
                 onError: (error) =>
                   handleRevisionError(
                     error,
@@ -475,7 +476,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
             notice.mutate(
               { groupBuyId, body },
               {
-                onSuccess: () => finish(`${title}의 중단 예고를 보냈습니다.`),
+                onSuccess: () => finish(`${title}의 중단을 예고했습니다.`),
               }
             )
           }
@@ -530,7 +531,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
                   finish(
                     dialog === "rejectRequest"
                       ? `${title}의 ${activeRequest.type === "SUSPEND" ? "중단" : "조기 마감"} 요청을 반려했습니다.`
-                      : `${titleObject} ${activeRequest.type === "SUSPEND" ? "중단" : "마감"}했습니다.`
+                      : `${titleObject} ${activeRequest.type === "SUSPEND" ? "중단" : "조기 마감"}했습니다.`
                   ),
               }
             )

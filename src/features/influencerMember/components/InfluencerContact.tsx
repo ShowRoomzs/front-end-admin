@@ -13,8 +13,9 @@ export function InfluencerContact(props: {
   detail: AdminCreatorDetail;
   /** 상세 화면 — 운영팀 채널까지 */
   isFull?: boolean;
+  keyword?: string;
 }) {
-  const { detail, isFull = false } = props;
+  const { detail, isFull = false, keyword } = props;
   const { basic, identity, rail } = detail;
   const links = [
     basic.instagramUrl && {
@@ -30,6 +31,7 @@ export function InfluencerContact(props: {
       name={identity.name}
       lastLoginAt={basic.lastLoginAt}
       phone={identity.phone}
+      keyword={keyword}
       isMasked={identity.phone?.includes("*")}
       email={basic.businessEmail}
     >

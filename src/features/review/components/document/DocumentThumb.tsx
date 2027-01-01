@@ -39,13 +39,11 @@ export default function DocumentThumb(props: {
 /** 제출하지 않아도 되는 서류 자리 — 빠뜨린 것과 구분한다 */
 export function DocumentMissing({ name }: { name: string }) {
   return (
-    <div>
-      <span
-        className={`${FRAME_CLASS} border-dashed border-sz-n-300 bg-sz-n-50 text-[13px] text-sz-n-600`}
-      >
-        제출 안 함
-      </span>
-      <ThumbCaption name={name} />
+    <div
+      className={`${FRAME_CLASS} flex-col gap-1 border-dashed border-sz-n-300 bg-sz-n-50 text-[13px] text-sz-n-600`}
+    >
+      <b className="text-[11px] font-semibold text-sz-n-900">{name}</b>
+      제출 안 함
     </div>
   );
 }

@@ -42,7 +42,8 @@ export function RecordMemoSection(props: {
     <MemoSection
       key={targetIds.join(",")}
       memos={mergeMemos(memos ?? loaded)}
-      placeholder="통화 내용이나 판단 근거를 적습니다. 브랜드와 소비자에게는 보이지 않습니다."
+      showsZero
+      placeholder="통화한 사람과 내용을 적습니다. 다른 운영자가 같은 일로 또 연락하지 않도록 남깁니다."
       onCreate={handleCreate}
     />
   );

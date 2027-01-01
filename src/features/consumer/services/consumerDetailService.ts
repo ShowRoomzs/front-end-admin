@@ -24,7 +24,13 @@ const BASE = "/admin/users";
 export const consumerDetailService = {
   /** GET /v1/admin/users/{userId} */
   getDetail: async (userId: number) => {
-    const { data } = await apiInstance.get<ConsumerDetail>(`${BASE}/${userId}`);
+    const { data } = await apiInstance.get<ConsumerDetail>(
+      `${BASE}/${userId}`,
+      {
+        // 화면이 실패를 직접 그린다
+        suppressErrorToast: true,
+      }
+    );
     return data;
   },
 

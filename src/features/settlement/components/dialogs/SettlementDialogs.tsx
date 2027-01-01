@@ -10,7 +10,7 @@ import {
   policyDaysText,
   usePolicyValues,
 } from "@/common/hooks/usePolicyValues";
-import { formatFileSize } from "@/common/utils/formatFileSize";
+import { usePayoutDate } from "@/features/settlement/hooks/usePayoutDate";
 import { todayInKst } from "@/common/utils/dueText";
 import {
   ACCOUNT_VIEW_REASONS,
@@ -20,7 +20,6 @@ import {
 import type {
   AccountAccessReason,
   BrandInvoicePayload,
-  PayoutAccountSource,
   RedistributePayload,
   SettlementDetail,
   TaxDocument,
@@ -32,10 +31,18 @@ import type { ReactNode } from "react";
 
 const TODAY = () => todayInKst().format("YYYY-MM-DD");
 
-/** 창 첫 문단 — 누구에게 무엇을 하는지 */
-export function Lead(props: { children: ReactNode }) {
+/** 창 첫 문단 — 어느 정산을 누구에게 어떻게 하는지 */
+export function Lead(props: {
+  settlementNumber?: string;
+  children: ReactNode;
+}) {
   return (
     <p className="break-keep text-[13px] leading-[1.7] text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900">
+      {props.settlementNumber && (
+        <>
+          <b>{props.settlementNumber}</b>{" "}
+        </>
+      )}
       {props.children}
     </p>
   );
@@ -70,7 +77,7 @@ export function DialogInput(props: {
 
 /**
  * M1 다시 보내기 — 확정한 금액 그대로 보낸다. 운영자는 계좌를 적지 않는다.
- * 실패한 뒤 회원이 계좌를 바꿨으면 바꾼 계좌가 기본이고, 앞서 실패한 계좌도 고를 수 있다.
+ * 회원이 지금 등록한 계좌로 간다.
  */
 export function ResendDialog(props: {
   detail: SettlementDetail;
@@ -88,20 +95,10 @@ export function ResendDialog(props: {
   const current = payout?.currentProfileAccount?.accountNumber
     ? payout.currentProfileAccount
     : null;
-  const [source, setSource] = useState<PayoutAccountSource>(
-    current || !payout?.accountNumber ? "CURRENT_PROFILE" : "PREVIOUS"
-  );
-  const canChoose =
-    !!current &&
-    !!payout?.accountNumber &&
-    current.accountNumber !== payout.accountNumber;
-  const text = (account: typeof current | undefined) =>
-    account?.accountNumber
-      ? `${account.bankName ?? ""} ${maskAccount(account.accountNumber)}`.trim()
-      : null;
-  const chosen = text(
-    source === "CURRENT_PROFILE" ? (current ?? payout) : payout
-  );
+  const account = current ?? payout;
+  const chosen = account?.accountNumber
+    ? `${account.bankName ?? ""} ${maskAccount(account.accountNumber)}`.trim()
+    : null;
   return (
     <ActionDialog
       title="다시 보내기"
@@ -110,33 +107,19 @@ export function ResendDialog(props: {
       isSubmitting={isSubmitting}
       onClose={onClose}
       onConfirm={() =>
-        onSubmit({ payoutId: failed.payoutId, accountSource: source })
+        onSubmit({
+          payoutId: failed.payoutId,
+          accountSource: "CURRENT_PROFILE",
+        })
       }
     >
-      <Lead>
+      <Lead settlementNumber={detail.settlementNumber}>
         {payout?.payeeName ?? failed.payeeLabel}에게 <b>{won(failed.amount)}</b>
         을 다시 보냅니다.{" "}
         {chosen
           ? `${chosen} 계좌로 보내며, 되돌릴 수 없습니다.`
           : "등록한 계좌가 없어 보낼 수 없습니다."}
       </Lead>
-      {canChoose && (
-        <>
-          <DialogLabel htmlFor="resend-account" required>
-            보낼 계좌
-          </DialogLabel>
-          <DialogSelect
-            id="resend-account"
-            value={source}
-            onChange={(event) =>
-              setSource(event.target.value as PayoutAccountSource)
-            }
-          >
-            <option value="CURRENT_PROFILE">{text(current)} · 바꾼 계좌</option>
-            <option value="PREVIOUS">{text(payout)} · 실패한 계좌</option>
-          </DialogSelect>
-        </>
-      )}
       {serverError && <DialogHint isInvalid>{serverError}</DialogHint>}
     </ActionDialog>
   );
@@ -151,6 +134,7 @@ export function ApproveDialog(props: {
 }) {
   const { detail, isSubmitting, onClose, onSubmit } = props;
   const { data: policy } = usePolicyValues();
+  const payoutDate = usePayoutDate()(todayInKst());
   return (
     <ActionDialog
       title="세금계산서 승인"
@@ -159,10 +143,13 @@ export function ApproveDialog(props: {
       onClose={onClose}
       onConfirm={onSubmit}
     >
-      <Lead>
+      <Lead settlementNumber={detail.settlementNumber}>
         {detail.overview.showroomName}의 세금계산서를 승인합니다.{" "}
-        {policyDaysText(policy, "settlementPayoutBusinessDays")} 뒤에{" "}
-        <b>{won(detail.rail.creatorPayoutAmount)}</b>이 자동으로 지급됩니다.
+        <b>
+          {payoutDate ??
+            `${policyDaysText(policy, "settlementPayoutBusinessDays")} 뒤`}
+        </b>
+        에 <b>{won(detail.rail.creatorPayoutAmount)}</b>이 자동으로 지급됩니다.
         되돌릴 수 없습니다.
       </Lead>
     </ActionDialog>
@@ -195,7 +182,7 @@ export function RejectDialog(props: {
       onClose={onClose}
       onConfirm={() => onSubmit(prefix + text)}
     >
-      <Lead>
+      <Lead settlementNumber={detail.settlementNumber}>
         {detail.overview.showroomName}에게 사유를 알리고 다시 제출해 달라고
         합니다. 다시 제출할 때까지 인플루언서 지급은 멈춥니다.
       </Lead>
@@ -214,11 +201,7 @@ export function RejectDialog(props: {
           <option key={item}>{item}</option>
         ))}
       </DialogSelect>
-      <DialogLabel
-        htmlFor="reject-note"
-        required
-        counter={`${note.length} / ${maxLength}`}
-      >
+      <DialogLabel htmlFor="reject-note" required>
         인플루언서에게 보낼 설명
       </DialogLabel>
       <DialogTextarea
@@ -308,7 +291,7 @@ export function RegisterDialog(props: {
         })
       }
     >
-      <Lead>
+      <Lead settlementNumber={detail.settlementNumber}>
         {detail.overview.brandName}에게 발행한{" "}
         <b>
           {isCredit ? minus(document.totalAmount) : won(document.totalAmount)}
@@ -333,12 +316,10 @@ export function RegisterDialog(props: {
         <span
           className={cn(
             "min-w-0 truncate",
-            file ? "text-sz-n-900" : "text-sz-n-500"
+            file ? "text-sz-n-600" : "text-sz-n-500"
           )}
         >
-          {file
-            ? `${file.name} · ${formatFileSize(file.size)}`
-            : "PDF · 10MB까지"}
+          {file ? file.name : "PDF, 10MB까지"}
         </span>
         <button
           type="button"
@@ -479,6 +460,7 @@ const RECORD_TEXT: Record<RecordKind, { title: string; dateLabel: string }> = {
 /** M6 지급 완료 · M7 청구 완료 · 입금 완료 — 밖에서 끝난 일을 남긴다 */
 export function RecordDialog(props: {
   kind: RecordKind;
+  settlementNumber: string;
   amount: number;
   /** 돈을 받은 쪽(지급) 또는 보낼 쪽(청구 · 입금) */
   partyName: string;
@@ -487,7 +469,15 @@ export function RecordDialog(props: {
   /** `note`는 참조번호(지급) · 청구한 방법(청구) */
   onSubmit: (date: string, note: string) => void;
 }) {
-  const { kind, amount, partyName, isSubmitting, onClose, onSubmit } = props;
+  const {
+    kind,
+    settlementNumber,
+    amount,
+    partyName,
+    isSubmitting,
+    onClose,
+    onSubmit,
+  } = props;
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const { title, dateLabel } = RECORD_TEXT[kind];
@@ -506,19 +496,19 @@ export function RecordDialog(props: {
       onConfirm={() => onSubmit(date, note.trim())}
     >
       {kind === "PAY_DONE" && (
-        <Lead>
+        <Lead settlementNumber={settlementNumber}>
           결제대행사가 {partyName}에게 <b>{won(amount)}</b>을 보낸 것을 확인한
           뒤에 누릅니다. 여기서는 돈이 나가지 않습니다. 되돌릴 수 없습니다.
         </Lead>
       )}
       {kind === "CLAIM" && (
-        <Lead>
+        <Lead settlementNumber={settlementNumber}>
           {partyName}에 <b>{won(amount)}</b>을 청구한 뒤에 누릅니다. 여기서
           청구서가 나가지는 않습니다.
         </Lead>
       )}
       {kind === "DEPOSIT" && (
-        <Lead>
+        <Lead settlementNumber={settlementNumber}>
           {partyName}가 보낸 <b>{won(amount)}</b>을 은행에서 확인한 뒤에
           누릅니다. 되돌릴 수 없습니다.
         </Lead>

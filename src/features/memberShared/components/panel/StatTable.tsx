@@ -1,3 +1,4 @@
+import { columnWidth } from "@/common/components/Panel/columnWidth";
 import {
   FOCUS_RING_INSET,
   LINK_CLASS,
@@ -11,6 +12,8 @@ export interface StatColumn<R> {
   header: string;
   /** px. 첫 열은 비워 남는 폭을 쓴다 */
   width?: number;
+  /** 창 폭 1280에서의 폭 */
+  narrowWidth?: number;
   align?: "right";
   render: (row: R) => ReactNode;
 }
@@ -64,10 +67,7 @@ export function StatTable<R>(props: StatTableProps<R>) {
       <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
         <colgroup>
           {columns.map((column) => (
-            <col
-              key={column.key}
-              style={column.width ? { width: column.width } : undefined}
-            />
+            <col key={column.key} style={{ width: columnWidth(column) }} />
           ))}
         </colgroup>
         <thead>
