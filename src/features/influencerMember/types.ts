@@ -287,6 +287,8 @@ export interface AdminCreatorOverview {
     rewardInProgressAmount: number;
     /** 조정 협의 — 경고색은 이 수치만 */
     openAdjustmentCount: number;
+    /** 지급한 리워드 합계(세전) */
+    paidRewardAmount: number;
   };
   activity: {
     groupBuyPostCount: number;

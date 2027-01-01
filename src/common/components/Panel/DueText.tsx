@@ -27,12 +27,18 @@ export function DueText(props: {
   /** 영업일로 정한 기한이면 `business` — 「2영업일 지남」 */
   unit?: DueUnit;
   isFull?: boolean;
+  /** 운영자가 처리할 일이라 기한이 남아 있어도 노랑으로 */
+  isMyTask?: boolean;
   className?: string;
 }) {
-  const { dueAt, unit, isFull = false, className } = props;
+  const { dueAt, unit, isFull = false, isMyTask, className } = props;
   const formatDue = useFormatDue();
   if (!dueAt) return null;
-  const due = formatDue(dueAt, unit);
+  const formatted = formatDue(dueAt, unit);
+  const due: DueInfo =
+    isMyTask && formatted.tone === "normal"
+      ? { ...formatted, tone: "near" }
+      : formatted;
   return (
     <>
       {isFull && due.tone === "over" && `${due.date}까지 · `}

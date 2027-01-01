@@ -16,13 +16,11 @@ import {
   useInfluencerMemberActions,
   useInfluencerMemos,
   useInfluencerOverview,
-  useInfluencerSettlements,
 } from "@/features/influencerMember/hooks/useInfluencerMember";
 import type { AdminCreatorDetail } from "@/features/influencerMember/types";
 import {
   creatorName,
   creatorStatus,
-  paidRewardText,
   summaryTasks,
 } from "@/features/influencerMember/utils/view";
 import { MemberStatusText } from "@/features/memberShared/components/panel/memberCells";
@@ -52,7 +50,6 @@ export function InfluencerSummary(props: {
   const memoTotal = memos.data?.total ?? 0;
   const { createMemo } = useInfluencerMemberActions(creatorId);
   const operations = useInfluencerOverview(creatorId).data?.operations;
-  const settlements = useInfluencerSettlements(creatorId);
   const sellingCount = operations?.sellingGroupBuyCount ?? 0;
   const groupBuys = useMemberGroupBuys(
     sellingCount > 0 ? { side: "creator", id: creatorId, name } : null
@@ -121,7 +118,7 @@ export function InfluencerSummary(props: {
             },
             {
               label: "지급한 리워드",
-              value: paidRewardText(settlements.data),
+              value: operations ? won(operations.paidRewardAmount) : "–",
             },
           ]}
         />
