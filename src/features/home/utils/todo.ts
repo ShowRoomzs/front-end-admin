@@ -55,11 +55,15 @@ export function urgentSubject(row: AdminHomeTodoRow) {
   }
 }
 
-/** 서버 「마감 12.28」 — 연도가 없어 기준일에서 가까운 해로 읽는다 */
-function parseDue(dueText: string, asOf: string) {
-  const match = dueText.match(/(\d{2})\.(\d{2})$/);
-  if (!match) return null;
+/** 기한 날짜 — `dueAt`이 없는 행만 「마감 12.28」을 기준일에서 가까운 해로 읽는다(연도가 없다) */
+function parseDue(row: AdminHomeTodoRow, asOf: string) {
   const today = toKstDate(parseServerDateTime(asOf));
+  if (row.dueAt) {
+    const due = toKstDate(parseServerDateTime(row.dueAt));
+    return { due, daysLeft: due.diff(today, "day") };
+  }
+  const match = row.dueText?.match(/(\d{2})\.(\d{2})$/);
+  if (!match) return null;
   // 1일로 옮긴 뒤 월 · 일을 맞춘다 — 31일에서 짧은 달로 바꾸면 날짜가 넘어간다
   let due = today
     .date(1)
@@ -83,10 +87,13 @@ export function urgentTime(
   if (row.urgency === "EXECUTION_PENDING") {
     return { text: row.ageText?.replace("경과", "대기") ?? "", tone: "warn" };
   }
-  const due = row.dueText ? parseDue(row.dueText, asOf) : null;
+  const due = parseDue(row, asOf);
   if (row.urgency === "OVERDUE") {
-    // 1:1 문의는 기한을 넘긴 시간(「+2시간」)으로 온다
-    const hours = Number(row.dueText?.match(/^\+(\d+)시간$/)?.[1] ?? NaN);
+    // 1:1 문의는 하루가 지나기 전까지 넘긴 시간으로 적는다
+    const hours =
+      row.queue === "INQUIRY" && row.dueAt
+        ? parseServerDateTime(asOf).diff(parseServerDateTime(row.dueAt), "hour")
+        : NaN;
     let text = row.dueText || !row.ageText ? "" : row.ageText;
     if (hours >= 24) {
       // 1:1 문의 목록과 같이 영업일로 센다
