@@ -46,11 +46,9 @@ import {
   toClaimQuery,
 } from "@/features/claim/utils/params";
 import { useConsumerDetail } from "@/features/consumer/hooks/useConsumerDetail";
-import { FilterCombobox } from "@/features/order/components/shared/FilterCombobox";
 import {
   FilterChip,
   FilterRow,
-  FilterSelect,
   SearchResultBar,
 } from "@/features/order/components/shared/FilterParts";
 import {
@@ -76,6 +74,7 @@ export default function ClaimList() {
 
   const taskQuery = useClaimTasks();
   const tasks = taskQuery.data ?? NO_TASKS;
+  const disputeDues = new Map(tasks.map((task) => [task.claimId, task.dueAt]));
   const counts = useClaimCounts(state);
   const overdueLabel = isSearching ? undefined : CLAIM_OVERDUE_LABEL[tab];
   const isOverdueOnly = state.overdue && !isSearching;
@@ -141,7 +140,7 @@ export default function ClaimList() {
           key={keyword}
           keyword={keyword}
           ariaLabel="반품·교환 검색"
-          placeholder="접수번호 · 주문번호 · 소비자 · 브랜드"
+          placeholder="접수번호 · 주문번호 · 소비자 · 연락처 뒤 4자리 · 송장번호"
           onSearch={(value) => setParams({ keyword: value })}
         />
       </PageTitleBar>
@@ -160,10 +159,46 @@ export default function ClaimList() {
               setParams({ tab: value, keyword: "", overdue: "", sort: "" })
             }
           >
-            {(isTask ? tasks.length > 0 : !isBlank) && (
+            {!isTask && !isSearching && (
+              <>
+                {hasPeriod(tab) && (
+                  <PanelSelect
+                    ariaLabel="신청일"
+                    value={state.period}
+                    options={CLAIM_PERIODS}
+                    onChange={(period) => setParams({ period, tab })}
+                  />
+                )}
+                <PanelSelect
+                  ariaLabel="유형"
+                  value={state.type}
+                  options={CLAIM_TYPE_OPTIONS}
+                  onChange={(type) => setParams({ type, tab })}
+                />
+                <PanelSelect
+                  ariaLabel="브랜드"
+                  value={state.marketId}
+                  options={[
+                    { value: "", label: "브랜드 전체" },
+                    ...(brands ?? []).map(({ id, name }) => ({
+                      value: id,
+                      label: name,
+                    })),
+                  ]}
+                  onChange={(marketId) => setParams({ marketId, tab })}
+                />
+                <PanelSelect
+                  ariaLabel="사유"
+                  value={state.reason}
+                  options={CLAIM_REASON_OPTIONS}
+                  onChange={(reason) => setParams({ reason, tab })}
+                />
+              </>
+            )}
+            {!isSearching && (isTask ? tasks.length > 0 : !isBlank) && (
               <>
                 {isTask && <DueSortSelect />}
-                {!isTask && !isSearching && !isOverdueOnly && (
+                {!isTask && !isOverdueOnly && (
                   <PanelSelect
                     ariaLabel="정렬"
                     value={state.sort}
@@ -210,67 +245,36 @@ export default function ClaimList() {
             </>
           ) : (
             <>
-              {isSearching ? (
-                (rows.length > 0 || shown.isPending) && (
-                  <SearchResultBar
-                    keyword={keyword}
-                    total={active.data?.pageInfo.totalResults}
-                    note="최근 1년에서 찾았습니다"
-                    onClear={() => setParams({ keyword: "" })}
-                  />
-                )
-              ) : (
-                <FilterRow>
-                  {hasPeriod(tab) && (
-                    <FilterSelect
-                      ariaLabel="신청일"
-                      value={state.period}
-                      options={CLAIM_PERIODS}
-                      onChange={(period) => setParams({ period, tab })}
+              {isSearching
+                ? (rows.length > 0 || shown.isPending) && (
+                    <SearchResultBar
+                      keyword={keyword}
+                      total={active.data?.pageInfo.totalResults}
+                      note="전체 기간에서 찾았습니다"
+                      onClear={() => setParams({ keyword: "" })}
                     />
+                  )
+                : (consumerChip || (isOverdueOnly && overdueLabel)) && (
+                    <FilterRow>
+                      {isOverdueOnly && overdueLabel && (
+                        <FilterChip
+                          label="기한"
+                          value={overdueLabel}
+                          onRemove={() => setParams({ overdue: "", tab })}
+                        />
+                      )}
+                      {consumerChip && (
+                        <FilterChip
+                          {...consumerChip}
+                          onRemove={() =>
+                            setParams({ userId: "", openOnly: "", tab })
+                          }
+                        />
+                      )}
+                    </FilterRow>
                   )}
-                  <FilterSelect
-                    ariaLabel="유형"
-                    value={state.type}
-                    options={CLAIM_TYPE_OPTIONS}
-                    onChange={(type) => setParams({ type, tab })}
-                  />
-                  <FilterCombobox
-                    noun="브랜드"
-                    width={150}
-                    value={state.marketId}
-                    options={brands ?? []}
-                    onChange={(marketId) => setParams({ marketId, tab })}
-                  />
-                  <FilterSelect
-                    ariaLabel="사유"
-                    value={state.reason}
-                    options={CLAIM_REASON_OPTIONS}
-                    onChange={(reason) => setParams({ reason, tab })}
-                  />
-                  {overdueLabel && (
-                    <FilterSelect
-                      ariaLabel="기한"
-                      value={isOverdueOnly ? "true" : ""}
-                      options={[
-                        { value: "", label: "기한 전체" },
-                        { value: "true", label: overdueLabel },
-                      ]}
-                      onChange={(overdue) => setParams({ overdue, tab })}
-                    />
-                  )}
-                  {consumerChip && (
-                    <FilterChip
-                      {...consumerChip}
-                      onRemove={() =>
-                        setParams({ userId: "", openOnly: "", tab })
-                      }
-                    />
-                  )}
-                </FilterRow>
-              )}
               <PanelTable
-                columns={claimColumns(state)}
+                columns={claimColumns(state, disputeDues)}
                 rows={shown.isError ? NO_ROWS : rows}
                 rowKey={(item) => item.claim.claimId}
                 selectedKey={null}
@@ -281,7 +285,7 @@ export default function ClaimList() {
                     <SearchEmpty
                       keyword={keyword}
                       noun="반품·교환이"
-                      hint="접수번호, 주문번호, 소비자 이름, 브랜드로 찾습니다"
+                      hint="접수번호, 주문번호, 소비자 이름, 연락처 뒤 4자리, 송장번호로 찾습니다"
                       onClear={() => setParams({ keyword: "" })}
                     />
                   ) : (

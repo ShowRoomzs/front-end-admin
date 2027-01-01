@@ -74,10 +74,12 @@ export function SearchResultBar(props: {
   const { keyword, total, note, onClear } = props;
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-sz-n-200 px-5 text-[13px]">
-      <b className="font-semibold">
+      <span>
         「{keyword}」 검색 결과
-        {total !== undefined && ` ${total.toLocaleString()}건`}
-      </b>
+        {total !== undefined && (
+          <b className="ml-1 font-semibold">{total.toLocaleString()}건</b>
+        )}
+      </span>
       <span className="text-sz-n-600">{note}</span>
       <button type="button" className={LINK_CLASS} onClick={onClear}>
         검색 지우기

@@ -8,17 +8,27 @@ import {
   type Verdict,
 } from "@/features/claim/components/detail/ClaimMain";
 import { ClaimSide } from "@/features/claim/components/detail/ClaimSide";
-import { CLAIM_LIST_PATH } from "@/features/claim/constants/params";
+import {
+  CLAIM_LIST_PATH,
+  EMPTY_INSPECT,
+} from "@/features/claim/constants/params";
 import {
   useAcceptDispute,
   useKeepDispute,
+  usePassInspection,
   useRefundUnanswered,
+  useRejectInspection,
 } from "@/features/claim/hooks/useAdminClaimMutations";
 import { useGetClaimDetail } from "@/features/claim/hooks/useAdminClaimQueries";
+import { useClaimTasks } from "@/features/claim/hooks/useClaimTasks";
 import { useNextClaimTask } from "@/features/claim/hooks/useNextClaimTask";
 import type { ClaimDetail as ClaimDetailData } from "@/features/claim/types";
 import { resumedDueAt } from "@/features/claim/utils/due";
-import { claimSteps, claimTaskKind } from "@/features/claim/utils/view";
+import {
+  claimSteps,
+  claimTaskKind,
+  isFreightDispute,
+} from "@/features/claim/utils/view";
 import {
   DetailPlaceholder,
   DialogLead,
@@ -31,7 +41,7 @@ import { useParams } from "react-router-dom";
 
 function ClaimContent(props: { detail: ClaimDetailData }) {
   const { detail } = props;
-  const { disputePreview } = detail;
+  const { claim, disputePreview } = detail;
   const { claimId, claimNumber, reshipFee, type } = detail.claim.summary;
   const { data: order } = useGetOrderDetail(detail.orderId);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -41,9 +51,21 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
   const keep = useKeepDispute();
   const refund = useRefundUnanswered();
   const openNext = useNextClaimTask();
-  const kind = claimTaskKind(detail);
-  const isPending = accept.isPending || keep.isPending || refund.isPending;
+  const pass = usePassInspection();
+  const reject = useRejectInspection();
+  const [inspect, setInspect] = useState(EMPTY_INSPECT);
+  const { data: tasks } = useClaimTasks();
+  const kind = claimTaskKind(
+    detail,
+    tasks?.find((task) => task.claimId === claimId)
+  );
+  const isFreight = isFreightDispute(detail);
+  const isPending = [accept, keep, refund, pass, reject].some(
+    (mutation) => mutation.isPending
+  );
   const close = () => !isPending && setIsConfirming(false);
+  const isPass = inspect.result === "PASS";
+  const keepLabel = isFreight ? "바뀐 사유 유지" : "반려 유지";
   const extraFee = disputePreview?.total ?? 0;
   const paused = detail.claim.summary.dispute;
   const resumedDue =
@@ -56,8 +78,25 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
 
   const handleConfirm = async () => {
     try {
-      if (kind === "DISPUTE" && verdict === "KEEP") {
-        await keep.mutateAsync({ claimId, claimNumber, reason: reason.trim() });
+      if (kind === "INSPECTION") {
+        if (inspect.result === "PASS") {
+          await pass.mutateAsync({ claimId, claimNumber });
+        } else if (inspect.reasonCode) {
+          await reject.mutateAsync({
+            claimId,
+            claimNumber,
+            reasonCode: inspect.reasonCode,
+            message: inspect.message.trim(),
+            photos: inspect.photos,
+          });
+        }
+      } else if (kind === "DISPUTE" && verdict === "KEEP") {
+        await keep.mutateAsync({
+          claimId,
+          claimNumber,
+          reason: reason.trim(),
+          isFreight,
+        });
       } else if (kind === "DISPUTE") {
         await accept.mutateAsync({ claimId, reason: reason.trim() });
       } else {
@@ -75,7 +114,12 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
     <>
       <SplitPanel layout="detail">
         <PanelMain>
-          <ClaimMain detail={detail} order={order} verdict={verdict} />
+          <ClaimMain
+            detail={detail}
+            order={order}
+            verdict={verdict}
+            kind={kind}
+          />
         </PanelMain>
         <ClaimSide
           detail={detail}
@@ -84,21 +128,50 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
           onChangeVerdict={setVerdict}
           reason={reason}
           onChangeReason={setReason}
+          inspect={inspect}
+          onChangeInspect={setInspect}
+          kind={kind}
           onSubmit={() => setIsConfirming(true)}
         />
       </SplitPanel>
 
-      {isConfirming && kind === "DISPUTE" && verdict === "KEEP" && (
+      {isConfirming && kind === "INSPECTION" && (
         <ActionDialog
-          title="반려 유지"
-          confirmLabel="반려 유지"
+          title={isPass ? "검수 통과" : "검수 반려"}
+          confirmLabel={isPass ? "검수 통과" : "검수 반려"}
           isSubmitting={isPending}
           onClose={close}
           onConfirm={handleConfirm}
         >
           <DialogLead>
-            <b>{claimNumber}</b>의 반려를 유지합니다. 판정 사유를 소비자 문의에
-            답변으로{" "}
+            <b>{claimNumber}</b>의 검수를 {isPass ? "통과" : "반려"}로
+            처리합니다.{" "}
+            {!isPass ? (
+              "적은 글과 사진을 소비자에게 보냅니다."
+            ) : type === "RETURN" ? (
+              <>
+                소비자에게{" "}
+                <b>{formatWon(claim.refund?.requestExpectedAmount ?? 0)}</b>을
+                바로 환불합니다.
+              </>
+            ) : (
+              "새 상품을 보낼 차례가 됩니다."
+            )}{" "}
+            되돌릴 수 없습니다.
+          </DialogLead>
+        </ActionDialog>
+      )}
+      {isConfirming && kind === "DISPUTE" && verdict === "KEEP" && (
+        <ActionDialog
+          title={keepLabel}
+          confirmLabel={keepLabel}
+          isSubmitting={isPending}
+          onClose={close}
+          onConfirm={handleConfirm}
+        >
+          <DialogLead>
+            <b>{claimNumber}</b>의 {isFreight ? "바뀐 사유를" : "반려를"}{" "}
+            유지합니다. 판정 사유를 소비자 문의에 답변으로{" "}
             {resumedDue ? (
               <>
                 보내고, 재발송비 결제 기한이 <b>{resumedDue}</b>까지로 다시
@@ -120,12 +193,19 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
         >
           <DialogLead>
             <b>{claimNumber}</b>의 이의를 받아들입니다.{" "}
-            {reshipFee?.status === "PENDING" &&
+            {!isFreight &&
+              reshipFee?.status === "PENDING" &&
               `재발송비 ${formatWon(reshipFee.amount)} 청구를 취소하고 `}
-            <b>{formatWon(detail.disputeRefundAmount ?? 0)}</b>을 환불 대기에
-            넣습니다.
-            {extraFee > 0 &&
-              ` 배송비 ${formatWon(extraFee)}도 돌려줍니다.`}{" "}
+            {isFreight && !detail.disputeRefundAmount ? (
+              "배송비 결제 요청을 취소합니다."
+            ) : (
+              <>
+                {isFreight && "뺀 배송비 "}
+                <b>{formatWon(detail.disputeRefundAmount ?? 0)}</b>을 환불
+                대기에 넣습니다.
+              </>
+            )}
+            {extraFee > 0 && ` 배송비 ${formatWon(extraFee)}도 돌려줍니다.`}{" "}
             소비자와 브랜드에 결과를 알립니다. 되돌릴 수 없습니다.
           </DialogLead>
         </ActionDialog>

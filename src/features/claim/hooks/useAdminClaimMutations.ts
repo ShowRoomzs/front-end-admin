@@ -1,6 +1,8 @@
 import toast from "@/common/lib/toast";
+import { fileService } from "@/common/services/fileService";
 import { ADMIN_CLAIM_QUERY_KEYS } from "@/features/claim/constants/queryKeys";
 import { adminClaimService } from "@/features/claim/services/adminClaimService";
+import type { ClaimRejectReason } from "@/features/claim/types";
 import { INQUIRY_DETAIL_QUERY_KEY } from "@/features/inquiry/constants/queryKey";
 import { ORDER_QUERY_KEYS } from "@/features/order/constants/queryKeys";
 import { formatWon } from "@/features/order/utils/format";
@@ -30,6 +32,48 @@ function useSettle() {
     );
 }
 
+/** 탈퇴한 브랜드의 검수 통과 */
+export function usePassInspection() {
+  const settle = useSettle();
+  return useMutation({
+    mutationFn: (v: { claimId: number; claimNumber: string }) =>
+      adminClaimService.passInspection(v.claimId),
+    onSuccess: (_, { claimNumber }) => {
+      toast.success(`${claimNumber}의 검수를 통과로 처리했습니다.`);
+    },
+    onSettled: settle,
+  });
+}
+
+/** 탈퇴한 브랜드의 검수 반려 — 사진을 먼저 올리고 그 주소를 보낸다 */
+export function useRejectInspection() {
+  const settle = useSettle();
+  return useMutation({
+    mutationFn: async (v: {
+      claimId: number;
+      claimNumber: string;
+      reasonCode: ClaimRejectReason;
+      message: string;
+      photos: Array<File>;
+    }) => {
+      const uploaded = await Promise.all(
+        v.photos.map((photo) => fileService.upload(photo, "CLAIM"))
+      );
+      await adminClaimService.rejectInspection(v.claimId, {
+        reasonCode: v.reasonCode,
+        // 칸을 하나로 두어 소비자에게 보낸 글을 기록으로도 남긴다
+        detail: v.message,
+        consumerMessage: v.message,
+        evidenceImageUrls: uploaded.map(({ imageUrl }) => imageUrl),
+      });
+    },
+    onSuccess: (_, { claimNumber }) => {
+      toast.success(`${claimNumber}의 검수를 반려로 처리했습니다.`);
+    },
+    onSettled: settle,
+  });
+}
+
 /** 이의 받아들이기 — 판정 사유가 소비자가 낸 1:1 문의의 답변이 된다 */
 export function useAcceptDispute() {
   const settle = useSettle();
@@ -49,10 +93,16 @@ export function useAcceptDispute() {
 export function useKeepDispute() {
   const settle = useSettle();
   return useMutation({
-    mutationFn: (v: { claimId: number; claimNumber: string; reason: string }) =>
-      adminClaimService.keepDispute(v.claimId, { reason: v.reason }),
-    onSuccess: (_, { claimNumber }) => {
-      toast.success(`${claimNumber}의 반려를 유지하고 문의에 답변했습니다.`);
+    mutationFn: (v: {
+      claimId: number;
+      claimNumber: string;
+      reason: string;
+      isFreight: boolean;
+    }) => adminClaimService.keepDispute(v.claimId, { reason: v.reason }),
+    onSuccess: (_, { claimNumber, isFreight }) => {
+      toast.success(
+        `${claimNumber}의 ${isFreight ? "바뀐 사유를" : "반려를"} 유지하고 문의에 답변했습니다.`
+      );
     },
     onSettled: settle,
   });

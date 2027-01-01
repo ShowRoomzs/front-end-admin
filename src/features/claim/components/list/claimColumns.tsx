@@ -8,6 +8,7 @@ import type {
   ClaimTask,
 } from "@/features/claim/types";
 import {
+  formatInvoice,
   formatMonthDay,
   formatShortDateTime,
   formatWon,
@@ -19,7 +20,7 @@ type ClaimColumn = PanelColumn<ClaimListItem>;
 const number: ClaimColumn = {
   key: "number",
   header: "접수번호",
-  width: 104,
+  width: 100,
   render: ({ claim }) => <b className="font-semibold">{claim.claimNumber}</b>,
 };
 const type: ClaimColumn = {
@@ -37,12 +38,13 @@ const consumer: ClaimColumn = {
 const brand: ClaimColumn = {
   key: "brand",
   header: "브랜드",
-  width: 120,
+  width: 104,
   render: ({ brandName }) => brandName ?? "—",
 };
 const product: ClaimColumn = {
   key: "product",
   header: "상품",
+  width: 160,
   render: ({ claim }) => (
     <span title={claim.productLabel}>{claim.productLabel}</span>
   ),
@@ -50,7 +52,7 @@ const product: ClaimColumn = {
 const reason: ClaimColumn = {
   key: "reason",
   header: "사유",
-  width: 150,
+  width: 130,
   render: ({ claim }) => claim.reasonLabel,
 };
 const requestedAt: ClaimColumn = {
@@ -61,13 +63,14 @@ const requestedAt: ClaimColumn = {
 };
 
 const invoiceText = (carrier: string | null, trackingNumber: string | null) =>
-  [carrier, trackingNumber].filter(Boolean).join(" ");
+  [carrier, trackingNumber && formatInvoice(trackingNumber)]
+    .filter(Boolean)
+    .join(" ");
 
 function checkText({ claim, disputeOpen }: ClaimListItem) {
   return [
     disputeOpen && "소비자 이의",
     !disputeOpen && claim.dispute?.deadlinePaused && "같은 상자의 이의로 멈춤",
-    claim.stage === "INSPECTION" && claim.overdue && "검수 기한 지남",
     claim.openedByOperator && "운영자가 접수",
     claim.collection &&
       claim.collection.size > 1 &&
@@ -77,18 +80,49 @@ function checkText({ claim, disputeOpen }: ClaimListItem) {
     .join(" · ");
 }
 
-const check: ClaimColumn = {
+/** `disputeDues` — 이의에 답할 기한. 목록에는 없어 처리할 일에서 가져온다 */
+const checkColumn = (
+  disputeDues: ReadonlyMap<number, string>
+): ClaimColumn => ({
   key: "check",
   header: "확인할 것",
-  width: 190,
   render: (item) => {
     const text = checkText(item);
-    return <span title={text}>{text}</span>;
+    const { claim, stageDueAt } = item;
+    return (
+      <span title={text}>
+        {claim.stage === "INSPECTION" && claim.overdue && (
+          <>
+            기한{" "}
+            <DueText dueAt={stageDueAt ?? claim.inspectDueAt} unit="business" />
+            {text && " · "}
+          </>
+        )}
+        {text}
+        {item.disputeOpen && disputeDues.has(claim.claimId) && (
+          <>
+            {" · "}
+            <DueText dueAt={disputeDues.get(claim.claimId)} unit="business" />
+          </>
+        )}
+        {claim.stage === "REJECT_HOLD" && stageDueAt && (
+          <>
+            {text && " · "}
+            {claim.reshipFee?.status === "PENDING" ? "결제 " : "보관 "}
+            <DueText dueAt={stageDueAt} />
+          </>
+        )}
+      </span>
+    );
   },
-};
+});
 
 /** 칸마다 다른 열(시안 A2 ~ A2-g) */
-export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
+export function claimColumns(
+  state: ClaimListState,
+  disputeDues: ReadonlyMap<number, string>
+): Array<ClaimColumn> {
+  const check = checkColumn(disputeDues);
   const base = [number, type, consumer, brand, product];
   const all = [
     ...base,
@@ -99,7 +133,10 @@ export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
       header: "지금",
       width: 100,
       render: ({ claim }: ClaimListItem) =>
-        claim.outcome?.label ?? claim.statusLabel,
+        claim.outcome?.label ??
+        (claim.stage === "INSPECTION" && claim.overdue
+          ? "검수 기한 지남"
+          : claim.statusLabel),
     },
     check,
   ];
@@ -114,7 +151,6 @@ export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
         {
           key: "due",
           header: "회수 송장 기한",
-          width: 120,
           render: ({ stageDueAt }) => <DueText dueAt={stageDueAt} />,
         },
       ];
@@ -135,7 +171,6 @@ export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
         {
           key: "last",
           header: "마지막 기록",
-          width: 190,
           render: ({ claim }) => {
             const { lastTrackingAt = null, lastTrackingLabel = null } =
               claim.collection ?? {};
@@ -170,7 +205,6 @@ export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
         {
           key: "next",
           header: "기한이 지나면",
-          width: 210,
           render: ({ claim }) => INSPECT_NEXT_LABEL[claim.type],
         },
       ];
@@ -193,7 +227,6 @@ export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
         {
           key: "invoice",
           header: "송장",
-          width: 190,
           render: ({ claim }) =>
             invoiceText(claim.reshipCarrierLabel, claim.reshipTrackingNumber) ||
             "아직 등록되지 않음",
@@ -221,21 +254,10 @@ export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
           width: 150,
           render: ({ claim }) =>
             claim.reshipFee
-              ? `${formatWon(claim.reshipFee.amount)} · ${claim.reshipFee.statusLabel}`
+              ? claim.reshipFee.status === "PENDING"
+                ? `${formatWon(claim.reshipFee.amount)} 결제 전`
+                : `${formatWon(claim.reshipFee.amount)} · ${claim.reshipFee.statusLabel}`
               : "없음",
-        },
-        {
-          key: "due",
-          header: "기한",
-          width: 110,
-          render: ({ claim, stageDueAt }) =>
-            claim.dispute?.deadlinePaused ? (
-              <span className={TEXT_QUIET}>멈춤</span>
-            ) : stageDueAt ? (
-              <DueText dueAt={stageDueAt} />
-            ) : (
-              "—"
-            ),
         },
         check,
       ];
@@ -259,7 +281,6 @@ export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
         {
           key: "completedAt",
           header: "완료일",
-          width: 90,
           render: ({ claim }) =>
             claim.completedAt ? formatMonthDay(claim.completedAt) : "",
         },

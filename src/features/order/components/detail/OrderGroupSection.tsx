@@ -1,24 +1,21 @@
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { KvList, KvRow } from "@/common/components/Panel/PanelSide";
-import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import { PanelLink, StepTrail } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
 import { claimDetailPath } from "@/features/claim/constants/params";
 import {
   DealHeading,
+  InvoiceText,
   Note,
   ProductTable,
 } from "@/features/order/components/shared/detailParts";
-import { trackingUrlOf } from "@/features/order/constants/labels";
 import type {
   AdminOrderDetail,
   AdminOrderGroupDetail,
   AdminOrderItem,
   AdminOrderShipment,
-  DeliveryCarrier,
 } from "@/features/order/types";
 import {
-  formatInvoice,
   formatMonthDay,
   formatWon,
   toEventTime,
@@ -28,7 +25,6 @@ import {
   isSplitShipping,
 } from "@/features/order/utils/shipItems";
 import { orderSteps } from "@/features/order/utils/view";
-import { cn } from "@/lib/utils";
 import dayjs from "dayjs";
 import type { ReactNode } from "react";
 
@@ -49,32 +45,6 @@ function itemNote(item: AdminOrderItem, group: AdminOrderGroupDetail) {
   return (
     claim &&
     `${claim.type === "RETURN" ? "반품" : "교환"} · ${claim.statusLabel}`
-  );
-}
-
-/** 송장 한 장 — 택배사 이름 · 번호 · [복사] · 택배사 조회 */
-function InvoiceText(props: {
-  carrier: DeliveryCarrier | null;
-  carrierLabel: string | null;
-  trackingNumber: string;
-}) {
-  const { carrier, carrierLabel, trackingNumber } = props;
-  const url = trackingUrlOf(carrier, trackingNumber);
-  return (
-    <>
-      {carrierLabel} {formatInvoice(trackingNumber)}
-      <CopyButton text={trackingNumber} />
-      {url && (
-        <a
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          className={cn(LINK_CLASS, "ml-2 text-[12px]")}
-        >
-          택배사 조회 ↗
-        </a>
-      )}
-    </>
   );
 }
 

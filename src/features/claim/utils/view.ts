@@ -1,5 +1,9 @@
 import type { HistoryEntry } from "@/common/components/Panel/HistorySection";
-import type { ClaimDetail } from "@/features/claim/types";
+import type {
+  ClaimDetail,
+  ClaimReason,
+  ClaimTask,
+} from "@/features/claim/types";
 import type { AmountRow } from "@/features/order/components/shared/detailParts";
 
 const BEFORE_INSPECT = ["회수 대기", "회수 중", "검수"];
@@ -31,7 +35,7 @@ export function claimSteps(detail: ClaimDetail) {
   }
   const steps =
     row.reshipReason === "REJECT_RETURN"
-      ? [...BEFORE_INSPECT, "재발송", "반려 확정"]
+      ? [...BEFORE_INSPECT, "원래 상품 재발송"]
       : row.type === "EXCHANGE"
         ? [...BEFORE_INSPECT, "재발송", "교환 완료"]
         : [...BEFORE_INSPECT, "환불"];
@@ -44,22 +48,36 @@ export function claimSteps(detail: ClaimDetail) {
   return { steps, current };
 }
 
-export type ClaimTaskKind = "DISPUTE" | "UNANSWERED";
+export type ClaimTaskKind = "DISPUTE" | "UNANSWERED" | "INSPECTION";
 
-/** 운영자가 지금 할 수 있는 처리 — 서버가 허용한 것만 */
-export function claimTaskKind(detail: ClaimDetail): ClaimTaskKind | null {
+/** 반려가 아니라 브랜드가 사유를 바꿔 소비자에게 물린 배송비에 낸 이의 */
+export const isFreightDispute = (detail: ClaimDetail) =>
+  !detail.claim.rejection &&
+  detail.claim.inspection?.result === "REASON_OVERTURNED";
+
+/**
+ * 운영자가 지금 할 수 있는 처리 — 서버가 허용한 것만.
+ * 브랜드가 탈퇴했는지는 상세에 없어 「처리할 일」의 종류로 안다.
+ */
+export function claimTaskKind(
+  detail: ClaimDetail,
+  task?: ClaimTask
+): ClaimTaskKind | null {
   // 반려를 유지한 뒤에도 `canAcceptDispute`는 참이다 — 판정은 한 번뿐이라 다시 받지 않는다
   const isDecided = !!detail.claim.summary.dispute?.decidedAt;
   if (detail.canAcceptDispute && detail.dispute && !isDecided) return "DISPUTE";
+  if (task?.kind === "WITHDRAWN_INSPECTION") return "INSPECTION";
   return detail.canRefundUnanswered ? "UNANSWERED" : null;
 }
 
 /** 「지금」의 제목 — 누구 차례인지 */
-export function claimNowTitle(detail: ClaimDetail): string {
+export function claimNowTitle(
+  detail: ClaimDetail,
+  kind: ClaimTaskKind | null
+): string {
   const row = detail.claim.summary;
-  if (detail.dispute && !detail.dispute.answered && row.outcome === null) {
-    return "소비자 이의 판정";
-  }
+  if (kind === "DISPUTE") return "소비자 이의 판정";
+  if (kind === "INSPECTION") return "운영자가 검수할 차례";
   if (detail.canRefundUnanswered) return "브랜드가 검수에 답하지 않음";
   if (row.outcome) return row.outcome.label;
   switch (row.stage) {
@@ -87,9 +105,15 @@ export function claimNowTitle(detail: ClaimDetail): string {
 
 export function claimHistory(detail: ClaimDetail): Array<HistoryEntry> {
   const { history, summary } = detail.claim;
+  // 판정 글은 「운영자 판정」에 따로 있어 이력에는 이름만 둔다
+  const isJudged = (eventType: string) =>
+    !!summary.dispute?.decisionReason &&
+    (eventType === "DISPUTE_ACCEPTED" || eventType === "DISPUTE_REJECT_KEPT");
   return history.map((item, index) => ({
     key: index,
-    label: [item.eventLabel, item.detail].filter(Boolean).join(" · "),
+    label: [item.eventLabel, !isJudged(item.eventType) && item.detail]
+      .filter(Boolean)
+      .join(" · "),
     at: item.occurredAt,
     actor:
       item.actorType === "SELLER"
@@ -98,6 +122,33 @@ export function claimHistory(detail: ClaimDetail): Array<HistoryEntry> {
           ? `소비자 ${summary.consumerName}`
           : item.actorLabel,
   }));
+}
+
+export const eventAt = (detail: ClaimDetail, eventType: string) =>
+  detail.claim.history.find((item) => item.eventType === eventType)
+    ?.occurredAt ?? null;
+
+/** 신청할 때 브랜드가 배송비를 내는 사유 */
+const SELLER_REASONS: ReadonlyArray<ClaimReason> = [
+  "DAMAGED_OR_DEFECTIVE",
+  "WRONG_OR_LATE_DELIVERY",
+];
+
+/** 배송비 부담 — 신청한 뒤 바뀌었으면 무엇에서 바뀌었는지까지 */
+export function feeBearerText(detail: ClaimDetail): string {
+  const { rejection, inspection, summary, history } = detail.claim;
+  const isNowSeller = detail.feeBearer === "SELLER";
+  if (inspection?.result === "REASON_OVERTURNED" && !isNowSeller) {
+    return "브랜드에서 소비자로 바뀜";
+  }
+  const isChanged =
+    isNowSeller &&
+    !SELLER_REASONS.includes(summary.reasonCode) &&
+    (rejection?.faultChangedToSeller ||
+      summary.dispute?.accepted ||
+      history.some((item) => item.eventType === "FAULT_ACCEPTED_ON_PASS"));
+  if (isChanged) return "소비자에서 브랜드로 바뀜";
+  return isNowSeller ? "브랜드" : "소비자";
 }
 
 /** 반품만 — 왜 이만큼 환불되는지 */
@@ -114,11 +165,12 @@ export function refundRows(detail: ClaimDetail): Array<AmountRow> {
     },
     refund.returnFee > 0 && {
       label: "반품 배송비",
-      note: "소비자 부담",
+      note: "소비자 부담 · 편도",
       amount: -refund.returnFee,
     },
     refund.initialDeliveryFee > 0 && {
       label: "최초 배송비",
+      note: "무료배송으로 보낸 주문",
       amount: -refund.initialDeliveryFee,
     },
     refund.requestDeduction === 0 && {
@@ -137,5 +189,15 @@ export function refundRows(detail: ClaimDetail): Array<AmountRow> {
         amount: -summary.reshipFee.amount,
       },
   ];
-  return rows.filter((row) => row !== false);
+  const shown = rows.filter((row) => row !== false);
+  // 같은 상자에서 반려한 상품의 재발송비는 통과한 쪽 상세에 금액이 없다 — 환불액과의 차이가 그 값이다
+  const gap =
+    shown.reduce((sum, row) => sum + row.amount, 0) -
+    refund.requestExpectedAmount;
+  return !isPartial &&
+    gap > 0 &&
+    detail.claim.sameBoxClaims.length > 0 &&
+    detail.passedGoodsAmount === refund.itemAmount
+    ? [...shown, { label: "반려한 상품의 재발송비", amount: -gap }]
+    : shown;
 }

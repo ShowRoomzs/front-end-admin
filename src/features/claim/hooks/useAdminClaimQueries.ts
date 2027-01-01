@@ -6,7 +6,6 @@ import type {
   ClaimTab,
 } from "@/features/claim/types";
 import { hasPeriod, toClaimQuery } from "@/features/claim/utils/params";
-import { searchClaims } from "@/features/claim/utils/searchClaims";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 
 export function useGetClaimList(query: ClaimListQuery, enabled: boolean) {
@@ -20,7 +19,14 @@ export function useGetClaimList(query: ClaimListQuery, enabled: boolean) {
 export function useGetClaimSearch(keyword: string, page: number, size: number) {
   return useQuery({
     queryKey: [ADMIN_CLAIM_QUERY_KEYS.LIST, "search", keyword, page, size],
-    queryFn: () => searchClaims(keyword, page, size),
+    queryFn: () =>
+      adminClaimService.getList({
+        tab: "ALL",
+        q: keyword,
+        sort: "REQUESTED_DESC",
+        page,
+        size,
+      }),
     enabled: keyword !== "",
   });
 }

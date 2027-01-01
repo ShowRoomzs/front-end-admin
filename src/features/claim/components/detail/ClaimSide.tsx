@@ -14,24 +14,24 @@ import {
 } from "@/common/components/Panel/PanelSide";
 import { PANEL_BTN_PRIMARY } from "@/common/components/Panel/panelStyle";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
+import { ChoiceButtons } from "@/features/claim/components/detail/ChoiceButtons";
+import { ClaimInspectSection } from "@/features/claim/components/detail/ClaimInspectSection";
 import { ClaimNow } from "@/features/claim/components/detail/ClaimNow";
 import { ADMIN_CLAIM_QUERY_KEYS } from "@/features/claim/constants/queryKeys";
-import type { ClaimDetail } from "@/features/claim/types";
+import type { ClaimDetail, InspectDraft } from "@/features/claim/types";
 import type { Verdict } from "@/features/claim/components/detail/ClaimMain";
-import { claimHistory, claimTaskKind } from "@/features/claim/utils/view";
+import {
+  claimHistory,
+  isFreightDispute,
+  type ClaimTaskKind,
+} from "@/features/claim/utils/view";
+import { Note } from "@/features/order/components/shared/detailParts";
 import { settlementPath } from "@/features/order/constants/params";
 import type { AdminOrderDetail } from "@/features/order/types";
 import { formatMonthDay, formatWon } from "@/features/order/utils/format";
 import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
-import { cn } from "@/lib/utils";
 
 export const REASON_MAX = 500;
-const CHOICE =
-  "h-10 rounded-[6px] border text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-500";
-const CHOICE_ON =
-  "cursor-pointer border-sz-accent-600 bg-sz-accent-50 text-sz-accent-600";
-const CHOICE_OFF =
-  "cursor-pointer border-sz-n-300 bg-white enabled:hover:border-sz-n-400 enabled:hover:bg-sz-n-50";
 
 /** 상세 오른쪽 — 지금 · 판정 · 메모 · 정산 · 이력 */
 export function ClaimSide(props: {
@@ -41,6 +41,10 @@ export function ClaimSide(props: {
   onChangeVerdict: (verdict: Verdict) => void;
   reason: string;
   onChangeReason: (reason: string) => void;
+  /** 탈퇴한 브랜드 대신 하는 검수 */
+  inspect: InspectDraft;
+  onChangeInspect: (draft: InspectDraft) => void;
+  kind: ClaimTaskKind | null;
   /** 확인 창을 연다 */
   onSubmit: () => void;
 }) {
@@ -51,10 +55,14 @@ export function ClaimSide(props: {
     onChangeVerdict,
     reason,
     onChangeReason,
+    inspect,
+    onChangeInspect,
+    kind,
     onSubmit,
   } = props;
   const { claim, dispute, settlement } = detail;
-  const kind = claimTaskKind(detail);
+  const row = claim.summary;
+  const isFreight = isFreightDispute(detail);
   const isAccepted = verdict === "ACCEPT";
   const confirm = claim.purchaseConfirm;
   const settlementId = order?.groups.find(
@@ -65,61 +73,95 @@ export function ClaimSide(props: {
       ? detail.disputeRefundAmount
       : detail.unansweredRefundAmount;
 
+  const isReady =
+    kind === "INSPECTION"
+      ? inspect.result === "PASS" ||
+        (inspect.result === "REJECT" &&
+          inspect.reasonCode !== "" &&
+          inspect.photos.length > 0 &&
+          inspect.message.trim() !== "")
+      : reason.trim() !== "" && (kind !== "DISPUTE" || verdict !== null);
+  const isReturnRefund =
+    row.type === "RETURN" &&
+    (row.outcome === null
+      ? !claim.rejection
+      : row.outcome.code === "REFUNDED" ||
+        row.outcome.code === "REFUND_PENDING");
+
+  /** 누르면 무슨 일이 생기는지 — 아래 버튼 줄 왼쪽 */
+  const note = () => {
+    if (kind === "INSPECTION") {
+      if (inspect.result === "PASS") {
+        return row.type === "RETURN"
+          ? `${formatWon(claim.refund?.requestExpectedAmount ?? 0)} 바로 환불`
+          : "새 상품 재발송 대기로 넘어감";
+      }
+      if (inspect.result !== "REJECT") return undefined;
+      if (claim.reshipFeeCharged) return "낸 교환 배송비로 다시 보냄";
+      const preview = claim.freightPreview;
+      return preview
+        ? `소비자가 ${formatWon(preview.reshipFee + preview.collectFreight)}을 결제하면 다시 보냄`
+        : "소비자가 재발송비를 결제하면 다시 보냄";
+    }
+    if (kind === "UNANSWERED") return `${formatWon(refundAmount ?? 0)} 환불`;
+    if (isAccepted) {
+      if (!refundAmount) return "배송비 결제 요청을 취소함";
+      return `${formatWon(refundAmount)}을 환불 대기에 넣음`;
+    }
+    return verdict === "KEEP" ? "문의에 답변하고 종료함" : undefined;
+  };
+
   return (
     <PanelSide>
       <PanelSideBody>
-        <ClaimNow detail={detail} order={order} />
+        <ClaimNow detail={detail} order={order} kind={kind} />
 
         {kind === "DISPUTE" && dispute && (
           <PanelSection title="판정">
-            <div className="mb-1 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                aria-pressed={isAccepted}
-                onClick={() => onChangeVerdict("ACCEPT")}
-                className={cn(CHOICE, isAccepted ? CHOICE_ON : CHOICE_OFF)}
-              >
-                이의 받아들이기
-              </button>
-              <button
-                type="button"
-                aria-pressed={verdict === "KEEP"}
-                onClick={() => onChangeVerdict("KEEP")}
-                className={cn(
-                  CHOICE,
-                  verdict === "KEEP" ? CHOICE_ON : CHOICE_OFF
-                )}
-              >
-                반려 유지
-              </button>
-            </div>
-            <DialogLabel
-              htmlFor="claim-reason"
-              required
-              counter={`${reason.length} / ${REASON_MAX}`}
-            >
-              판정 사유
-            </DialogLabel>
-            <DialogTextarea
-              id="claim-reason"
-              value={reason}
-              onChange={onChangeReason}
-              maxLength={REASON_MAX}
+            <ChoiceButtons
+              value={verdict}
+              options={[
+                { value: "ACCEPT", label: "이의 받아들이기" },
+                {
+                  value: "KEEP",
+                  label: isFreight ? "바뀐 사유 유지" : "반려 유지",
+                },
+              ]}
+              onChange={onChangeVerdict}
             />
-            <DialogHint>
-              소비자 문의의 답변이 되고 브랜드에도 보입니다
-            </DialogHint>
+            {verdict && (
+              <>
+                <DialogLabel htmlFor="claim-reason" required>
+                  판정 사유
+                </DialogLabel>
+                <DialogTextarea
+                  id="claim-reason"
+                  value={reason}
+                  onChange={onChangeReason}
+                  placeholder="무엇을 보고 어떻게 판단했는지 적습니다"
+                  maxLength={REASON_MAX}
+                />
+                <p className="mt-1.5 flex justify-between text-[11px] tabular-nums text-sz-n-600">
+                  <span>소비자 문의의 답변이 되고 브랜드에도 보입니다</span>
+                  {reason.length} / {REASON_MAX}
+                </p>
+              </>
+            )}
           </PanelSection>
+        )}
+
+        {kind === "INSPECTION" && (
+          <ClaimInspectSection
+            draft={inspect}
+            onChange={onChangeInspect}
+            isBlocked={!claim.actions.canPass}
+          />
         )}
 
         {kind === "UNANSWERED" && (
           <PanelSection title="운영자 환불">
             <div className="[&>label:first-child]:mt-0">
-              <DialogLabel
-                htmlFor="claim-reason"
-                required
-                counter={`${reason.length} / ${REASON_MAX}`}
-              >
+              <DialogLabel htmlFor="claim-reason" required>
                 확인 내용
               </DialogLabel>
               <DialogTextarea
@@ -144,11 +186,17 @@ export function ClaimSide(props: {
           <KvList labelWidth={116}>
             {confirm && (
               <KvRow label="구매확정">
-                {confirm.paused
-                  ? `멈춤 · 남은 ${confirm.remainingDays ?? 0}일`
-                  : confirm.dueAt
-                    ? `${formatMonthDay(confirm.dueAt)} 예정`
-                    : "아직 정해지지 않음"}
+                {confirm.paused && row.reshipReason === "EXCHANGE" ? (
+                  <>
+                    멈춤<Note>새 상품이 도착하면 7일을 다시 셈</Note>
+                  </>
+                ) : confirm.paused ? (
+                  `멈춤 · 남은 ${confirm.remainingDays ?? 0}일`
+                ) : confirm.dueAt ? (
+                  `${formatMonthDay(confirm.dueAt)} 예정`
+                ) : (
+                  "아직 정해지지 않음"
+                )}
               </KvRow>
             )}
             <KvRow label="정산">
@@ -161,16 +209,21 @@ export function ClaimSide(props: {
                   ) : (
                     settlement.settlementNumber
                   )}{" "}
-                  · {settlement.statusLabel}
-                  {settlement.confirmedAt &&
-                    ` · 확정 ${formatMonthDay(settlement.confirmedAt)}`}
+                  ·{" "}
+                  {settlement.confirmedAt
+                    ? `확정 ${formatMonthDay(settlement.confirmedAt)}`
+                    : settlement.statusLabel}
                 </>
               ) : (
-                "아직 들어가지 않음"
+                <>
+                  {isReturnRefund
+                    ? "환불하면 들어가지 않음"
+                    : "아직 들어가지 않음"}
+                </>
               )}
             </KvRow>
             {settlement?.deductOnPass && (
-              <KvRow label="통과하면">브랜드의 다음 정산에서 차감</KvRow>
+              <KvRow label="환불하면">브랜드의 다음 정산에서 차감</KvRow>
             )}
           </KvList>
         </PanelSection>
@@ -178,24 +231,18 @@ export function ClaimSide(props: {
       </PanelSideBody>
 
       {kind && (
-        <PanelActions
-          note={
-            refundAmount !== null && (kind === "UNANSWERED" || isAccepted)
-              ? `${formatWon(refundAmount)}을 환불 대기에 넣음`
-              : verdict === "KEEP"
-                ? "문의에 답변하고 종료함"
-                : undefined
-          }
-        >
+        <PanelActions note={note()}>
           <button
             type="button"
             className={PANEL_BTN_PRIMARY}
-            disabled={
-              reason.trim() === "" || (kind === "DISPUTE" && verdict === null)
-            }
+            disabled={!isReady}
             onClick={onSubmit}
           >
-            {kind === "DISPUTE" ? "판정하기" : "환불 대기에 넣기"}
+            {kind === "INSPECTION"
+              ? "검수 완료"
+              : kind === "DISPUTE"
+                ? "판정하기"
+                : "환불 대기에 넣기"}
           </button>
         </PanelActions>
       )}
