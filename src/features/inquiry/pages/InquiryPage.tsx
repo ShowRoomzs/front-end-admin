@@ -24,6 +24,7 @@ import {
   useInquiryDetail,
   useInquiryRows,
   useInquiryTypes,
+  useToAnswerCount,
 } from "@/features/inquiry/hooks/useInquiryQueries";
 import type { InquiryStatusFilter } from "@/features/inquiry/types/inquiry";
 import { useState } from "react";
@@ -47,12 +48,13 @@ export default function InquiryPage() {
   const isTypeShown = !isSearching && status !== "WAITING";
 
   const list = useInquiryRows({
-    status,
+    status: status === "WAITING" && !isSearching ? "TO_ANSWER" : status,
     type: isTypeShown && type ? type : null,
     keyword,
     userId,
   });
   const { rows, counts } = list;
+  const { data: toAnswerCount } = useToAnswerCount();
   const { data: types = [] } = useInquiryTypes();
 
   // 옛 화면을 보여 주는 동안에는 새 목록의 첫 줄을 아직 모른다
@@ -79,6 +81,14 @@ export default function InquiryPage() {
     if (next !== null || status === "WAITING") select(next);
   };
 
+  /** 먼저 답변된 문의 — 「답변 완료」로 옮겨 그 답변을 보여 준다 */
+  const handleAlreadyAnswered = (inquiryId: number) => {
+    void list.refetch();
+    if (isSearching || status !== "WAITING") return;
+    setView(null);
+    setParams({ status: "ANSWERED", type: "" }, inquiryId);
+  };
+
   const handleGone = (inquiryId: number) => {
     goNext(inquiryId);
     void list.refetch();
@@ -100,6 +110,7 @@ export default function InquiryPage() {
           key={inquiry.inquiryId}
           inquiry={inquiry}
           onAnswered={goNext}
+          onAlreadyAnswered={handleAlreadyAnswered}
           onGone={handleGone}
         />
       );
@@ -186,13 +197,9 @@ export default function InquiryPage() {
                   value,
                   label,
                   count:
-                    counts?.[
-                      value === "ALL"
-                        ? "all"
-                        : value === "WAITING"
-                          ? "waiting"
-                          : "answered"
-                    ],
+                    value === "WAITING"
+                      ? toAnswerCount
+                      : counts?.[value === "ALL" ? "all" : "answered"],
                 }))}
                 value={status}
                 onChange={setStatus}

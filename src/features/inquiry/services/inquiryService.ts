@@ -19,6 +19,13 @@ export const inquiryService = {
     );
     return response;
   },
+  /** 답변할 문의 수 — 왼쪽 메뉴의 숫자와 같다(반려 이의는 빠진다) */
+  getToAnswerCount: async () => {
+    const { data: response } = await apiInstance.get<{
+      unansweredCount: number;
+    }>(`${BASE_PATH}/summary`);
+    return response.unansweredCount;
+  },
   /**
    * 유형 셀렉트 옵션. 하드코딩하지 않는다 — FAQ 카테고리와 enum을 공유하므로
    * 한쪽이 바뀌면 서버가 내려주는 목록만 달라지면 된다(§17-2-1 단일 소스 원칙).

@@ -27,6 +27,7 @@ import type {
 } from "@/features/influencerMember/types";
 import { creatorName } from "@/features/influencerMember/utils/view";
 import { CHANGE_REQUEST_PATH } from "@/features/memberShared/utils/related";
+import { Fragment } from "react";
 import { Link } from "react-router-dom";
 
 const PAY_METHOD: Record<SettlementEvidenceType, [string, string]> = {
@@ -116,7 +117,21 @@ export function InfluencerInfo(props: {
       </InfoRow>
       <InfoRow label="쇼룸 팔로워">{count(activity?.followerCount)}명</InfoRow>
       <InfoRow label="쇼룸 주소">
-        <span className="[overflow-wrap:anywhere]">{address || "—"}</span>
+        <span className="[overflow-wrap:anywhere]">
+          {/* 길면 글자 중간이 아니라 「/」 뒤에서 줄을 바꾼다 */}
+          {address
+            ? address.split("/").map((part, index) => (
+                <Fragment key={index}>
+                  {index > 0 && (
+                    <>
+                      /<wbr />
+                    </>
+                  )}
+                  {part}
+                </Fragment>
+              ))
+            : "—"}
+        </span>
         {isWithdrawn && <small> 비공개</small>}
       </InfoRow>
     </InfoGroup>

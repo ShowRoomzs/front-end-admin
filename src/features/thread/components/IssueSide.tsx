@@ -13,33 +13,29 @@ import {
   INFLUENCER_MEMBER_DETAIL_PATH,
   SETTLEMENT_DETAIL_PATH,
 } from "@/features/thread/constants/params";
-import type { ViewLog } from "@/features/thread/services/pairMock";
 import type { IssuePanel } from "@/features/thread/types";
 import {
   formatKstMonthDayTime,
   formatMonthDayTime,
   won,
 } from "@/features/thread/utils/format";
-import { issueTitle, type Proposal } from "@/features/thread/utils/issue";
+import { issueTitle } from "@/features/thread/utils/issue";
 import { cn } from "@/lib/utils";
 
 /** 오른쪽 칸 — 누가 답할 차례인지, 금액이 어떻게 바뀌었는지 */
-export default function IssueSide(props: {
-  issue: IssuePanel;
-  proposals: Array<Proposal>;
-  logs: Array<ViewLog> | undefined;
-}) {
-  const { issue, proposals, logs } = props;
+export default function IssueSide(props: { issue: IssuePanel }) {
+  const { issue } = props;
   const original = issue.settlement.originalRewardAmount;
   // 원래 금액으로 끝났으면 원래 금액 줄, 아니면 마지막 제안이 지금 금액이다
   const isOriginal = issue.status === "EXPIRED" || issue.status === "WITHDRAWN";
   const rows = [
-    { id: 0, label: "원래 금액", at: null, amount: original },
-    ...proposals.map((item) => ({
-      id: item.id,
-      label: `${item.name} ${item.action}`,
-      at: item.at,
-      amount: item.amount,
+    { id: 0, label: "원래 금액", at: null, amount: original, diff: null },
+    ...issue.settlement.proposals.map((item) => ({
+      id: item.proposalId,
+      label: `${item.proposerName} ${item.kind === "REQUEST" ? "요청" : "제안"}`,
+      at: item.proposedAt,
+      amount: item.rewardAmount,
+      diff: item.difference,
     })),
   ];
 
@@ -61,7 +57,6 @@ export default function IssueSide(props: {
         <table className="w-full text-[13px] leading-5 tabular-nums text-sz-n-900">
           <tbody>
             {rows.map((row, index) => {
-              const diff = row.amount - original;
               const isNow = isOriginal
                 ? index === 0
                 : index === rows.length - 1 && index > 0;
@@ -91,8 +86,8 @@ export default function IssueSide(props: {
                     {won(row.amount)}
                   </td>
                   <td className="w-[76px] whitespace-nowrap py-2.5 text-right font-normal text-sz-n-700">
-                    {index > 0 &&
-                      `${diff > 0 ? "+" : ""}${diff.toLocaleString("ko-KR")}`}
+                    {row.diff !== null &&
+                      `${row.diff > 0 ? "+" : ""}${row.diff.toLocaleString("ko-KR")}`}
                   </td>
                 </tr>
               );
@@ -122,19 +117,19 @@ export default function IssueSide(props: {
             <MemberLinks
               name={issue.brand.name}
               path={`${BRAND_MEMBER_DETAIL_PATH}/${issue.brand.marketId}`}
-              tab="BRAND"
+              channelId={issue.links.brandChannelThreadId}
             />
           </KvRow>
           <KvRow label="인플루언서">
             <MemberLinks
               name={issue.influencer.name}
               path={`${INFLUENCER_MEMBER_DETAIL_PATH}/${issue.influencer.creatorId}`}
-              tab="INFLUENCER"
+              channelId={issue.links.creatorChannelThreadId}
             />
           </KvRow>
         </KvList>
       </SideSection>
-      <ViewLogs logs={logs} />
+      <ViewLogs logs={issue.threadViews} />
     </SideBody>
   );
 }

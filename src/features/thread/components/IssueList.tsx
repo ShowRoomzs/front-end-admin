@@ -5,18 +5,16 @@ import {
   SideRow,
 } from "@/common/components/Panel/SideList";
 import { DueText } from "@/common/components/Panel/DueText";
-import { useIssueInfos } from "@/features/thread/hooks/useThreadQueries";
-import type { ChannelListItem, IssuePanel } from "@/features/thread/types";
+import type { ChannelListItem } from "@/features/thread/types";
 import { formatListTime } from "@/features/thread/utils/format";
-import { issueTitle, ORIGINAL_RESULT } from "@/features/thread/utils/issue";
+import { issueRowText } from "@/features/thread/utils/issue";
 
 function IssueRow(props: {
   item: ChannelListItem;
-  panel: IssuePanel | undefined;
   isOn: boolean;
   onSelect: (threadId: number) => void;
 }) {
-  const { item, panel, isOn, onSelect } = props;
+  const { item, isOn, onSelect } = props;
   const { issue } = item;
   if (!issue) return null;
   const isOpen = issue.status === "OPEN";
@@ -34,7 +32,7 @@ function IssueRow(props: {
           {isOpen ? (
             <DueText dueAt={issue.deadlineAt} unit="business" />
           ) : (
-            formatListTime(panel?.closedAt ?? item.lastMessageAt)
+            formatListTime(issue.closedAt)
           )}
         </span>
       </span>
@@ -42,8 +40,7 @@ function IssueRow(props: {
         {issue.brandName} · {issue.showroomName}
       </span>
       <span className="block truncate text-sz-n-900">
-        {ORIGINAL_RESULT[issue.status] ??
-          (panel ? issueTitle(panel) : issue.badgeLabel)}
+        {issueRowText(issue)}
       </span>
     </SideRow>
   );
@@ -54,6 +51,7 @@ export default function IssueList(props: {
   open: Array<ChannelListItem>;
   closed: Array<ChannelListItem>;
   /** 이어 받기 전까지의 수가 아니라 전체 수 */
+  openCount: number;
   closedCount: number;
   keyword: string;
   selectedId: number | null;
@@ -62,14 +60,16 @@ export default function IssueList(props: {
   isLoadingMore: boolean;
   onLoadMore: () => void;
 }) {
-  const { open, closed, closedCount, keyword, selectedId, onSelect } = props;
+  const {
+    open,
+    closed,
+    openCount,
+    closedCount,
+    keyword,
+    selectedId,
+    onSelect,
+  } = props;
   const { hasMore, isLoadingMore, onLoadMore } = props;
-  // 답할 쪽과 합의 금액은 목록에 없어 그 줄만 상세를 함께 받는다(AJ-47)
-  const infos = useIssueInfos(
-    [...open, ...closed.filter((item) => item.issue?.status === "AGREED")].map(
-      (item) => item.threadId
-    )
-  );
   if (keyword && open.length + closed.length === 0) {
     return <SideNote>「{keyword}」에 맞는 이슈가 없습니다</SideNote>;
   }
@@ -77,7 +77,6 @@ export default function IssueList(props: {
     <IssueRow
       key={item.threadId}
       item={item}
-      panel={infos.get(item.threadId)}
       isOn={item.threadId === selectedId}
       onSelect={onSelect}
     />
@@ -90,7 +89,7 @@ export default function IssueList(props: {
       onLoadMore={onLoadMore}
     >
       {(open.length > 0 || !keyword) && (
-        <SideGroup title="진행 중" count={open.length}>
+        <SideGroup title="진행 중" count={openCount}>
           {open.length === 0 && (
             <p className="px-5 pb-3.5 pt-1 text-[13px] leading-5 text-sz-n-600">
               진행 중인 이슈가 없습니다

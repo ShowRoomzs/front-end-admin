@@ -8,9 +8,9 @@ import {
   SideRow,
 } from "@/common/components/Panel/SideList";
 import { PanelMain } from "@/common/components/Panel/SplitPanel";
-import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
+import { formatDateOnly } from "@/common/utils/formatDate";
 import ReasonList from "@/features/thread/components/ReasonList";
-import RecordList from "@/features/thread/components/RecordList";
+import Records from "@/features/thread/components/Records";
 import {
   MemberLinks,
   PaneHead,
@@ -20,33 +20,27 @@ import {
   SideWork,
   ViewLogs,
 } from "@/features/thread/components/SideBlocks";
+import { WorkNote } from "@/features/thread/components/WorkNote";
 import {
   BRAND_MEMBER_DETAIL_PATH,
-  GROUP_BUY_DETAIL_PATH,
   INFLUENCER_MEMBER_DETAIL_PATH,
+  READ_REASON_LABEL,
   THREAD_READ_REASONS,
 } from "@/features/thread/constants/params";
 import {
-  useMockAction,
-  usePairMessages,
-  usePairSearch,
-  useRecentPairs,
-  useViewLogs,
-} from "@/features/thread/hooks/useChannelExtras";
+  useGetChannelInfo,
+  usePairThreads,
+} from "@/features/thread/hooks/useThreadQueries";
+import { useViewSession } from "@/features/thread/hooks/useViewSession";
+import type { PairInfo, PairThreadItem } from "@/features/thread/types";
 import {
-  pairMock,
-  pairName,
-  type PairThread,
-} from "@/features/thread/services/pairMock";
-import { formatListTime } from "@/features/thread/utils/format";
-import dayjs from "dayjs";
-import { useState } from "react";
+  formatKstMonthDay,
+  formatListTime,
+} from "@/features/thread/utils/format";
+import { workPath } from "@/features/thread/utils/workPath";
 import type { ReactNode } from "react";
 
-/**
- * 「스레드」 — 두 사람의 1:1 스레드를 찾아 사유를 고르고 읽는다.
- * 찾기와 본 기록 모두 서버 대기(AJ-56)라 배포본은 안내 한 줄만 보인다.
- */
+/** 「스레드」 — 두 사람의 스레드를 찾아 사유를 고르고 읽는다 */
 export default function PairPanels(props: {
   toolbar: ReactNode;
   keyword: string;
@@ -54,81 +48,79 @@ export default function PairPanels(props: {
   onSelect: (id: number) => void;
 }) {
   const { toolbar, keyword, selectedParam, onSelect } = props;
-  const found = usePairSearch(keyword);
-  const recent = useRecentPairs();
-  const rows = keyword
-    ? found?.map((pair) => ({
-        pair,
-        date: undefined as string | undefined,
-        note: pair.endedOn
-          ? `${dayjs(pair.endedOn).format("MM.DD")} 연결 종료`
-          : pair.groupBuys.map((item) => item.title).join(", "),
-      }))
-    : recent?.map(({ pair, last }) => ({
-        pair,
-        date: formatListTime(last.at),
-        note: `${last.by} · ${last.reason}`,
-      }));
-  const selected = rows?.find((row) => row.pair.id === selectedParam)?.pair;
+  const list = usePairThreads(keyword);
+  const { items } = list;
+  const infoQuery = useGetChannelInfo(selectedParam);
+  const pair = infoQuery.data?.pair;
 
   return (
     <>
       <PanelMain>
         {toolbar}
-        {!DEV_MOCK_ENABLED ? (
-          <SideNote>스레드 찾기는 준비 중입니다</SideNote>
-        ) : !rows ? (
+        {list.isLoading ? (
           <SideNote>불러오는 중</SideNote>
-        ) : rows.length === 0 ? (
+        ) : list.isError && items.length === 0 ? (
+          <PanelEmpty
+            title="불러오지 못했습니다"
+            action={
+              <button
+                type="button"
+                className={PANEL_BTN}
+                onClick={() => void list.refetch()}
+              >
+                다시 시도
+              </button>
+            }
+          />
+        ) : items.length === 0 ? (
           <SideNote>
             {keyword
               ? `「${keyword}」에 맞는 것이 없습니다`
               : "최근에 본 스레드가 없습니다"}
           </SideNote>
         ) : (
-          <SideList scrollKey={keyword}>
+          <SideList
+            scrollKey={keyword}
+            hasMore={list.hasNextPage}
+            isLoadingMore={list.isFetchingNextPage}
+            onLoadMore={() => void list.fetchNextPage()}
+          >
             <SideGroup
               title={keyword ? "찾은 스레드" : "최근에 본 스레드"}
-              count={keyword ? rows.length : undefined}
+              count={keyword ? list.total : undefined}
             >
-              {rows.map(({ pair, date, note }) => {
-                const isOn = pair.id === selected?.id;
-                return (
-                  <SideRow
-                    key={pair.id}
-                    isOn={isOn}
-                    onSelect={() => onSelect(pair.id)}
-                    className={`px-5 py-3 ${isOn ? "bg-sz-accent-50" : "hover:bg-sz-n-50"}`}
-                  >
-                    <span className="flex items-baseline justify-between gap-3 leading-[22px]">
-                      <b className="truncate text-[14px] font-semibold text-sz-n-900">
-                        {pairName(pair)}
-                      </b>
-                      <span className="shrink-0 text-[13px] tabular-nums text-sz-n-700">
-                        {date}
-                      </span>
-                    </span>
-                    <span className="block truncate text-[13px] leading-[21px] text-sz-n-700">
-                      {note}
-                    </span>
-                  </SideRow>
-                );
-              })}
+              {items.map((item) => (
+                <PairRow
+                  key={item.threadId}
+                  item={item}
+                  isRecent={!keyword}
+                  isOn={item.threadId === selectedParam}
+                  onSelect={onSelect}
+                />
+              ))}
             </SideGroup>
           </SideList>
         )}
       </PanelMain>
-      {selected ? (
-        <PairDetail key={selected.id} pair={selected} />
+      {pair && selectedParam !== null ? (
+        <PairDetail key={selectedParam} threadId={selectedParam} pair={pair} />
       ) : (
         <>
           <PanelMain hasLeftLine>
-            {DEV_MOCK_ENABLED && (!keyword || (rows?.length ?? 0) > 0) && (
+            {selectedParam !== null ? (
               <PanelEmpty>
-                {keyword
-                  ? "왼쪽에서 스레드를 고르세요"
-                  : "브랜드, 쇼룸, 공구 이름이나 계약번호로 찾으세요"}
+                {infoQuery.isLoading
+                  ? "불러오는 중"
+                  : "볼 수 없는 스레드입니다"}
               </PanelEmpty>
+            ) : (
+              (!keyword || items.length > 0) && (
+                <PanelEmpty>
+                  {keyword
+                    ? "왼쪽에서 스레드를 고르세요"
+                    : "브랜드, 쇼룸, 공구 이름이나 계약번호로 찾으세요"}
+                </PanelEmpty>
+              )
             )}
           </PanelMain>
           <PanelSide>{null}</PanelSide>
@@ -138,74 +130,105 @@ export default function PairPanels(props: {
   );
 }
 
-function PairDetail(props: { pair: PairThread }) {
-  const { pair } = props;
-  const [isOpen, setIsOpen] = useState(false);
-  const logKey = `pair-${pair.id}`;
-  const logs = useViewLogs(logKey);
-  const { mutate, isPending } = useMockAction<void>();
-  const day = (date: string) => dayjs(date).format("YYYY.MM.DD");
+const pairName = (pair: { brandName: string; showroomName: string }) =>
+  `${pair.brandName} · ${pair.showroomName}`;
+
+function PairRow(props: {
+  item: PairThreadItem;
+  /** 「최근에 본 스레드」 — 본 사람과 사유를 적는다 */
+  isRecent: boolean;
+  isOn: boolean;
+  onSelect: (id: number) => void;
+}) {
+  const { item, isRecent, isOn, onSelect } = props;
+  const { lastView } = item;
+  const foundNote =
+    !item.connected && item.disconnectedAt
+      ? `${formatKstMonthDay(item.disconnectedAt)} 연결 종료`
+      : item.groupBuyTitles.join(", ") || "판매 중인 공구 없음";
+  return (
+    <SideRow
+      isOn={isOn}
+      onSelect={() => onSelect(item.threadId)}
+      className={`px-5 py-3 ${isOn ? "bg-sz-accent-50" : "hover:bg-sz-n-50"}`}
+    >
+      <span className="flex items-baseline justify-between gap-3 leading-[22px]">
+        <b className="truncate text-[14px] font-semibold text-sz-n-900">
+          {pairName(item)}
+        </b>
+        {isRecent && lastView && (
+          <span className="shrink-0 text-[13px] tabular-nums text-sz-n-700">
+            {formatListTime(lastView.viewedAt)}
+          </span>
+        )}
+      </span>
+      <span className="block truncate text-[13px] leading-[21px] text-sz-n-700">
+        {isRecent && lastView
+          ? `${lastView.operatorName} · ${READ_REASON_LABEL[lastView.reason] ?? lastView.reasonLabel}`
+          : foundNote}
+      </span>
+    </SideRow>
+  );
+}
+
+function PairDetail(props: { threadId: number; pair: PairInfo }) {
+  const { threadId, pair } = props;
+  const view = useViewSession(threadId);
 
   return (
     <>
       <PanelMain hasLeftLine>
         <PaneHead title={pairName(pair)}>
-          {isOpen && (
-            <button
-              type="button"
-              className={PANEL_BTN}
-              onClick={() => setIsOpen(false)}
-            >
+          {view.isOpen && (
+            <button type="button" className={PANEL_BTN} onClick={view.close}>
               스레드 닫기
             </button>
           )}
         </PaneHead>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
-          {isOpen ? (
-            <PairRecords pair={pair} />
-          ) : (
-            <>
-              <h3 className="mb-1 pt-5 text-[16px] font-semibold leading-6 text-sz-n-900">
-                스레드 열람 사유
-              </h3>
-              <ReasonList
-                reasons={THREAD_READ_REASONS}
-                isPending={isPending}
-                onPick={(reason) =>
-                  mutate(() => pairMock.addLog(logKey, reason), {
-                    onSuccess: () => setIsOpen(true),
-                  })
-                }
-              />
-            </>
-          )}
-        </div>
+        {view.isOpen ? (
+          <Records threadId={threadId} issue={null} />
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+            <h3 className="mb-1 pt-5 text-[16px] font-semibold leading-6 text-sz-n-900">
+              스레드 열람 사유
+            </h3>
+            <ReasonList
+              reasons={THREAD_READ_REASONS}
+              isPending={view.isOpening}
+              onPick={(reason) => view.open(reason)}
+            />
+          </div>
+        )}
       </PanelMain>
       <PanelSide>
         <SideBody>
-          <SideTitle>{pair.endedOn ? "연결 종료" : "연결 중"}</SideTitle>
+          <SideTitle>{pair.connected ? "연결 중" : "연결 종료"}</SideTitle>
           <KvList>
-            <KvRow label="연결일">{day(pair.connectedOn)}</KvRow>
-            {pair.endedOn && (
-              <>
-                <KvRow label="종료일">{day(pair.endedOn)}</KvRow>
-                <KvRow label="삭제 예정">
-                  {dayjs(pair.endedOn).add(1, "year").format("YYYY.MM.DD")}
-                </KvRow>
-              </>
+            {pair.connectedAt && (
+              <KvRow label="연결일">{formatDateOnly(pair.connectedAt)}</KvRow>
+            )}
+            {pair.disconnectedAt && (
+              <KvRow label="종료일">
+                {formatDateOnly(pair.disconnectedAt)}
+              </KvRow>
+            )}
+            {pair.deletesOn && (
+              <KvRow label="삭제 예정">
+                {pair.deletesOn.replaceAll("-", ".")}
+              </KvRow>
             )}
             <KvRow label="브랜드">
               <MemberLinks
-                name={pair.brand.name}
-                path={`${BRAND_MEMBER_DETAIL_PATH}/${pair.brand.id}`}
-                tab="BRAND"
+                name={pair.brandName}
+                path={`${BRAND_MEMBER_DETAIL_PATH}/${pair.marketId}`}
+                channelId={pair.brandChannelThreadId}
               />
             </KvRow>
             <KvRow label="인플루언서">
               <MemberLinks
-                name={pair.influencer.name}
-                path={`${INFLUENCER_MEMBER_DETAIL_PATH}/${pair.influencer.id}`}
-                tab="INFLUENCER"
+                name={pair.showroomName}
+                path={`${INFLUENCER_MEMBER_DETAIL_PATH}/${pair.creatorId}`}
+                channelId={pair.creatorChannelThreadId}
               />
             </KvRow>
           </KvList>
@@ -214,23 +237,18 @@ function PairDetail(props: { pair: PairThread }) {
               <ul>
                 {pair.groupBuys.map((item) => (
                   <SideWork
-                    key={item.id}
+                    key={`${item.stage}-${item.id}`}
                     title={item.title}
-                    to={`${GROUP_BUY_DETAIL_PATH}/${item.id}`}
-                    note={item.note}
+                    to={workPath(item)}
+                    note={<WorkNote item={item} />}
                   />
                 ))}
               </ul>
             </SideSection>
           )}
-          <ViewLogs logs={logs} />
+          <ViewLogs logs={pair.threadViews} />
         </SideBody>
       </PanelSide>
     </>
   );
-}
-
-function PairRecords(props: { pair: PairThread }) {
-  const messages = usePairMessages(props.pair);
-  return messages ? <RecordList messages={messages} issue={null} /> : null;
 }

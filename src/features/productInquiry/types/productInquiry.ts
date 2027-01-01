@@ -10,7 +10,9 @@ export type ProductInquiryAnswerStatus = "WAITING" | "ANSWERED";
 
 /** 노출 축 — 소비자 화면에 보이는지 여부 */
 export type ProductInquiryExposureStatus =
-  "NORMAL" | "DELETE_REQUESTED" | "DELETED";
+  | "NORMAL"
+  | "DELETE_REQUESTED"
+  | "DELETED";
 
 /** 목록 탭 — 두 축을 운영자 관점 한 줄로 합친 값 */
 export type ProductInquiryStatusFilter =
@@ -20,6 +22,8 @@ export type ProductInquiryStatusFilter =
   | "ANSWER_OVERDUE"
   | "ANSWERED"
   | "DELETE_REQUESTED"
+  /** 지금까지 들어온 삭제 요청 전부 — 처리한 것 포함 */
+  | "DELETE_REQUEST_ALL"
   | "DELETED";
 
 /**
@@ -55,6 +59,10 @@ export interface ProductInquiryListItem {
   dueAt: string | null;
   /** 브랜드의 답변 기한 — 답변 대기가 아니거나 삭제 요청 검토 중이면 null */
   answerDueAt: string | null;
+  /** 삭제 요청의 결과 — 요청이 없었으면 null */
+  deleteRequestResult: "PENDING" | "REJECTED" | "DELETED" | null;
+  /** 삭제 요청을 처리한 때 — 처리 전이면 null */
+  deleteProcessedAt: string | null;
 }
 
 export interface ProductInquiryStatusCounts {
@@ -62,6 +70,8 @@ export interface ProductInquiryStatusCounts {
   waiting: number;
   answered: number;
   deleteRequested: number;
+  /** 처리한 것까지 더한 삭제 요청 */
+  deleteRequestAll: number;
   deleted: number;
 }
 

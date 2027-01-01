@@ -14,11 +14,16 @@ import {
 } from "@/common/components/Panel/panelStyle";
 import { formatEventTime } from "@/common/utils/dueText";
 import { formatDateOnly } from "@/common/utils/formatDate";
-import { useGetClaimDetail } from "@/features/claim/hooks/useAdminClaimQueries";
+import {
+  useGetClaimDetail,
+  useGetClaimSearch,
+} from "@/features/claim/hooks/useAdminClaimQueries";
+import type { ClaimTab } from "@/features/claim/types";
 import { useInquiryRows } from "@/features/inquiry/hooks/useInquiryQueries";
 import type { InquiryDetail } from "@/features/inquiry/types/inquiry";
 import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
 import type { AdminOrderGroupDetail } from "@/features/order/types";
+import { useRecordMemos } from "@/features/recordMemo/hooks/useRecordMemos";
 import { useGetRefundDetail } from "@/features/refund/hooks/useAdminRefund";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
@@ -103,14 +108,18 @@ function LinkedWork(props: { inquiry: InquiryDetail }) {
   const { inquiry } = props;
   if (inquiry.sanctionAppeal) return <SanctionInfo inquiry={inquiry} />;
   if (inquiry.claimId !== null) {
-    return (
-      <ClaimInfo claimId={inquiry.claimId} disputeAt={inquiry.createdAt} />
-    );
+    return <ClaimInfo claimId={inquiry.claimId} disputeDueAt={inquiry.dueAt} />;
   }
   if (inquiry.refundTaskId !== null) {
     return <RefundInfo refundTaskId={inquiry.refundTaskId} />;
   }
-  if (inquiry.orderId !== null) return <OrderInfo orderId={inquiry.orderId} />;
+  if (inquiry.orderId !== null) {
+    const { order, claim } = inquiry.linked ?? {};
+    // 한 브랜드 주문에서 반품·교환이 진행 중이면 그 건을 보인다. 여러 브랜드면 주문 안에 함께 적는다
+    const brands = new Set(order?.lines.map((line) => line.marketId));
+    if (claim && brands.size <= 1) return <ClaimInfo claimId={claim.claimId} />;
+    return <OrderInfo orderId={inquiry.orderId} />;
+  }
   return (
     <PanelSection title="주문">
       <Quiet>연결된 주문이 없습니다</Quiet>
@@ -155,40 +164,67 @@ function OrderInfo(props: { orderId: number }) {
   const isSplit = order.groups.length > 1;
 
   return (
-    <PanelSection title="주문">
-      <KvList>
-        <KvRow label="주문번호">
-          {order.orderNumber}
-          <CopyButton text={order.orderNumber} />
-        </KvRow>
-        {isSplit && <KvRow label="결제">{paid}</KvRow>}
-        {order.groups.map((group) =>
-          isSplit ? (
-            <KvRow key={group.deliveryGroupId} label={group.brandName}>
-              {getItemsText(group)}
-              {"\n"}
-              <GroupState group={group} />
-            </KvRow>
-          ) : (
-            <GroupRows key={group.deliveryGroupId} group={group} />
-          )
-        )}
-        {!isSplit && <KvRow label="결제">{paid}</KvRow>}
-        {order.groups.flatMap((group) =>
-          group.activeClaims.map((claim) => (
-            <KvRow key={claim.claimId} label="반품·교환">
-              {claim.statusLabel} ·{" "}
-              <PanelLink to={`/order/claim/${claim.claimId}`} isNewTab>
-                {claim.claimNumber}
-              </PanelLink>
-            </KvRow>
-          ))
-        )}
-      </KvList>
-      <WideLink to={`/order/list/${order.orderId}`}>
-        주문 관리에서 열기
-      </WideLink>
-    </PanelSection>
+    <>
+      <PanelSection title="주문">
+        <KvList>
+          <KvRow label="주문번호">
+            {order.orderNumber}
+            <CopyButton text={order.orderNumber} />
+          </KvRow>
+          {isSplit && <KvRow label="결제">{paid}</KvRow>}
+          {order.groups.map((group) =>
+            isSplit ? (
+              <KvRow key={group.deliveryGroupId} label={group.brandName}>
+                {getItemsText(group)}
+                {"\n"}
+                <GroupState group={group} />
+              </KvRow>
+            ) : (
+              <GroupRows key={group.deliveryGroupId} group={group} />
+            )
+          )}
+          {!isSplit && <KvRow label="결제">{paid}</KvRow>}
+          {order.groups.flatMap((group) =>
+            group.activeClaims.map((claim) => (
+              <KvRow key={claim.claimId} label="반품·교환">
+                {claim.statusLabel} ·{" "}
+                <PanelLink to={`/order/claim/${claim.claimId}`} isNewTab>
+                  {claim.claimNumber}
+                </PanelLink>
+              </KvRow>
+            ))
+          )}
+        </KvList>
+        <WideLink to={`/order/list/${order.orderId}`}>
+          주문 관리에서 열기
+        </WideLink>
+      </PanelSection>
+      <OrderMemo
+        groupIds={order.groups.map((group) => group.deliveryGroupId)}
+      />
+    </>
+  );
+}
+
+/** 주문에 남긴 운영자 메모 — 쓰는 곳은 주문 관리다 */
+function OrderMemo(props: { groupIds: Array<number> }) {
+  const memos = useRecordMemos("ORDER", props.groupIds);
+  if (memos.length === 0) return null;
+  return (
+    <div className="-mx-5 mt-1.5 border-t border-sz-n-200 px-5 pt-1">
+      <PanelSection title="주문 메모">
+        {memos.map((memo) => (
+          <div key={memo.memoId} className="mb-2 leading-5 last:mb-0">
+            <p className="whitespace-pre-line break-keep text-[13px] text-sz-n-900 [overflow-wrap:anywhere]">
+              {memo.content}
+            </p>
+            <p className="text-[12px] tabular-nums text-sz-n-600">
+              {memo.authorName} · {formatEventTime(memo.createdAt)}
+            </p>
+          </div>
+        ))}
+      </PanelSection>
+    </div>
   );
 }
 
@@ -273,12 +309,38 @@ function GroupRows(props: { group: AdminOrderGroupDetail }) {
           {formatEventTime(confirmDate).slice(0, -6)}
         </KvRow>
       )}
+      {shipping.deliveredAt &&
+        purchaseConfirm?.dueAt &&
+        !purchaseConfirm.confirmedAt &&
+        group.activeClaims.length === 0 && (
+          <KvRow label="반품·교환">
+            {formatEventTime(purchaseConfirm.dueAt).slice(0, -6)}까지 신청
+          </KvRow>
+        )}
     </>
   );
 }
 
-function ClaimInfo(props: { claimId: number; disputeAt: string }) {
-  const { data, isError } = useGetClaimDetail(props.claimId);
+const STAGE_DUE_LABEL: Partial<Record<ClaimTab, string>> = {
+  COLLECT_WAIT: "회수 송장 기한",
+  INSPECTION: "검수 기한",
+  RESHIP: "재발송 기한",
+};
+
+/** 반려 이의(`disputeDueAt`)면 판정 기한, 진행 중인 건이면 상태와 그 단계의 기한 */
+function ClaimInfo(props: { claimId: number; disputeDueAt?: string }) {
+  const { claimId, disputeDueAt } = props;
+  const isDispute = disputeDueAt !== undefined;
+  const { data, isError } = useGetClaimDetail(claimId);
+  // 단계의 기한은 목록에만 있다
+  const { data: found } = useGetClaimSearch(
+    isDispute ? "" : (data?.claim.summary.claimNumber ?? ""),
+    1,
+    20
+  );
+  const stageDueAt = found?.content.find(
+    (item) => item.claim.claimId === claimId
+  )?.stageDueAt;
   if (!data) {
     return (
       <PanelSection title="반품·교환">
@@ -301,11 +363,28 @@ function ClaimInfo(props: { claimId: number; disputeAt: string }) {
         </KvRow>
         <KvRow label="상품">{summary.productLabel}</KvRow>
         <KvRow label="브랜드">{data.brandName}</KvRow>
-        <KvRow label="상태">{summary.statusLabel}</KvRow>
+        {!isDispute && <KvRow label="상태">{summary.statusLabel}</KvRow>}
+        {stageDueAt && STAGE_DUE_LABEL[summary.stage] && (
+          <KvRow label={STAGE_DUE_LABEL[summary.stage]}>
+            <DueText
+              dueAt={stageDueAt}
+              unit={summary.stage === "COLLECT_WAIT" ? "day" : "business"}
+              isFull
+            />
+          </KvRow>
+        )}
         {summary.rejectReasonLabel && (
           <KvRow label="반려 사유">{summary.rejectReasonLabel}</KvRow>
         )}
+        {isDispute && (
+          <KvRow label="처리 기한">
+            <DueText dueAt={disputeDueAt} unit="business" isFull />
+          </KvRow>
+        )}
       </KvList>
+      {!isDispute && (
+        <WideLink to={`/order/claim/${claimId}`}>반품·교환에서 열기</WideLink>
+      )}
     </PanelSection>
   );
 }

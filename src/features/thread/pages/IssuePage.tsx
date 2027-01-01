@@ -74,7 +74,7 @@ export default function IssuePage() {
           keyword={keyword}
           placeholder={
             tab === "issue"
-              ? "공구 · 브랜드 · 쇼룸"
+              ? "공구 · 브랜드 · 쇼룸 · 정산번호"
               : "브랜드 · 쇼룸 · 공구 · 계약번호"
           }
           ariaLabel="이슈·스레드 검색"

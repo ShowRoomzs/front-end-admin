@@ -6,6 +6,9 @@ export type InquiryStatus = "WAITING" | "ANSWERED";
 /** 목록 탭 — ALL은 저장 상태가 아니다 */
 export type InquiryStatusFilter = "ALL" | InquiryStatus;
 
+/** 서버 조회 조건 — TO_ANSWER는 반품·교환 반려 이의를 뺀 답변 대기(기한이 빠른 순) */
+export type InquiryStatusQuery = InquiryStatusFilter | "TO_ANSWER";
+
 /** CS 분류 5종 — FAQ 카테고리와 enum을 공유한다(§17-2-1) */
 export type CsCategoryCode = string;
 
@@ -31,6 +34,8 @@ export interface InquiryListItem {
   status: InquiryStatus;
   /** 이용 정지 이의 신청 — 유형 이름이 「계정 이용 정지」로 온다 */
   sanctionAppeal: boolean;
+  /** 반품 · 교환 반려 이의면 그 건 — 여기서 답하지 않는다 */
+  claimId: number | null;
   /** 답변 기한 — 보통 문의는 영업일 24시간, 이의 · 정지 의견은 접수 + 3영업일 */
   dueAt: string;
 }
@@ -49,7 +54,7 @@ export interface InquiryListResponse {
 }
 
 export interface InquiryListParams extends BaseParams {
-  status: InquiryStatusFilter;
+  status: InquiryStatusQuery;
   /** null = 전체 유형 */
   type: CsCategoryCode | null;
   keyword: string;
@@ -100,6 +105,12 @@ export interface InquiryDetail {
   versionAt: string;
   /** 문의에 걸린 건의 요약 */
   linked: {
+    /** 주문에 든 줄 — 브랜드가 몇 곳인지 본다 */
+    order: {
+      lines: Array<{ marketId: number | null; brandName: string | null }>;
+    } | null;
+    /** 문의의 이의 건, 없으면 그 주문에서 진행 중인 건 */
+    claim: { claimId: number } | null;
     sanction: {
       sanctionId: number;
       reasonLabel: string | null;
@@ -111,6 +122,8 @@ export interface InquiryDetail {
     } | null;
   } | null;
   createdAt: string;
+  /** 소비자가 글을 고친 때 — 고친 적이 없으면 null */
+  contentModifiedAt: string | null;
   answeredAt: string | null;
   elapsedText: string;
   /** "미답변 경과" 또는 "응답 소요" — 서버가 상태에 맞는 라벨을 내려준다 */

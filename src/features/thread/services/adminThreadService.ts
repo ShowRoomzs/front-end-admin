@@ -9,11 +9,14 @@ import type {
   ChannelListQuery,
   MessageItem,
   MessageListResponse,
+  PairThreadItem,
   PresignRequest,
   PresignResponse,
   ResendNoticeResponse,
   SendMessageRequest,
   ThreadSummary,
+  ThreadViewReason,
+  ViewSession,
 } from "@/features/thread/types";
 
 /*
@@ -129,5 +132,34 @@ export const adminThreadService = {
       `/admin/threads/${threadId}/cards/${messageId}/resend-notice`
     );
     return data;
+  },
+
+  /** 브랜드와 인플루언서의 스레드 찾기 — 검색어가 없으면 최근에 본 스레드 */
+  getPairThreads: async (params: {
+    keyword?: string;
+    page: number;
+    size: number;
+  }) => {
+    const { data } = await apiInstance.get<PageResponse<PairThreadItem>>(
+      "/admin/pair-threads",
+      { params }
+    );
+    return data;
+  },
+
+  /** 사유를 고르고 연다 — 본 사람 · 시각 · 사유가 남고 정해진 시간 동안만 읽을 수 있다 */
+  openView: async (threadId: number, reason: ThreadViewReason) => {
+    const { data } = await apiInstance.post<ViewSession>(
+      `/admin/threads/${threadId}/view-sessions`,
+      { reason }
+    );
+    return data;
+  },
+
+  closeView: async (threadId: number) => {
+    await apiInstance.delete(`/admin/threads/${threadId}/view-sessions`, {
+      // 닫지 못해도 열람 시간이 지나면 서버가 닫는다
+      suppressErrorToast: true,
+    });
   },
 };

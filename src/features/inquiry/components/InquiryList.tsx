@@ -31,6 +31,7 @@ export default function InquiryList(props: {
         const isOn = row.inquiryId === selectedId;
         const due =
           row.status === "WAITING" ? getAnswerDue(row, holidays) : null;
+        const isDispute = row.claimId !== null;
         return (
           <SideRow
             key={row.inquiryId}
@@ -54,7 +55,9 @@ export default function InquiryList(props: {
                 {row.sanctionAppeal ? "이용 정지" : row.typeName}
               </span>
               <span className="ml-auto shrink-0 text-[12px] tabular-nums text-sz-n-600">
-                {due ? (
+                {due && isDispute ? (
+                  "반품·교환에서 판정"
+                ) : due ? (
                   <DueLabel due={{ ...due, date: "" }} />
                 ) : (
                   formatEventTime(row.createdAt)
@@ -62,9 +65,9 @@ export default function InquiryList(props: {
               </span>
             </span>
             <span className="block truncate text-[13px] text-sz-n-700">
-              {row.sanctionAppeal && (
+              {(row.sanctionAppeal || isDispute) && (
                 <b className="mr-1.5 font-semibold text-sz-n-900">
-                  이용 정지 이의 신청
+                  {isDispute ? "반품 반려 이의" : "이용 정지 이의 신청"}
                 </b>
               )}
               {row.content}
