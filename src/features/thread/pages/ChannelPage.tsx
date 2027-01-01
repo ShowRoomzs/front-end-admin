@@ -12,7 +12,6 @@ import {
 import { PanelToolbar } from "@/common/components/Panel/PanelToolbar";
 import { SideNote } from "@/common/components/Panel/SideList";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
-import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
 import BroadcastEditor from "@/features/thread/components/BroadcastEditor";
 import BroadcastList from "@/features/thread/components/BroadcastList";
 import BroadcastView from "@/features/thread/components/BroadcastView";
@@ -32,16 +31,19 @@ import {
 } from "@/features/thread/constants/params";
 import { useBroadcastDraft } from "@/features/thread/hooks/useBroadcastDraft";
 import {
-  useBroadcastRecipients,
+  useBroadcastCandidates,
+  useBroadcastDetail,
   useBroadcasts,
-} from "@/features/thread/hooks/useChannelExtras";
+} from "@/features/thread/hooks/useBroadcasts";
 import { useGetThreadSummary } from "@/features/thread/hooks/useGetThreadSummary";
 import { useOutgoingMessages } from "@/features/thread/hooks/useOutgoingMessages";
 import {
   useGetChannelInfo,
   useGetChannelList,
 } from "@/features/thread/hooks/useThreadQueries";
-import { useCallback, useMemo, useState } from "react";
+import type { BroadcastRecipient } from "@/features/thread/broadcastTypes";
+import { formatRecipientCount } from "@/features/thread/utils/recipients";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 
@@ -166,7 +168,7 @@ export default function ChannelPage() {
         <PanelSearch
           key={`${isBroadcast}|${keyword}`}
           keyword={keyword}
-          placeholder={isBroadcast ? "제목 · 내용" : "브랜드 · 쇼룸"}
+          placeholder={isBroadcast ? "제목" : "브랜드 · 쇼룸"}
           ariaLabel="운영팀 채널 검색"
           onSearch={(next) =>
             update({ keyword: next, message: null, write: null })
@@ -175,11 +177,9 @@ export default function ChannelPage() {
         <button
           type="button"
           className={PANEL_BTN_PRIMARY}
-          disabled={!DEV_MOCK_ENABLED}
-          title={DEV_MOCK_ENABLED ? undefined : "준비 중"}
           onClick={handleWrite}
         >
-          전체 메시지 쓰기{!DEV_MOCK_ENABLED && " · 준비 중"}
+          전체 메시지 쓰기
         </button>
       </PageTitleBar>
       <SplitPanel layout="three">
@@ -194,13 +194,13 @@ export default function ChannelPage() {
             onSelect={(id) =>
               update({ message: id ? String(id) : null, write: null }, true)
             }
-            onOpenChannel={(kind, name) =>
+            onOpenChannel={(recipient) =>
               update({
-                tab: kind,
-                keyword: name,
+                tab: recipient.tab,
+                threadId: String(recipient.threadId),
+                keyword: null,
                 message: null,
                 write: null,
-                threadId: null,
               })
             }
           />
@@ -376,7 +376,7 @@ function ChannelPanels(props: {
   );
 }
 
-/** 전체 메시지 — 서버 대기(AJ-52). 배포본은 안내 한 줄만 보인다 */
+/** 전체 메시지(AJ-52) — 보낸 메시지와 읽은 사람, 쓰는 중인 글 */
 function BroadcastPanels(props: {
   toolbar: ReactNode;
   keyword: string;
@@ -385,72 +385,87 @@ function BroadcastPanels(props: {
   messageId: number | null;
   onWrite: () => void;
   onSelect: (id: number | null) => void;
-  onOpenChannel: (kind: ChannelTab, name: string) => void;
+  onOpenChannel: (recipient: BroadcastRecipient) => void;
 }) {
   const { toolbar, keyword, writer, isWriting, messageId, onSelect } = props;
-  const list = useBroadcasts();
-  const recipients = useBroadcastRecipients() ?? [];
-  const shown = (list ?? []).filter(
-    (item) => item.title.includes(keyword) || item.content.includes(keyword)
-  );
-  const selected =
-    list?.find((item) => item.id === messageId) ?? shown[0] ?? null;
+  const list = useBroadcasts(keyword);
+  const isShown = useRef(true);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
+  const candidates = useBroadcastCandidates(writer.draft !== null);
+  const selectedId = messageId ?? list.items[0]?.broadcastId ?? null;
 
-  if (!DEV_MOCK_ENABLED) {
-    return (
-      <>
-        <PanelMain>
-          {toolbar}
-          <SideNote>전체 메시지는 준비 중입니다</SideNote>
-        </PanelMain>
-        <PanelMain hasLeftLine>{null}</PanelMain>
-        <PanelSide>{null}</PanelSide>
-      </>
-    );
-  }
+  const countPicked = (items: Array<{ threadId: number }> | undefined) =>
+    items?.filter((item) => writer.draft?.threadIds.includes(item.threadId))
+      .length ?? 0;
 
   return (
     <>
       <PanelMain>
         {toolbar}
-        {list && (
+        {list.isLoading ? (
+          <SideNote>불러오는 중</SideNote>
+        ) : list.isError ? (
+          <PanelEmpty
+            title="불러오지 못했습니다"
+            action={
+              <button
+                type="button"
+                className={PANEL_BTN}
+                onClick={() => void list.refetch()}
+              >
+                다시 시도
+              </button>
+            }
+          />
+        ) : (
           <BroadcastList
-            broadcasts={shown}
+            broadcasts={list.items}
             draft={writer.draft}
-            recipients={recipients}
+            draftRecipients={formatRecipientCount(
+              countPicked(candidates.data?.brands),
+              countPicked(candidates.data?.influencers)
+            )}
             keyword={keyword}
             isWriting={isWriting}
-            selectedId={selected?.id ?? null}
+            selectedId={selectedId}
             onSelect={onSelect}
             onWrite={props.onWrite}
+            hasMore={list.hasMore}
+            isLoadingMore={list.isLoadingMore}
+            onLoadMore={list.loadMore}
           />
         )}
       </PanelMain>
       {isWriting ? (
         <BroadcastEditor
           writer={writer}
-          recipients={recipients}
+          candidates={candidates.data}
+          onRetry={candidates.isError ? () => void candidates.refetch() : null}
           onCancel={() => {
             writer.discard();
             onSelect(null);
           }}
-          onSent={(id) => {
+          onSent={(item) => {
             writer.discard();
-            onSelect(id);
+            // 보내는 사이 다른 화면으로 옮겼으면 끌고 오지 않는다
+            if (isShown.current) onSelect(item.broadcastId);
           }}
         />
-      ) : selected ? (
-        <BroadcastView
-          key={selected.id}
-          broadcast={selected}
-          onOpenChannel={(recipient) =>
-            props.onOpenChannel(recipient.kind, recipient.name)
-          }
+      ) : selectedId !== null ? (
+        <BroadcastDetailPanels
+          key={selectedId}
+          broadcastId={selectedId}
+          onOpenChannel={props.onOpenChannel}
         />
       ) : (
         <>
           <PanelMain hasLeftLine>
-            {list && !keyword && (
+            {!list.isLoading && !list.isError && !keyword && (
               <PanelEmpty>
                 브랜드와 인플루언서 여러 곳에 한 번에 보낼 수 있습니다
               </PanelEmpty>
@@ -459,6 +474,40 @@ function BroadcastPanels(props: {
           <PanelSide>{null}</PanelSide>
         </>
       )}
+    </>
+  );
+}
+
+function BroadcastDetailPanels(props: {
+  broadcastId: number;
+  onOpenChannel: (recipient: BroadcastRecipient) => void;
+}) {
+  const { broadcastId, onOpenChannel } = props;
+  const { data, isError, refetch } = useBroadcastDetail(broadcastId);
+  if (data) {
+    return <BroadcastView broadcast={data} onOpenChannel={onOpenChannel} />;
+  }
+  return (
+    <>
+      <PanelMain hasLeftLine>
+        {isError ? (
+          <PanelEmpty
+            title="불러오지 못했습니다"
+            action={
+              <button
+                type="button"
+                className={PANEL_BTN}
+                onClick={() => void refetch()}
+              >
+                다시 시도
+              </button>
+            }
+          />
+        ) : (
+          <PanelEmpty>불러오는 중</PanelEmpty>
+        )}
+      </PanelMain>
+      <PanelSide>{null}</PanelSide>
     </>
   );
 }

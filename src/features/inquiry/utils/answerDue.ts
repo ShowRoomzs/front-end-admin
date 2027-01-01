@@ -18,7 +18,7 @@ export interface AnswerDue {
   tone: DueTone;
 }
 
-/** 브랜드에 확인을 요청한 문의 — 접수일 + 3영업일 */
+/** 브랜드에 확인을 요청하면 바뀔 기한 — 접수일 + 3영업일. 요청한 뒤에는 서버의 `dueAt`이 이 값이다 */
 export function getReviewDueDate(
   createdAt: string,
   holidays: ReadonlySet<string> | null
@@ -26,16 +26,13 @@ export function getReviewDueDate(
   return getBusinessDueDate(createdAt, REVIEW_BUSINESS_DAYS, holidays);
 }
 
-/** 보통 문의는 몇 시까지인지, 이의 · 정지 의견은 그날 끝(23:59)이라 날짜만 적는다 */
+/** 보통 문의는 몇 시까지인지, 이의 · 정지 의견 · 브랜드 확인은 그날 끝(23:59)이라 날짜만 적는다 */
 export function getAnswerDue(
-  inquiry: { createdAt: string; dueAt: string },
-  holidays: ReadonlySet<string> | null,
-  isBrandChecked = false
+  inquiry: { dueAt: string },
+  holidays: ReadonlySet<string> | null
 ): AnswerDue {
-  const at = isBrandChecked
-    ? getReviewDueDate(inquiry.createdAt, holidays).endOf("day")
-    : parseServerDateTime(inquiry.dueAt).utcOffset(KST_OFFSET_MINUTES);
-  const time = isBrandChecked ? "23:59" : at.format("HH:mm");
+  const at = parseServerDateTime(inquiry.dueAt).utcOffset(KST_OFFSET_MINUTES);
+  const time = at.format("HH:mm");
   const due = describeDueDate(toKstDate(at), "business", holidays);
   const dateText = `${[due.date, time !== "23:59" && time].filter(Boolean).join(" ")}까지`;
   const minutes = dayjs().diff(at, "minute");

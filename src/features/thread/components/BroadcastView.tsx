@@ -10,31 +10,30 @@ import {
   FileCard,
 } from "@/features/thread/components/Attachments";
 import type {
-  Broadcast,
-  Recipient,
-} from "@/features/thread/services/broadcastMock";
-import {
-  getExtension,
-  getFileIconLabel,
-  getLocalAttachmentType,
-} from "@/features/thread/utils/attachment";
-import { countRecipients } from "@/features/thread/utils/recipients";
+  BroadcastDetail,
+  BroadcastRecipient,
+} from "@/features/thread/broadcastTypes";
+import { broadcastService } from "@/features/thread/services/broadcastService";
+import { getFileIconLabel } from "@/features/thread/utils/attachment";
+import { downloadAttachments } from "@/features/thread/utils/download";
+import { formatBytes, splitParagraphs } from "@/features/thread/utils/format";
+import { formatRecipientCount } from "@/features/thread/utils/recipients";
 import { useState } from "react";
 
 /** 보낸 전체 메시지(시안 20a B1) — 글과 읽은 사람 */
 export default function BroadcastView(props: {
-  broadcast: Broadcast;
-  onOpenChannel: (recipient: Recipient) => void;
+  broadcast: BroadcastDetail;
+  onOpenChannel: (recipient: BroadcastRecipient) => void;
 }) {
   const { broadcast, onOpenChannel } = props;
-  const { readers, nonReaders } = broadcast;
-  const [isReadShown, setIsReadShown] = useState(nonReaders.length === 0);
-  const shown = isReadShown ? readers : nonReaders;
+  const { summary, read, unread, attachments } = broadcast;
+  const [isReadShown, setIsReadShown] = useState(unread.length === 0);
+  const shown = isReadShown ? read : unread;
   const counts = [
-    { label: "읽음", count: readers.length, isOn: isReadShown, isRead: true },
+    { label: "읽음", count: read.length, isOn: isReadShown, isRead: true },
     {
       label: "안 읽음",
-      count: nonReaders.length,
+      count: unread.length,
       isOn: !isReadShown,
       isRead: false,
     },
@@ -45,31 +44,42 @@ export default function BroadcastView(props: {
       <PanelMain hasLeftLine>
         <article className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-5">
           <h2 className="break-keep text-[17px] font-semibold leading-[27px] text-sz-n-900">
-            {broadcast.title}
+            {summary.title}
           </h2>
           <p className="mb-5 border-b border-sz-n-200 pb-4 text-[13px] leading-[21px] tabular-nums text-sz-n-600">
             {[
-              countRecipients([...readers, ...nonReaders]),
-              formatDateTimeShort(broadcast.sentAt),
-              broadcast.sentBy,
-            ].join(" · ")}
+              formatRecipientCount(summary.brandCount, summary.influencerCount),
+              formatDateTimeShort(summary.sentAt),
+              summary.operatorName,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
-          <p className="whitespace-pre-line break-keep text-[14px] leading-6 text-sz-n-900 [overflow-wrap:anywhere]">
-            {broadcast.content}
-          </p>
-          {broadcast.files.length > 0 && (
+          <div className="space-y-4 whitespace-pre-line break-keep text-[14px] leading-6 text-sz-n-900 [overflow-wrap:anywhere]">
+            {splitParagraphs(broadcast.content).map((text, index) => (
+              <p key={index}>{text}</p>
+            ))}
+          </div>
+          {attachments.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
-              {broadcast.files.map((name) => (
-                <div key={name} className={FILE_CARD_CLASS}>
+              {attachments.map((item) => (
+                <button
+                  key={item.attachmentId}
+                  type="button"
+                  onClick={() =>
+                    void downloadAttachments(
+                      [item.attachmentId],
+                      broadcastService.getDownloadUrls
+                    )
+                  }
+                  className={`${FILE_CARD_CLASS} ${FOCUS_RING} cursor-pointer hover:border-sz-n-400`}
+                >
                   <FileCard
-                    name={name}
-                    meta={null}
-                    icon={getFileIconLabel(
-                      getExtension(name),
-                      getLocalAttachmentType(name)
-                    )}
+                    name={item.originalName}
+                    meta={formatBytes(item.sizeBytes)}
+                    icon={getFileIconLabel(item.extension, item.type)}
                   />
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -96,7 +106,7 @@ export default function BroadcastView(props: {
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {(["BRAND", "INFLUENCER"] as const).map((kind) => {
-            const items = shown.filter((item) => item.kind === kind);
+            const items = shown.filter((item) => item.tab === kind);
             if (items.length === 0) return null;
             return (
               <section
@@ -108,7 +118,7 @@ export default function BroadcastView(props: {
                 </h3>
                 {items.map((item) => (
                   <button
-                    key={item.id}
+                    key={item.threadId}
                     type="button"
                     onClick={() => onOpenChannel(item)}
                     className={`flex h-10 w-full cursor-pointer items-center justify-between gap-3 px-6 text-left hover:bg-sz-n-50 ${FOCUS_RING_INSET}`}
@@ -117,7 +127,9 @@ export default function BroadcastView(props: {
                       {item.name}
                     </span>
                     <span className="shrink-0 text-[13px] tabular-nums text-sz-n-600">
-                      {item.managerName} {item.phone}
+                      {[item.personName, item.phoneNumber]
+                        .filter(Boolean)
+                        .join(" ")}
                     </span>
                   </button>
                 ))}

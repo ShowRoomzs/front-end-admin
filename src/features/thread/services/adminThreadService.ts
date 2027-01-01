@@ -66,7 +66,9 @@ export const adminThreadService = {
   sendMessage: async (threadId: number, request: SendMessageRequest) => {
     const { data } = await apiInstance.post<MessageItem>(
       `/admin/threads/${threadId}/messages`,
-      request
+      request,
+      // 실패는 그 글 아래에 적는다
+      { suppressErrorToast: true }
     );
     return data;
   },

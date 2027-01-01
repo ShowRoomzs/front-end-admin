@@ -1,4 +1,6 @@
+import type { BroadcastAttachment } from "@/features/thread/broadcastTypes";
 import { adminThreadService } from "@/features/thread/services/adminThreadService";
+import { broadcastService } from "@/features/thread/services/broadcastService";
 import type { AttachmentSummary } from "@/features/thread/types";
 import { getLocalAttachmentType } from "@/features/thread/utils/attachment";
 
@@ -35,7 +37,7 @@ function putToStorage(params: {
   uploadUrl: string;
   contentType: string;
   file: File;
-  onProgress: (percent: number) => void;
+  onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 }) {
   const { uploadUrl, contentType, file, onProgress, signal } = params;
@@ -48,7 +50,7 @@ function putToStorage(params: {
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
+        onProgress?.(Math.round((event.loaded / event.total) * 100));
       }
     };
     xhr.onload = () =>
@@ -99,4 +101,27 @@ export async function uploadAttachment(params: {
   return adminThreadService.completeUpload(presign.attachmentId, {
     durationSeconds,
   });
+}
+
+/** 전체 메시지의 첨부 — 순서는 위와 같고 주소만 다르다. 검증에서 걸린 파일은 오류로 알린다 */
+export async function uploadBroadcastFile(
+  file: File
+): Promise<BroadcastAttachment> {
+  const presign = await broadcastService.createPresignedUpload({
+    fileName: file.name,
+    contentType: file.type || "application/octet-stream",
+    sizeBytes: file.size,
+  });
+  await putToStorage({
+    uploadUrl: presign.uploadUrl,
+    contentType: presign.requiredContentType,
+    file,
+  });
+  const attachment = await broadcastService.completeUpload(
+    presign.attachmentId
+  );
+  if (attachment.status !== "UPLOADED") {
+    throw new Error(`"${file.name}" 파일이 업로드 검증을 통과하지 못했습니다.`);
+  }
+  return attachment;
 }

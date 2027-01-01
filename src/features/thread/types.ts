@@ -49,6 +49,10 @@ export type MessageCardType =
   /** 계정 이용 정지(20a A7) — 그 아래 답글이 곧 소명이다 */
   | "ACCOUNT_SUSPENDED"
   | "ACCOUNT_SUSPENSION_RELEASED"
+  /** 1:1 문의의 「브랜드 확인 요청」(20a A9) */
+  | "CONSUMER_INQUIRY_CHECK"
+  /** 전체 메시지(20a A9) */
+  | "OPERATOR_BROADCAST"
   /** 연결 요청 수락 첫 카드 · 제안서 카드(12-20 5-6) — 어드민은 제목만 읽기 전용(내용은 내려오지 않는다) */
   | "CONNECTION_REQUEST_ACCEPTED"
   | "PROPOSAL_SENT"
@@ -558,6 +562,27 @@ export interface NoticeDetail {
   groupBuyStatusLabel?: string;
 }
 
+/** 「소비자 문의 확인」 카드의 사실(`MessageCardResponse.InquiryCheckDetail`) */
+export interface InquiryCheckDetail {
+  inquiryId?: number;
+  orderNumber?: string;
+  groupBuyTitle?: string;
+  items: Array<{
+    deliveryGroupId?: number;
+    productName: string;
+    optionName?: string;
+    quantity: number;
+  }>;
+  /** 운영자가 쓴 글 */
+  body?: string;
+  state: BrandCheckState;
+  answeredAt?: string;
+  closeReason?: "CONSUMER_ANSWERED" | "INQUIRY_DELETED";
+}
+
+/** REQUESTED 확인 중 · ANSWERED 답변 도착 · CLOSED 브랜드의 답 없이 끝남 */
+export type BrandCheckState = "REQUESTED" | "ANSWERED" | "CLOSED";
+
 /** 값이 있는 필드만 내려온다(카드 종류마다 키가 다르다) */
 export interface CardDetail {
   /** [재발송 요청 · 동의 확인] 요청한 쪽 */
@@ -572,6 +597,8 @@ export interface CardDetail {
   adjustment?: AdjustmentDetail;
   sanction?: SanctionDetail;
   notice?: NoticeDetail;
+  inquiryCheck?: InquiryCheckDetail;
+  broadcast?: { broadcastId?: number; content: string };
 }
 
 export interface CardAction {
@@ -595,8 +622,8 @@ export interface ThreadEventDetail {
   /** 어느 쪽이든 할 일이 남은 안내인가 */
   actionable: boolean;
   text: string | null;
-  /** 운영팀 채널 안내는 null */
-  linkType: "CONTRACT" | "GROUP_BUY" | "SETTLEMENT" | null;
+  /** 그 밖의 운영팀 채널 안내는 null */
+  linkType: "CONTRACT" | "GROUP_BUY" | "SETTLEMENT" | "CHANGE_REQUEST" | null;
   linkId: number | null;
   linkNumber: string | null;
 }

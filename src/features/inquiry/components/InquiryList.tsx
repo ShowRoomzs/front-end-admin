@@ -10,6 +10,12 @@ import type { InquiryListItem } from "@/features/inquiry/types/inquiry";
 import { getAnswerDue } from "@/features/inquiry/utils/answerDue";
 import { cn } from "@/lib/utils";
 
+const BRAND_CHECK_LABEL = {
+  REQUESTED: "브랜드 확인 중",
+  ANSWERED: "브랜드 답변 도착",
+  CLOSED: null,
+};
+
 /** 시안 06 왼쪽 목록 — 이름 · 유형 · 기한(답변한 문의는 접수 시각), 둘째 줄은 문의 첫머리 */
 export default function InquiryList(props: {
   rows: Array<InquiryListItem>;
@@ -32,6 +38,13 @@ export default function InquiryList(props: {
         const due =
           row.status === "WAITING" ? getAnswerDue(row, holidays) : null;
         const isDispute = row.claimId !== null;
+        const label = isDispute
+          ? "반품 반려 이의"
+          : row.sanctionAppeal
+            ? "이용 정지 이의 신청"
+            : row.status === "WAITING" && row.brandCheckState
+              ? BRAND_CHECK_LABEL[row.brandCheckState]
+              : null;
         return (
           <SideRow
             key={row.inquiryId}
@@ -65,10 +78,8 @@ export default function InquiryList(props: {
               </span>
             </span>
             <span className="block truncate text-[13px] text-sz-n-700">
-              {(row.sanctionAppeal || isDispute) && (
-                <b className="mr-1.5 font-semibold text-sz-n-900">
-                  {isDispute ? "반품 반려 이의" : "이용 정지 이의 신청"}
-                </b>
+              {label && (
+                <b className="mr-1.5 font-semibold text-sz-n-900">{label}</b>
               )}
               {row.content}
             </span>

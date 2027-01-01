@@ -6,8 +6,10 @@ import { PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { formatDateOnly } from "@/common/utils/formatDate";
 import Attachments from "@/features/thread/components/Attachments";
 import {
+  CHANGE_REQUEST_PATH,
   CONTRACT_DETAIL_PATH,
   GROUP_BUY_DETAIL_PATH,
+  INQUIRY_PATH,
   PARTY_LABEL,
   REQUEST_TARGET_LINK,
   SETTLEMENT_DETAIL_PATH,
@@ -22,6 +24,7 @@ import {
   formatKstMonthDayTime,
   formatMonthDayTime,
   formatTime,
+  splitParagraphs,
   withSubjectParticle,
 } from "@/features/thread/utils/format";
 import type { ReactNode } from "react";
@@ -88,6 +91,7 @@ const EVENT_LINK = {
   CONTRACT: { path: CONTRACT_DETAIL_PATH, label: "계약 상세" },
   GROUP_BUY: { path: GROUP_BUY_DETAIL_PATH, label: "공구 상세" },
   SETTLEMENT: { path: SETTLEMENT_DETAIL_PATH, label: "정산 상세" },
+  CHANGE_REQUEST: { path: CHANGE_REQUEST_PATH, label: "변경 요청" },
 };
 
 /** 카드 종류마다 다른 본문과 링크. 제목은 서버가 준 이름을 그대로 쓴다 */
@@ -205,6 +209,27 @@ function describeCard(
         ],
         link: memberLink,
       };
+    case "CONSUMER_INQUIRY_CHECK": {
+      const check = detail.inquiryCheck;
+      if (!check) return { lines: [] };
+      const items = check.items
+        .map(
+          (item) => `${item.productName} ${item.quantity.toLocaleString()}개`
+        )
+        .join(", ");
+      return {
+        lines: [join(items, check.orderNumber), check.body],
+        link: check.inquiryId !== undefined && (
+          <PanelLink to={`${INQUIRY_PATH}?sel=${check.inquiryId}`}>
+            1:1 문의
+          </PanelLink>
+        ),
+      };
+    }
+    case "OPERATOR_BROADCAST":
+      return {
+        lines: splitParagraphs(detail.broadcast?.content ?? message.content),
+      };
     case "THREAD_EVENT": {
       const link = card.event?.linkType && EVENT_LINK[card.event.linkType];
       const text = card.event?.text ?? message.content;
@@ -223,6 +248,13 @@ function describeCard(
       };
   }
 }
+
+/** 브랜드 확인 카드의 맨 아래 줄 */
+const INQUIRY_CHECK_FOOT = {
+  REQUESTED: "브랜드 답변을 기다리는 중",
+  ANSWERED: "브랜드가 답변함",
+  CLOSED: "브랜드 답변 없이 종료",
+};
 
 /** 운영팀 채널의 안내 · 요청 카드 */
 export default function ChannelCard(props: {
@@ -262,6 +294,8 @@ export default function ChannelCard(props: {
         : "알림을 보냄",
       card.action.doneByName
     );
+  } else if (card.detail?.inquiryCheck) {
+    foot = INQUIRY_CHECK_FOOT[card.detail.inquiryCheck.state];
   }
 
   return (
@@ -269,7 +303,11 @@ export default function ChannelCard(props: {
       title={card.title}
       right={
         <>
-          {join(card.detail?.processedByName, time)}
+          {join(
+            card.cardType === "OPERATOR_BROADCAST" && "전체 메시지",
+            card.detail?.processedByName,
+            time
+          )}
           {props.readMark && <> · {props.readMark}</>}
         </>
       }

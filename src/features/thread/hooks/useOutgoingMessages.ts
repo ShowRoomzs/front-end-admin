@@ -19,13 +19,18 @@ const FALLBACK_SEND_ERROR = "메시지를 보내지 못했습니다.";
 
 /**
  * 실패 사유 한 줄 + 토스트를 띄울지.
- * axios 오류는 apiInstance 인터셉터가 이미 토스트를 띄웠다 — S3 직접 업로드(XHR)만 아무도 알려주지 않는다.
+ * 연결이 끊기거나 서버가 멈춘 것은 글 아래의 「보내지 못함」으로 충분하다. 서버가 이유를 준 것(4xx)과
+ * S3 직접 업로드(XHR)는 이유를 알린다. 첨부 준비(presign · complete)의 오류는 인터셉터가 이미 알렸다.
  */
 function describeSendError(error: unknown) {
   if (isAxiosError(error)) {
+    const status = error.response?.status ?? 0;
     return {
       message: error.response?.data?.message ?? FALLBACK_SEND_ERROR,
-      shouldToast: false,
+      shouldToast:
+        status >= 400 &&
+        status < 500 &&
+        error.config?.suppressErrorToast === true,
     };
   }
   return {
