@@ -86,11 +86,11 @@ export const orderService = {
   },
 
   /**
-   * 상세 조건 「공구」 — 그 브랜드의 공구 전체(탭 없이 = 전 상태). 셀렉트는 한 번에 받는
+   * 상세 조건 「공구」 — 공구 전체(탭 없이 = 전 상태), 브랜드를 골랐으면 그 브랜드의 것만. 셀렉트는 한 번에 받는
    * 목록이다. 서버(`AdminGroupBuyController` · `PagingRequest`)에는 페이지 크기 상한이 없어
-   * 100건으로 끊는다 — 한 브랜드 공구가 100건을 넘으면 뒤쪽은 셀렉트에 없다.
+   * 최근 100건으로 끊는다 — 더 오래된 공구는 브랜드를 먼저 고르면 나온다.
    */
-  getGroupBuyOptions: async (marketId: number) => {
+  getGroupBuyOptions: async (marketId?: number) => {
     const { data } = await apiInstance.get<PageResponse<AdminGroupBuyListItem>>(
       "/admin/group-buys",
       {

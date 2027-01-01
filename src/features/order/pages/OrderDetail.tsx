@@ -31,6 +31,7 @@ import { CancelDialog } from "@/features/order/components/dialogs/CancelDialog";
 import { DefectReturnDialog } from "@/features/order/components/dialogs/DefectReturnDialog";
 import { DeliveredAtDialog } from "@/features/order/components/dialogs/DeliveredAtDialog";
 import { RefundDialog } from "@/features/order/components/dialogs/RefundDialog";
+import { RefundFields } from "@/features/order/components/dialogs/RefundFields";
 import {
   OrderInquiries,
   RecipientAndPayment,
@@ -56,6 +57,7 @@ import {
 import {
   useApproveCancelRequest,
   useCancelGroup,
+  useEnqueueRefund,
   useRegisterShipment,
 } from "@/features/order/hooks/useOrderMutations";
 import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
@@ -68,6 +70,10 @@ import type {
 import { getOrderErrorMessage } from "@/features/order/utils/apiError";
 import { formatMonthDay, formatWon } from "@/features/order/utils/format";
 import { orderHistory } from "@/features/order/utils/history";
+import {
+  toRefundRequest,
+  type RefundDraft,
+} from "@/features/order/utils/refund";
 import { rememberOrder } from "@/features/order/utils/recentOrders";
 import { getShipItems, toParcels } from "@/features/order/utils/shipItems";
 import {
@@ -124,23 +130,55 @@ function operatorActions(group: AdminOrderGroupDetail) {
   ].filter((action) => !!action);
 }
 
-function SettlementRows(props: { group: AdminOrderGroupDetail }) {
-  const { purchaseConfirm, settlement, status, actions } = props.group;
+/** 「정산」의 구매확정 줄 */
+function confirmText(group: AdminOrderGroupDetail) {
+  const { purchaseConfirm, status, stallChoice, history } = group;
+  if (purchaseConfirm?.confirmedAt) {
+    const isAuto = history.some((event) => /^구매확정.*자동/.test(event.label));
+    return `${formatMonthDay(purchaseConfirm.confirmedAt)}${isAuto ? " · 자동" : ""}`;
+  }
+  if (purchaseConfirm?.paused) {
+    return `멈춤 · 남은 ${purchaseConfirm.remainingDays ?? 0}일`;
+  }
+  if (purchaseConfirm?.dueAt) {
+    const date = formatMonthDay(purchaseConfirm.dueAt);
+    return stallChoice?.state === "OPEN"
+      ? `고르지 않으면 ${date}`
+      : `${date} 예정`;
+  }
+  return status === "RETURNING" ? "아직 정해지지 않음" : "배송완료 뒤 7일";
+}
+
+/** 브랜드마다 적을 것이 같으면 한 번만 적는다 */
+function isSameSettlement(groups: Array<AdminOrderGroupDetail>) {
+  const [first] = groups;
+  return groups.every(
+    (group) =>
+      !group.settlement &&
+      group.status !== "CANCELLED" &&
+      (group.status === "CONFIRMED") === (first.status === "CONFIRMED") &&
+      confirmText(group) === confirmText(first)
+  );
+}
+
+function SettlementRows(props: {
+  group: AdminOrderGroupDetail;
+  /** 소비자가 환불을 골랐는데 브랜드가 하지 않은 일 */
+  isRefundDue: boolean;
+}) {
+  const { settlement, status, actions } = props.group;
   const isCancelled = status === "CANCELLED";
+  if (props.isRefundDue && !settlement) {
+    return (
+      <KvList labelWidth={116}>
+        <KvRow label="정산">환불하면 들어가지 않음</KvRow>
+      </KvList>
+    );
+  }
   return (
     <KvList labelWidth={116}>
       {!isCancelled && (
-        <KvRow label="구매확정">
-          {purchaseConfirm?.confirmedAt
-            ? formatMonthDay(purchaseConfirm.confirmedAt)
-            : status === "NEW" || status === "PREPARING"
-              ? "배송완료 뒤 7일"
-              : purchaseConfirm?.paused
-                ? `멈춤 · 남은 ${purchaseConfirm.remainingDays ?? 0}일`
-                : purchaseConfirm?.dueAt
-                  ? `${formatMonthDay(purchaseConfirm.dueAt)} 예정`
-                  : "아직 정해지지 않음"}
-        </KvRow>
+        <KvRow label="구매확정">{confirmText(props.group)}</KvRow>
       )}
       <KvRow label="정산">
         {settlement ? (
@@ -155,6 +193,8 @@ function SettlementRows(props: { group: AdminOrderGroupDetail }) {
           </>
         ) : isCancelled ? (
           "들어가지 않음"
+        ) : status === "CONFIRMED" ? (
+          "공구의 주문이 모두 완료되면 들어감"
         ) : (
           "아직 들어가지 않음"
         )}
@@ -201,8 +241,31 @@ function OrderSide(props: {
   const stallGroup = detail.groups.find(
     (group) => group.deliveryGroupId === stallTask?.deliveryGroupId
   );
+  // 처리할 일이 환불이면 창을 열지 않고 오른쪽 칸에서 바로 적는다
+  const refundGroup =
+    !task && stallGroup?.actions.canEnqueueRefund ? stallGroup : undefined;
+  const refundLimit = detail.payment?.operatorRefundableAmount ?? 0;
+  const [refundEdit, setRefundEdit] = useState<RefundDraft | null>(null);
+  const refundDraft: RefundDraft = refundEdit ?? {
+    reason: "NOT_RECEIVED",
+    amount: refundGroup
+      ? Math.min(
+          refundLimit,
+          itemsAmount(refundGroup) + (refundGroup.deliveryFee ?? 0)
+        )
+      : 0,
+    note: "",
+    carrierCheck: "",
+  };
+  const refundBody = toRefundRequest(
+    refundDraft,
+    `소비자 선택 ${stallTask?.stallChoiceLabel ?? "처리"} · 브랜드 처리 기한 지남`
+  );
+  const enqueueRefund = useEnqueueRefund();
   const rows = detail.groups.flatMap((group) =>
-    operatorActions(group).map((action) => ({ ...action, group }))
+    operatorActions(group)
+      .filter((action) => action.kind !== "refund" || group !== refundGroup)
+      .map((action) => ({ ...action, group }))
   );
   const requestAmount = task && cancelRequestAmount(detail, task);
   const shipItems = task ? getShipItems(task, sentNos) : [];
@@ -271,6 +334,23 @@ function OrderSide(props: {
     }
   };
 
+  const handleRefund = async () => {
+    if (!refundGroup || !refundBody) return;
+    try {
+      await enqueueRefund.mutateAsync({
+        orderId: detail.orderId,
+        deliveryGroupId: refundGroup.deliveryGroupId,
+        body: refundBody,
+      });
+      toast.success(
+        `${formatWon(refundBody.amount)}을 환불 대기에 넣었습니다.`
+      );
+      openNext(refundGroup.deliveryGroupId);
+    } catch {
+      // 공용 알림이 이유를 띄운다. 쓴 글은 그대로 둔다
+    }
+  };
+
   return (
     <PanelSide>
       <PanelSideBody>
@@ -307,6 +387,25 @@ function OrderSide(props: {
             </div>
           </PanelSection>
         )}
+        {refundGroup && (
+          <PanelSection
+            title="운영자 환불"
+            note={isMulti ? refundGroup.brandName : undefined}
+          >
+            <div className="[&>label:first-child]:mt-0">
+              <RefundFields
+                draft={refundDraft}
+                limit={refundLimit}
+                onChange={setRefundEdit}
+                carrierPlaceholder={`예: ${refundGroup.shipping.carrierLabel ?? "택배사"}에 ${dayjs().format("MM.DD")} 11:10 전화로 확인, 마지막 기록 뒤로 움직임이 없음`}
+                isNoteHiddenWhenMissed
+              />
+              <DialogHint>
+                브랜드가 이미 다시 보냈거나 환불했으면 하지 않습니다.
+              </DialogHint>
+            </div>
+          </PanelSection>
+        )}
         {rows.length > 0 && (
           <PanelSection title="운영자 처리">
             <div className={ACTION_LIST}>
@@ -327,14 +426,22 @@ function OrderSide(props: {
           listKeys={[ORDER_QUERY_KEYS.TASKS]}
         />
         <PanelSection title="정산">
-          {detail.groups.map((group) => (
+          {(isSameSettlement(detail.groups)
+            ? detail.groups.slice(0, 1)
+            : detail.groups
+          ).map((group) => (
             <div key={group.deliveryGroupId} className="mb-2 last:mb-0">
-              {isMulti && (
+              {isMulti && !isSameSettlement(detail.groups) && (
                 <p className="text-[13px] font-medium leading-6">
                   {group.brandName}
                 </p>
               )}
-              <SettlementRows group={group} />
+              <SettlementRows
+                group={group}
+                isRefundDue={
+                  group === stallGroup && group.stallChoice?.choice === "REFUND"
+                }
+              />
             </div>
           ))}
         </PanelSection>
@@ -367,14 +474,15 @@ function OrderSide(props: {
           </button>
         </PanelActions>
       )}
-      {!task && stallGroup?.actions.canEnqueueRefund && (
+      {refundGroup && (
         <PanelActions note="환불 관리에서 실행">
           <button
             type="button"
             className={PANEL_BTN_PRIMARY}
-            onClick={() => onOpen({ kind: "refund", group: stallGroup })}
+            disabled={!refundBody || enqueueRefund.isPending}
+            onClick={handleRefund}
           >
-            운영자 환불
+            환불 대기에 넣기
           </button>
         </PanelActions>
       )}

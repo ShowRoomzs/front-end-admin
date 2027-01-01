@@ -141,6 +141,14 @@ export default function OrderList() {
             {(isTask ? taskRows.length > 0 : !isBlank) && (
               <>
                 {isTask && <DueSortSelect />}
+                {!isSearching && tab === "ISSUE" && (
+                  <PanelSelect
+                    ariaLabel="정렬"
+                    value="ISSUE_OLDEST"
+                    options={[{ value: "ISSUE_OLDEST", label: "오래된 순" }]}
+                    onChange={() => undefined}
+                  />
+                )}
                 {!isTask && !isSearching && tab !== "ISSUE" && (
                   <PanelSelect
                     ariaLabel="정렬"

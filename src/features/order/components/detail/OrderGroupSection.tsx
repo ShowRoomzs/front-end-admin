@@ -43,8 +43,11 @@ function itemNote(item: AdminOrderItem, group: AdminOrderGroupDetail) {
     (row) => row.orderProductId === item.orderProductId
   );
   return (
-    claim &&
-    `${claim.type === "RETURN" ? "반품" : "교환"} · ${claim.statusLabel}`
+    claim && (
+      <b className="font-semibold text-sz-warning-text">
+        {claim.type === "RETURN" ? "반품" : "교환"} {claim.statusLabel}
+      </b>
+    )
   );
 }
 

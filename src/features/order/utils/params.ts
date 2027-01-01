@@ -58,8 +58,7 @@ export function resolveOrderParams(params: OrderListParams): OrderListState {
     from: DATE_PATTERN.test(params.from) ? params.from : "",
     to: DATE_PATTERN.test(params.to) ? params.to : "",
     marketId,
-    // 공구는 브랜드에 딸려 있다
-    groupBuyId: marketId ? toId(params.groupBuyId) : "",
+    groupBuyId: toId(params.groupBuyId),
     creatorId: toId(params.creatorId),
     paymentMethod:
       ORDER_PAYMENT_METHODS.find((item) => item.value === params.paymentMethod)

@@ -4,8 +4,9 @@ import {
   KvRow,
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
-import { NowTitle } from "@/common/components/Panel/StatusBlocks";
+import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
+import { claimDetailPath } from "@/features/claim/constants/params";
 import {
   BrandContactRow,
   Note,
@@ -26,20 +27,38 @@ import {
 } from "@/features/order/utils/shipItems";
 import {
   cancelRequestAmount,
+  claimNextStep,
   groupTaskKind,
   nowTitle,
 } from "@/features/order/utils/view";
+import { Fragment } from "react";
+
+const isBeforeShipping = (group: AdminOrderGroupDetail) =>
+  group.status === "NEW" || group.status === "PREPARING";
+
+/** 브랜드가 여러 곳일 때 기한 말고 적을 것이 없으면 이름과 한 줄로 */
+const hasOnlyShipDue = (group: AdminOrderGroupDetail) =>
+  isBeforeShipping(group) &&
+  !group.cancelRequest &&
+  group.shipping.shipDueAt !== null &&
+  group.shipping.overdueNoticeCount === 0 &&
+  !isSplitShipping(group) &&
+  groupTaskKind(group) === null;
 
 function NowRows(props: {
   group: AdminOrderGroupDetail;
   stallDueAt: string | null;
   /** 취소 요청을 승인하면 돌려줄 돈 */
   requestAmount: number | null;
+  /** 발송 기한을 제목 줄에 이미 적었다 */
+  isShipDueInTitle: boolean;
 }) {
-  const { group, stallDueAt, requestAmount } = props;
+  const { group, stallDueAt, requestAmount, isShipDueInTitle } = props;
   const { shipping, cancelRequest, cancel, purchaseConfirm, stallChoice } =
     group;
-  const isBeforeShip = group.status === "NEW" || group.status === "PREPARING";
+  const isBeforeShip = isBeforeShipping(group);
+  const daysStalled =
+    stallChoice?.state === "WAITING" ? stallChoice.daysStalled : null;
   const requested = group.items.filter((item) =>
     cancelRequest?.orderProductIds.includes(item.orderProductId)
   );
@@ -92,11 +111,28 @@ function NowRows(props: {
           {stalled.map((item) => item.productName).join(", ")}
         </KvRow>
       )}
-      {isBeforeShip && !cancelRequest && shipping.shipDueAt && (
-        <KvRow label="발송 기한">
-          <DueText dueAt={shipping.shipDueAt} unit="business" isFull />
-        </KvRow>
-      )}
+      {!!daysStalled && <KvRow label="기록 없음">{daysStalled}일째</KvRow>}
+      {group.activeClaims.map((claim) => {
+        const next = claimNextStep(claim);
+        return (
+          <Fragment key={claim.claimId}>
+            <KvRow label="반품·교환">
+              <PanelLink to={claimDetailPath(claim.claimId)}>
+                {claim.claimNumber}
+              </PanelLink>
+            </KvRow>
+            {next && <KvRow label="다음">{next}</KvRow>}
+          </Fragment>
+        );
+      })}
+      {isBeforeShip &&
+        !cancelRequest &&
+        shipping.shipDueAt &&
+        !isShipDueInTitle && (
+          <KvRow label="발송 기한">
+            <DueText dueAt={shipping.shipDueAt} unit="business" isFull />
+          </KvRow>
+        )}
       {isBeforeShip && !cancelRequest && shipping.overdueNoticeCount > 0 && (
         <KvRow label="자동 알림">
           {shipping.overdueNoticeCount}회 · 답 없음
@@ -109,7 +145,8 @@ function NowRows(props: {
       )}
       {stallChoice?.state === "WAITING" && stallChoice.opensAt && (
         <KvRow label="소비자 선택">
-          {formatMonthDay(stallChoice.opensAt)}부터 재발송 · 환불 선택
+          {formatMonthDay(stallChoice.opensAt)}부터
+          <Note>재발송 · 환불</Note>
         </KvRow>
       )}
       {stallChoice?.state === "OPEN" && (
@@ -129,9 +166,10 @@ function NowRows(props: {
         </KvRow>
       )}
       {group.status === "DELIVERED" && purchaseConfirm && (
-        <KvRow label="자동 구매확정">
+        <KvRow label={purchaseConfirm.paused ? "구매확정" : "자동 구매확정"}>
           {purchaseConfirm.paused
-            ? `멈춤 · 남은 ${purchaseConfirm.remainingDays ?? 0}일`
+            ? // 남은 날은 아래 「정산」에 있다
+              "멈춤"
             : purchaseConfirm.dueAt
               ? formatMonthDay(purchaseConfirm.dueAt)
               : "—"}
@@ -192,12 +230,22 @@ export function OrderNow(props: {
             <p className="mb-1 text-[14px] leading-6">
               <b className="mr-2.5 font-semibold">{group.brandName}</b>
               {titleOf(group).replace(/^브랜드 /, "")}
+              {hasOnlyShipDue(group) && (
+                <span className="ml-2.5 text-[13px]">
+                  <DueText
+                    dueAt={group.shipping.shipDueAt}
+                    unit="business"
+                    isFull
+                  />
+                </span>
+              )}
             </p>
           ) : (
             <NowTitle>{titleOf(group)}</NowTitle>
           )}
           <NowRows
             group={group}
+            isShipDueInTitle={groups.length > 1 && hasOnlyShipDue(group)}
             requestAmount={cancelRequestAmount(props.detail, group)}
             stallDueAt={
               stallTask?.deliveryGroupId === group.deliveryGroupId
