@@ -62,6 +62,10 @@ function nextText({ status, trackingAlert, ...group }: AdminOrderGroupSummary) {
   }
 }
 
+/** 「등록 후 26시간」 → 「26시간」, 「8일째 기록 없음」 → 「8일」 — 앞에 유형이 있어 짧게 적는다 */
+const shortElapsed = (label: string | null) =>
+  label?.replace(/^등록 후 /, "").replace(/일(째 기록 없음| 무갱신)$/, "일");
+
 /** 확인할 것 — 취소 요청 · 나눠 보낸 주문 · 배송 이상 · 반품·교환 */
 function checkText(group: AdminOrderGroupSummary) {
   const issue = issueLabel(group);
@@ -71,7 +75,10 @@ function checkText(group: AdminOrderGroupSummary) {
     shippedItemCount > 0 &&
       shippedItemCount < itemCount &&
       `상품 ${itemCount}개 중 ${shippedItemCount}개 보냄`,
-    issue && [issue, group.issueElapsedLabel].filter(Boolean).join(" · "),
+    issue &&
+      [issue, shortElapsed(group.issueElapsedLabel)]
+        .filter(Boolean)
+        .join(" · "),
     claim &&
       `${claim.label}${claim.count > 1 ? ` 외 ${claim.count - 1}건` : ""}`,
   ]
@@ -175,7 +182,7 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
   const invoice: OrderColumn = {
     key: "invoice",
     header: "송장",
-    width: 250,
+    width: 246,
     narrowWidth: 190,
     render: lines((group) => (
       <ShipmentLines
@@ -273,13 +280,13 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
         {
           key: "last",
           header: "마지막 기록",
-          width: 170,
+          width: 158,
           narrowWidth: 152,
           render: lines((group) => (
             <ShipmentLines group={group} render={({ last }) => last} />
           )),
         },
-        { ...check, width: 150, narrowWidth: 110 },
+        { ...check, width: 172, narrowWidth: 110 },
       ];
     case "DELIVERED":
     case "CONFIRMED":
