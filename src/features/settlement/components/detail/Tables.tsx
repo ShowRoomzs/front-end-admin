@@ -144,7 +144,8 @@ function payoutState(row: Payout, detail: SettlementDetail): ReactNode {
 export function PayoutSection(props: {
   detail: SettlementDetail;
   isRevealed: boolean;
-  onToggleAccount: () => void;
+  /** 없으면 이 운영자는 열 수 없다 */
+  onToggleAccount?: () => void;
 }) {
   const { detail, isRevealed, onToggleAccount } = props;
   const { payouts } = detail;
@@ -156,7 +157,8 @@ export function PayoutSection(props: {
     <DetailSection
       title="지급"
       action={
-        hasAccount && (
+        hasAccount &&
+        onToggleAccount && (
           <button
             type="button"
             className={LINK_CLASS}

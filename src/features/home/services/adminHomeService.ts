@@ -1,9 +1,12 @@
 import { apiInstance } from "@/common/lib/apiInstance";
-import type { AdminBadges, AdminHome } from "@/features/home/types";
+import type {
+  AdminBadges,
+  AdminHome,
+  AdminHomeSchedule,
+} from "@/features/home/types";
 
 /*
-  어드민 홈 API — 백엔드 `AdminHomeController`(origin/main · 1017 설계서 6절)와 1:1.
-  두 엔드포인트 모두 개발 서버에 배포돼 있어 DEV에서도 실호출만 한다(58 반영 · DEV 목업 삭제).
+  어드민 홈 API — 백엔드 `AdminHomeController`와 1:1.
 */
 export const adminHomeService = {
   /** GET /v1/admin/home — 홈 한 화면(연동 · 할 일 · 오늘 일정 · 오늘 지표) */
@@ -12,6 +15,15 @@ export const adminHomeService = {
       // 화면이 실패 상태를 직접 그린다 — 5분 폴링마다 토스트가 쌓이지 않게
       suppressErrorToast: true,
     });
+    return data;
+  },
+
+  /** GET /v1/admin/home/schedule — 기간 일정 */
+  getSchedule: async (from: string, to: string) => {
+    const { data } = await apiInstance.get<AdminHomeSchedule>(
+      "/admin/home/schedule",
+      { params: { from, to }, suppressErrorToast: true }
+    );
     return data;
   },
 

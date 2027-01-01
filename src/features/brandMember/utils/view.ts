@@ -1,86 +1,19 @@
 import type { HistoryEntry } from "@/common/components/Panel/HistorySection";
-import {
-  BRAND_CHIP_PATHS,
-  CHANGE_REQUEST_PATH,
-} from "@/features/brandMember/constants/params";
 import type {
   AdminBrandDetail,
   AdminBrandHistoryItem,
-  AdminBrandPendingChip,
   AdminBrandWithdrawalReview,
 } from "@/features/brandMember/types";
 import type { WithdrawalCondition } from "@/features/memberShared/components/panel/MemberSections";
-import type {
-  MemberTask,
-  MemberTasks,
-} from "@/features/memberShared/components/panel/MemberTasks";
-import { threadPath } from "@/features/memberShared/constants/params";
 import type { MemberListStatus } from "@/features/memberShared/types";
 import {
   historyActor,
   MEMBER_HISTORY_LABELS,
 } from "@/features/memberShared/utils/history";
+import { memberTasks } from "@/features/memberShared/utils/tasks";
 
-/** 서버 칩 → 시안의 할 일 이름. 적힌 순서대로 그린다 */
-const OPERATOR_CHIPS: Record<string, string> = {
-  BRAND_TAX_INVOICE_PENDING: "수수료 세금계산서 등록",
-  OPERATOR_THREAD_UNREAD: "운영팀 채널 답변",
-};
-const BRAND_CHIPS: Record<string, string> = {
-  SHIP_OVERDUE: "발송 기한 지남",
-  CANCEL_RESPONSE_PENDING: "취소 요청 응답 대기",
-  INSPECTION_PENDING: "검수 대기",
-  RESHIP_PENDING: "재발송 대기",
-  SETTLEMENT_ADJUSTING: "조정 협의",
-  PRODUCT_INQUIRY_UNANSWERED: "상품 문의 답변 대기",
-};
-
-function chipPath(chip: AdminBrandPendingChip, marketId: number) {
-  if (chip.target === "THREAD") {
-    return chip.threadId === null ? undefined : threadPath(chip.threadId);
-  }
-  const path = BRAND_CHIP_PATHS[chip.target as keyof typeof BRAND_CHIP_PATHS];
-  return path && `${path}?marketId=${marketId}`;
-}
-
-/** 할 일 — 공구 · 계약 · 상품에서 생기는 일과 기한은 서버가 아직 내리지 않는다(AF-30 · 33) */
-export function brandTasks(detail: AdminBrandDetail): MemberTasks {
-  const { marketId, rail, settlementInfo } = detail;
-  const pick = (labels: Record<string, string>): Array<MemberTask> =>
-    Object.keys(labels).flatMap((key) =>
-      rail.pendingChips
-        .filter((chip) => chip.key === key)
-        .map((chip) => ({
-          key,
-          label: labels[key],
-          to: chipPath(chip, marketId),
-          count: chip.count,
-        }))
-    );
-
-  return {
-    operator: [
-      ...(rail.withdrawalReview
-        ? [
-            {
-              key: "WITHDRAWAL",
-              label: "탈퇴 승인",
-              dueAt: rail.withdrawalReview.dueAt,
-              count: 1,
-            },
-          ]
-        : []),
-      ...settlementInfo.pendingChangeRequests.map((request) => ({
-        key: `CHANGE_${request.requestId}`,
-        label: request.typeLabel,
-        to: `${CHANGE_REQUEST_PATH}/${request.requestId}`,
-        count: 1,
-      })),
-      ...pick(OPERATOR_CHIPS),
-    ],
-    counterpart: pick(BRAND_CHIPS),
-  };
-}
+export const brandTasks = (detail: AdminBrandDetail) =>
+  memberTasks(detail.rail.pendingChips, detail.brandName);
 
 export function brandStatus(detail: AdminBrandDetail): MemberListStatus {
   if (detail.memberStatus === "WITHDRAWN") return "WITHDRAWN";

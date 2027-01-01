@@ -11,7 +11,7 @@ import ReviewListPane, {
   type ReviewListRow,
 } from "@/features/review/components/ReviewListPane";
 import ReviewShell from "@/features/review/components/ReviewShell";
-import { useReviewDeadline } from "@/features/review/hooks/useReviewDeadline";
+import { useFormatDue } from "@/common/hooks/useDue";
 import { useReviewList } from "@/features/review/hooks/useReviewList";
 import {
   resolveReviewTab,
@@ -72,14 +72,14 @@ export default function CreatorApplicationReviewPage() {
     getSubmittedAt,
     getProcessedAt,
   });
-  const getDeadline = useReviewDeadline();
+  const formatDue = useFormatDue();
 
   const toRow = (item: CreatorApplicationInfo): ReviewListRow => {
     const pending = isPending(item);
     return {
       id: item.applicationId,
       name: `@${item.accountId}`,
-      deadline: pending ? getDeadline(item.appliedAt) : null,
+      deadline: item.dueAt ? formatDue(item.dueAt) : null,
       processed: pending
         ? null
         : `${formatMonthDay(item.processedAt)} ${item.status === "APPROVED" ? "승인" : "반려"}`,
@@ -119,7 +119,7 @@ export default function CreatorApplicationReviewPage() {
           // 신청이 바뀌면 열린 창 · 적던 사유를 비운다
           key={detail.applicationId}
           detail={detail}
-          deadline={getDeadline(detail.appliedAt)}
+          deadline={detail.dueAt ? formatDue(detail.dueAt) : null}
           tab={tab}
           pendingIds={list.pendingItems.map(getId)}
           removePending={list.removePending}

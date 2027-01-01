@@ -18,7 +18,6 @@ import {
   LINK_CLASS,
   PANEL_BTN,
   PANEL_BTN_PRIMARY,
-  TEXT_FAINT,
   TEXT_QUIET,
 } from "@/common/components/Panel/panelStyle";
 import { formatEventTime } from "@/common/utils/dueText";
@@ -41,28 +40,65 @@ interface Viewer {
   index: number;
 }
 
-/** 시안 A2 — 브랜드가 고친 내용(전 · 후). 서버가 아직 내리지 않으면 「준비 중」(AF-55) */
+interface ChangeView {
+  label: string;
+  before: string | null;
+  after: string | null;
+  images?: ProductChange["images"];
+}
+
+/** 상품 설명은 HTML로 온다 — 글만 견준다 */
+const plainText = (html: string | null) =>
+  html === null
+    ? null
+    : (new DOMParser()
+        .parseFromString(html, "text/html")
+        .body.textContent?.trim() ?? "");
+
+/** 옵션 · 고시는 달라진 줄마다 「고시 · 전성분」처럼 나눠 적는다 */
+function toChangeViews(change: ProductChange): Array<ChangeView> {
+  const { field, label, before, after, rows, images } = change;
+  if (rows.length > 0) {
+    const prefix = field === "NOTICE" ? "고시" : "옵션";
+    return rows.map((row) => ({ ...row, label: `${prefix} · ${row.label}` }));
+  }
+  const toText =
+    field === "DESCRIPTION" ? plainText : (text: string | null) => text;
+  const [from, to] = [toText(before), toText(after)];
+  return [
+    ...(from !== to ? [{ label, before: from, after: to }] : []),
+    ...(images.length > 0
+      ? [{ label, before: null, after: null, images }]
+      : []),
+  ];
+}
+
+/** 시안 A2 — 브랜드가 고친 내용(전 · 후) */
 function ChangesSection(props: {
-  changes: Array<ProductChange> | undefined;
+  changes: Array<ProductChange> | null;
   onOpenImage: (viewer: Viewer) => void;
 }) {
   const { changes, onOpenImage } = props;
+  const views = changes?.flatMap(toChangeViews) ?? [];
 
   return (
     <PanelSection title="브랜드가 고친 내용">
-      {!changes ? (
+      {views.length === 0 ? (
         <p className="break-keep text-[13px] leading-5 text-sz-n-600">
-          무엇을 고쳤는지 보여 주는 기능은 준비 중입니다. 아래 상품 정보를
-          확인해 주세요.
+          {changes
+            ? "미진열한 때와 달라진 것이 없습니다"
+            : "미진열한 때의 정보가 남아 있지 않습니다. 아래 상품 정보를 확인해 주세요."}
         </p>
       ) : (
         <dl className="mt-2 text-[13px] leading-5">
-          {changes.map((change) => (
-            <div key={change.label} className="mb-2.5">
-              <dt className="text-[12px] text-sz-n-600">{change.label}</dt>
+          {views.map((view, viewIndex) => (
+            <div key={viewIndex} className="mb-2.5">
+              <dt className="text-[12px] text-sz-n-600">{view.label}</dt>
               {(["before", "after"] as const).map((side) => {
-                const { text, images } = change[side];
                 const isAfter = side === "after";
+                const mark = isAfter ? "ADDED" : "REMOVED";
+                const images = view.images?.filter(({ type }) => type === mark);
+                if (images?.length === 0) return null;
                 return (
                   <dd
                     key={side}
@@ -79,7 +115,7 @@ function ChangesSection(props: {
                             url={image.url}
                             index={index}
                             size={56}
-                            mark={image.mark}
+                            mark={mark}
                             onOpen={() =>
                               onOpenImage({
                                 urls: images.map((item) => item.url),
@@ -91,13 +127,13 @@ function ChangesSection(props: {
                       </div>
                     ) : (
                       <span
-                        className={
+                        className={`whitespace-pre-line [overflow-wrap:anywhere] ${
                           isAfter
                             ? "font-semibold text-sz-n-900"
                             : "text-sz-n-600"
-                        }
+                        }`}
                       >
-                        {text}
+                        {view[side] || "없음"}
                       </span>
                     )}
                   </dd>
@@ -141,11 +177,7 @@ function HideReasonSection(props: { detail: AdminProductDetail }) {
         )}
         {isReview && (
           <KvRow label="결정 기한">
-            {detail.reviewDueAt ? (
-              <DueText dueAt={detail.reviewDueAt} isFull />
-            ) : (
-              <span className={TEXT_FAINT}>준비 중</span>
-            )}
+            <DueText dueAt={detail.reviewDueAt} isFull />
           </KvRow>
         )}
       </KvList>
@@ -207,8 +239,9 @@ function toHistoryEntries(detail: AdminProductDetail): Array<HistoryEntry> {
   return (detail.processingHistory ?? []).map((item) => ({
     key: item.historyId,
     label:
-      item.historyType === "HIDDEN" && item.hideReason
-        ? `미진열 · ${item.hideReason.reasonDescription}`
+      (item.historyType === "HIDDEN" || item.historyType === "HIDE_KEPT") &&
+      item.hideReason
+        ? `${item.historyType === "HIDDEN" ? "미진열" : "미진열 유지"} · ${item.hideReason.reasonDescription}`
         : item.title,
     at: item.createdAt,
     actor: item.processorName ?? detail.marketName,

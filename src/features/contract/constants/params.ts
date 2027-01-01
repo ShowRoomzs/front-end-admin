@@ -1,5 +1,6 @@
 import type { PanelSelectOption } from "@/common/components/Panel/PanelToolbar";
 import type {
+  AdminContractBoardGroup,
   AdminContractSort,
   ContractStatus,
 } from "@/features/contract/types";
@@ -11,45 +12,32 @@ export const INFLUENCER_PATH = "/showroom/list";
 /** 운영팀 채널 · 1:1 스레드를 보는 화면 */
 export const THREAD_PATH = "/monitoring/threads";
 
-/** 처리할 일 · 기다리는 중 · 계약 성립 · 종료 */
-export type ContractListTab = "task" | "wait" | "done" | "closed";
-
 export interface ContractListState {
-  tab: ContractListTab;
-  /** 비어 있으면 그 탭의 첫 정렬 */
-  sort: AdminContractSort | "";
+  tab: AdminContractBoardGroup;
+  sort: AdminContractSort;
   keyword: string;
   page: number;
   size: number;
 }
 
 export const CONTRACT_LIST_DEFAULTS: ContractListState = {
-  tab: "task",
-  sort: "",
+  tab: "TODO",
+  sort: "RECENT_DESC",
   keyword: "",
   page: 1,
   size: 20,
 };
 
-/** 서버 목록이 한 번에 주는 최대 개수 — 20 · 50만 받는다 */
-export const CONTRACT_SERVER_MAX_SIZE = 50;
+/** 서버가 한 번에 주는 최대 개수 */
+export const CONTRACT_MAX_SIZE = 100;
 
 export const CONTRACT_DUE_SORT: Array<PanelSelectOption<"">> = [
   { value: "", label: "기한 가까운 순" },
 ];
 
-export const CONTRACT_DONE_SORT: Array<
-  PanelSelectOption<ContractListState["sort"]>
-> = [
-  { value: "", label: "최근 순" },
+export const CONTRACT_DONE_SORT: Array<PanelSelectOption<AdminContractSort>> = [
+  { value: "RECENT_DESC", label: "최근 순" },
   { value: "START_AT_ASC", label: "공구 시작 빠른 순" },
-];
-
-/** 계약 성립 · 종료는 서버가 50개까지만 준다 */
-export const CONTRACT_DONE_SIZES: Array<PanelSelectOption<number>> = [
-  { value: 20, label: "20개씩" },
-  { value: 50, label: "50개씩" },
-  { value: 100, label: "100개씩", disabled: true },
 ];
 
 export const CLOSED_LABEL: Partial<Record<ContractStatus, string>> = {
@@ -58,9 +46,6 @@ export const CLOSED_LABEL: Partial<Record<ContractStatus, string>> = {
   CANCELED: "취소",
   TERMINATED: "해지",
 };
-
-/** 메뉴 숫자와 같은 요약을 다시 받는 간격(ms) */
-export const CONTRACT_SUMMARY_POLL_INTERVAL = 30_000;
 
 /** 모두싸인은 API를 쓰지 않아 운영자가 직접 열어 확인한다 */
 export const MODUSIGN_DASHBOARD_URL = "https://app.modusign.co.kr";

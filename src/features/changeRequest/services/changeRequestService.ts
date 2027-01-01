@@ -1,12 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type { BaseParams, PageInfo } from "@/common/types";
 
-/*
-  어드민 변경 요청 API — 백엔드 `AdminChangeRequestController` · `AdminChangeRequestDto`(origin/main)와 1:1.
-  요청자(`requester`) · 인플루언서 유형 3종 · `compareItems` · `approvalImpact` · `source`까지 개발 서버에 배포돼
-  DEV에서도 실호출만 한다(58 반영 · 목업 어댑터 삭제). 새 필드를 optional로 받는 타입과 `utils/requester.ts`의
-  옛 응답 보정은 아직 남아 있다(옛 모양 행이 와도 깨지지 않게).
-*/
+/* 어드민 변경 요청 API — 백엔드 `AdminChangeRequestController` · `AdminChangeRequestDto`와 1:1 */
 
 /**
  * 요청 유형 — 백엔드 ChangeRequestType enum과 1:1.
@@ -60,20 +55,15 @@ export interface ChangeRequestInfo {
   requestId: number;
   /** 목록에는 표시하지 않는다(rev.4에서 제거) — 상세 전용 */
   requestCode: string;
-  /** origin/main 신규 — 개발 서버(옛 응답)에는 없다 */
-  requester?: ChangeRequestRequester | null;
-  /** deprecated — 브랜드 요청만(인플루언서 요청은 null). requester.name을 쓴다 */
-  brandName: string | null;
+  requester: ChangeRequestRequester;
   type: ChangeRequestType;
-  /** origin/main 신규 — 「계좌 변경 (인플루언서)」 등. 화면은 FE 라벨을 쓰고 모르는 유형일 때만 이걸 쓴다 */
-  typeLabel?: string | null;
+  /** 화면은 FE 라벨을 쓰고 모르는 유형일 때만 이걸 쓴다 */
+  typeLabel: string;
   requestedAt: string;
   /** 검토 대기 건은 null */
   processedAt: string | null;
-  /** "18h" · "2일 3h" — 서버가 만든 문구. 처리 완료 건은 null */
-  elapsedText: string | null;
-  /** 검토 대기 + 48시간 초과 */
-  slaExceeded: boolean;
+  /** 검토 기한(요청 + 3영업일 23:59:59). 처리한 요청은 null */
+  dueAt: string | null;
   status: ChangeRequestStatus;
 }
 
@@ -94,14 +84,14 @@ export interface ChangeRequestListResponse {
   content: Array<ChangeRequestInfo>;
   pageInfo: PageInfo;
   statusCounts: ChangeRequestStatusCounts;
+  /** 지금 탭의 브랜드 · 인플루언서 건수 */
+  requesterCounts: { all: number; brand: number; creator: number };
 }
 
 export interface ChangeRequestSummary {
   pendingCount: number;
-  /** origin/main 신규 — 어드민 홈 「브랜드 N」 */
-  brandPendingCount?: number;
-  /** origin/main 신규 — 어드민 홈 「인플루언서 N」 */
-  creatorPendingCount?: number;
+  brandPendingCount: number;
+  creatorPendingCount: number;
 }
 
 /**
@@ -137,7 +127,7 @@ export interface ChangeDiffRow {
   changed: boolean;
   /** 사업자등록번호만 true → "변경 요청 불가" 상수 표시 */
   locked: boolean;
-  /** origin/main 신규 — 옛 응답(브랜드)에는 없다. 없으면 REQUEST로 본다 */
+  /** 없으면 REQUEST로 본다 */
   source?: ChangeDiffRowSource | string | null;
 }
 
@@ -221,37 +211,35 @@ export interface ChangeRequestHistoryItem {
 export interface ChangeRequestDetailInfo {
   requestId: number;
   requestCode: string;
-  /** origin/main 신규 — 개발 서버(옛 응답)에는 없다 */
-  requester?: ChangeRequestRequester | null;
-  /** deprecated — 브랜드 요청만. requester.name을 쓴다 */
-  brandName: string | null;
-  /** deprecated — 브랜드 요청만. requester.id를 쓴다 */
-  marketId: number | null;
+  requester: ChangeRequestRequester;
   type: ChangeRequestType;
   status: ChangeRequestStatus;
-  slaExceeded: boolean;
+  /** 검토 기한. 처리한 요청은 null */
+  dueAt: string | null;
   requestedAt: string;
   processedAt: string | null;
   /** 브랜드 담당자 이름 스냅샷 — 인플루언서 요청은 null(화면은 「인플루언서 본인」) */
   requesterName: string | null;
-  elapsedText: string | null;
   /** 요청자가 쓴 원문. 계좌 변경은 사유가 선택값이라 null이 정상이다 */
   reason: string | null;
   diff: Array<ChangeDiffRow>;
   /** 변경 항목 라벨 — 대조 확인 안내문을 조립할 때 쓴다 */
   changedFieldLabels: Array<string>;
-  evidence: ChangeRequestEvidence;
-  /** 둘째 서류(통신판매업신고증). 서버에 아직 없는 값이라 이름은 백엔드 요청 AF-22가 나오면 맞춘다 */
-  additionalEvidences?: Array<ChangeRequestEvidence> | null;
+  /** 제출 서류 전부 — 과세유형 변경(간이 → 일반)은 통신판매업 신고증까지 두 장일 수 있다 */
+  evidences: Array<ChangeRequestEvidence>;
+  /** 같은 회원의 다른 검토 대기 요청 */
+  otherPendingRequests: Array<
+    Pick<ChangeRequestInfo, "requestId" | "type" | "typeLabel">
+  >;
   /** 반려 사유 — 처리 응답과 같은 이름이다. 상세 응답에는 아직 없어 오면 그린다 */
   rejectReason?: string | null;
   rejectReasonDetail?: string | null;
   /** 변경 대상은 아니지만 함께 봐야 하는 값들(동일 사업자 · 예금주 대조 기준) */
   referenceItems: Array<ChangeRequestReferenceItem>;
   holderCheck: ChangeRequestHolderCheck | null;
-  /** origin/main 신규 — 인플루언서 건만 */
+  /** 인플루언서 건만 */
   compareItems?: Array<ChangeRequestCompareItem> | null;
-  /** origin/main 신규 — 인플루언서 사업자 구분 변경 · 검토 대기일 때만 */
+  /** 인플루언서 사업자 구분 변경 · 검토 대기일 때만 */
   approvalImpact?: ChangeRequestApprovalImpact | null;
   history: Array<ChangeRequestHistoryItem>;
   /** 서버가 **현재 탭 순서 기준**으로 계산해 준다 — 목록에서 id를 들고 다닐 필요가 없다 */

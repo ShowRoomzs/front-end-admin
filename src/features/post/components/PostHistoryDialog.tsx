@@ -38,6 +38,17 @@ function getRecords(post: AdminPostDetail): Array<HistoryRecord> {
       });
     }
   });
+  const hidden = post.groupBuy?.hidden;
+  if (hidden) {
+    records.push({
+      title: "노출 중지",
+      text: [hidden.reasonLabel, hidden.reasonDetail]
+        .filter(Boolean)
+        .join("\n"),
+      at: hidden.hiddenAt,
+      by: hidden.hiddenByName,
+    });
+  }
   const { appeal } = post;
   if (appeal) {
     records.push({

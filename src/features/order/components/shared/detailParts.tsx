@@ -1,6 +1,6 @@
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
-import { KvRow, PanelSection } from "@/common/components/Panel/PanelSide";
+import { KvRow } from "@/common/components/Panel/PanelSide";
 import { PanelEmpty } from "@/common/components/Panel/PanelTable";
 import { FOCUS_RING, PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
@@ -258,15 +258,6 @@ export function BrandContactRow(props: { marketId: number | null }) {
         </span>
       )}
     </KvRow>
-  );
-}
-
-/** 거래 화면의 메모는 서버에 아직 없다(AH-20 · 27 · 33) */
-export function MemoPending() {
-  return (
-    <PanelSection title="운영자 메모">
-      <p className="text-[13px] leading-5 text-sz-n-500">준비 중입니다</p>
-    </PanelSection>
   );
 }
 

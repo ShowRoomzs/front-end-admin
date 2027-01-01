@@ -8,10 +8,7 @@ import {
   type ChangeRequesterType,
   type ChangeRequestInfo,
 } from "@/features/changeRequest/services/changeRequestService";
-import {
-  getTypeLabel,
-  resolveRequester,
-} from "@/features/changeRequest/utils/requester";
+import { getTypeLabel } from "@/features/changeRequest/utils/requester";
 import ReviewListPane, {
   ReviewDetailEmpty,
   ReviewDetailStatus,
@@ -20,7 +17,7 @@ import ReviewListPane, {
 import ReviewShell, {
   ReviewEmpty,
 } from "@/features/review/components/ReviewShell";
-import { useReviewDeadline } from "@/features/review/hooks/useReviewDeadline";
+import { useFormatDue } from "@/common/hooks/useDue";
 import { useReviewList } from "@/features/review/hooks/useReviewList";
 import {
   resolveReviewTab,
@@ -99,15 +96,15 @@ export default function ChangeRequestReviewPage() {
     getProcessedAt,
   });
   const typeCounts = useGetRequesterTypeCounts(tab, keyword);
-  const getDeadline = useReviewDeadline();
+  const formatDue = useFormatDue();
 
   const toRow = (item: ChangeRequestInfo): ReviewListRow => {
     const pending = isPending(item);
-    const requester = resolveRequester(item);
+    const requester = item.requester;
     return {
       id: item.requestId,
       name: requester.name,
-      deadline: pending ? getDeadline(item.requestedAt) : null,
+      deadline: item.dueAt ? formatDue(item.dueAt) : null,
       processed: pending ? null : getProcessedText(item),
       meta: [
         CHANGE_REQUESTER_LABELS[requester.type],
@@ -167,7 +164,7 @@ export default function ChangeRequestReviewPage() {
           // 요청이 바뀌면 보던 서류 · 열린 창 · 적던 사유를 비운다
           key={detail.requestId}
           detail={detail}
-          deadline={getDeadline(detail.requestedAt)}
+          deadline={detail.dueAt ? formatDue(detail.dueAt) : null}
           tab={tab}
           pendingIds={list.pendingItems.map(getId)}
           removePending={list.removePending}

@@ -5,6 +5,7 @@
   화면 전용 타입(URL 조건 · 표시 배지)은 맨 아래에 따로 둔다.
 */
 
+import type { RecordMemo } from "@/features/recordMemo/types";
 import type { BaseParams } from "@/common/types/page";
 
 // ── 열거값 ──────────────────────────────────────────────
@@ -85,8 +86,9 @@ export type RefundTaskOrigin = "PG_AUTO" | "OPERATOR";
 export type RefundTaskStatus =
   "PENDING" | "EXECUTING" | "DONE" | "FAILED" | "VOID";
 
-/** `OperatorRefundReason` — 06a는 RECALL · POST_CONFIRM_DEFECT만 받는다(나머지 둘은 06b 전용) */
+/** `OperatorRefundReason` — 06a는 RECALL · POST_CONFIRM_DEFECT · NOT_RECEIVED만 받는다(나머지 둘은 06b 전용) */
 export type OperatorRefundReason =
+  | "NOT_RECEIVED"
   | "DISPUTE_ACCEPTED"
   | "POST_CONFIRM_DEFECT"
   | "RECALL"
@@ -138,6 +140,9 @@ export type ClaimResult = "REFUNDED" | "EXCHANGED" | "REJECTED" | "CANCELLED";
 /** `StallChoice` — 추적 정지 소비자 선택(1021 기-15) */
 export type StallChoiceValue = "RESHIP" | "REFUND";
 
+/** `OrderCancelType` — 취소 칸의 「취소 종류」 */
+export type OrderCancelType = "CONSUMER" | "REQUEST_APPROVED" | "SELLER_DIRECT";
+
 // ── 목록 ────────────────────────────────────────────────
 
 /** `GET /v1/admin/orders` 쿼리 — 빈 값은 보내지 않는다 */
@@ -160,6 +165,9 @@ export interface AdminOrderListQuery extends BaseParams {
   to?: string;
   /** 검토 중 취소 요청이 있는 하위주문만(56 C1) — 요약은 무시한다 */
   cancelRequested?: boolean;
+  /** 발송 기한이 지났는데 아직 보내지 않은 하위주문만 — 요약은 무시한다 */
+  shipOverdue?: boolean;
+  cancelType?: OrderCancelType;
 }
 
 /** `GET /v1/admin/orders/summary` 쿼리 — 탭 · 상태 · 이상 유형 · 정렬은 받지 않는다 */
@@ -172,7 +180,53 @@ export type AdminOrderSummaryQuery = Omit<
   | "page"
   | "size"
   | "cancelRequested"
+  | "shipOverdue"
+  | "cancelType"
 >;
+
+/** `AdminOrderTodo` — 대신 처리할 수 있게 된 일 한 줄 */
+export interface OrderTodo {
+  /** 발송 기한 지남 · 취소 요청 미응답 · 환불 기한 지남 */
+  kind: "SHIP_OVERDUE" | "CANCEL_REQUEST_OVERDUE" | "STALL_CHOICE_OVERDUE";
+  kindLabel: string;
+  orderId: number;
+  orderNumber: string;
+  deliveryGroupId: number;
+  subOrderNumber: string;
+  paidAt: string;
+  recipientName: string;
+  marketId: number;
+  brandName: string;
+  groupBuyId: number | null;
+  groupBuyTitle: string | null;
+  itemSummary: string;
+  /** 상품 합계 + 배송비 */
+  amount: number;
+  dueAt: string;
+  overdueBusinessDays: number;
+  cancelRequestId: number | null;
+  shipmentId: number | null;
+  stallChoiceLabel: string | null;
+  lastMemo: RecordMemo | null;
+}
+
+/** `GET /v1/admin/orders/todo` 쿼리 */
+export interface OrderTodoQuery {
+  marketId?: number;
+  groupBuyId?: number;
+  creatorId?: number;
+}
+
+/** `AdminGroupBuyShippingProgress` — 공구별 발송 현황 한 줄 */
+export interface GroupBuyShipping {
+  groupBuyId: number;
+  groupBuyTitle: string;
+  brandName: string;
+  /** 남은 하위주문 가운데 가장 이른 기한 */
+  shipDueAt: string;
+  shippedCount: number;
+  remainingCount: number;
+}
 
 /** `AdminOrderClaimSummary` — 하위주문의 반품 · 교환 요약(가장 최근 신청 1건 + 건수) */
 export interface AdminOrderClaimSummary {
@@ -238,10 +292,43 @@ export interface AdminOrderGroupSummary {
   /** 반품 · 교환 요약 — 없으면 null */
   claim: AdminOrderClaimSummary | null;
   /**
-   * 추적 정지 · 소비자 선택 — 하위주문 상세 `stallChoice`와 같은 값(2026-11-15 백엔드 반영). 없으면 null.
-   * 옛 배포 서버는 내리지 않는다(undefined).
+   * 추적 정지 · 소비자 선택 — 하위주문 상세 `stallChoice`와 같은 값. 없으면 null
    */
-  stallChoice?: AdminOrderStallChoice | null;
+  stallChoice: AdminOrderStallChoice | null;
+  /** 송장이 여러 장이면 `shipments`를 본다 */
+  lastTrackingAt: string | null;
+  lastTrackingLabel: string | null;
+  deliveredAt: string | null;
+  purchaseConfirm: AdminOrderPurchaseConfirm | null;
+  cancel: AdminOrderCancel | null;
+  /** 가장 최근 환불(거절된 것 제외) */
+  refund: AdminOrderRefundResult | null;
+  /** 취소를 뺀 상품 수 */
+  itemCount: number;
+  shippedItemCount: number;
+  /** 송장이 2장 이상일 때만 */
+  shipments: Array<AdminOrderShipmentRow>;
+}
+
+/** `AdminOrderShipmentRow` */
+export interface AdminOrderShipmentRow {
+  shipmentId: number;
+  carrierLabel: string;
+  trackingNumber: string;
+  statusLabel: string;
+  itemNames: Array<string>;
+  lastTrackingAt: string | null;
+  lastTrackingLabel: string | null;
+}
+
+/** `AdminOrderRefundResult` */
+export interface AdminOrderRefundResult {
+  refundNo: string;
+  status: RefundTaskStatus;
+  /** 환불 대기 · 환불 처리 중 · 환불 완료 · 환불 실패 */
+  statusLabel: string;
+  amount: number;
+  executedAt: string | null;
 }
 
 /** `AdminOrderListItem` */
@@ -282,17 +369,32 @@ export interface AdminOrderCreatorOption {
 export interface AdminOrderConsumer {
   userId: number;
   name: string | null;
-  email: string | null;
 }
 
-/** `AdminOrderRecipient` */
+/** `AdminOrderPrivacy` — 이 운영자가 이 주문만 10분 동안 연다 */
+export interface AdminOrderPrivacy {
+  /** 최고관리자만 */
+  unmaskAllowed: boolean;
+  unmasked: boolean;
+  operatorName: string | null;
+  unmaskedAt: string | null;
+  expiresAt: string | null;
+  remainingSeconds: number | null;
+}
+
+/** `AdminOrderRecipient` — 열기 전에는 연락처를 가리고 주소는 시 · 군 · 구까지만 온다 */
 export interface AdminOrderRecipient {
   name: string;
   phone: string;
-  zipCode: string;
+  /** 열기 전에는 null */
+  zipCode: string | null;
   address: string;
-  detailAddress: string;
+  /** 열기 전에는 null */
+  detailAddress: string | null;
+  /** 열기 전에는 null — 있는지는 `hasMemo` */
   memo: string | null;
+  hasMemo: boolean;
+  privacy: AdminOrderPrivacy;
 }
 
 /** `AdminOrderPayment` */
@@ -318,6 +420,8 @@ export interface AdminOrderInquiry {
   typeLabel: string;
   createdAt: string;
   answered: boolean;
+  /** 답변을 기다리는 문의의 글 — 답변했으면 null */
+  waitingContent: string | null;
 }
 
 /** `AdminOrderAdditionalPayment` — 클레임 재발송비 결제(성립한 것만) */
@@ -390,6 +494,8 @@ export interface AdminOrderPurchaseConfirm {
   /** 확정 예정 — 정지 중이면 null */
   dueAt: string | null;
   confirmedAt: string | null;
+  /** DELIVERED(배송완료 + 7일) · SHIPPED(송장 등록 + 28일) */
+  basis: "DELIVERED" | "SHIPPED";
 }
 
 /** `AdminOrderCancel` */
@@ -407,6 +513,7 @@ export interface AdminOrderCancelRequest {
   reasonDetail: string | null;
   requestedAt: string;
   respondDueAt: string;
+  respondOverdue: boolean;
   orderProductIds: Array<number>;
 }
 
@@ -446,10 +553,9 @@ export interface AdminOrderActiveClaim {
   status: ClaimStatus;
   statusLabel: string;
   /**
-   * 클레임 대상 주문 항목 — `items[].orderProductId`와 같은 값(2026-11-15 백엔드 반영).
-   * 옛 배포 서버는 내리지 않는다(undefined) · 항목을 모르면 null.
+   * 클레임 대상 주문 항목 — `items[].orderProductId`와 같은 값. 항목을 모르면 null
    */
-  orderProductId?: number | null;
+  orderProductId: number | null;
 }
 
 /** `AdminOrderHistory` */
@@ -458,6 +564,8 @@ export interface AdminOrderHistory {
   label: string;
   /** `FulfillmentActorType` 이름 — SYSTEM · SELLER · ADMIN · CONSUMER · TRACKER */
   actorType: string;
+  /** 운영자가 한 일만 */
+  actorName: string | null;
   detail: string | null;
   occurredAt: string;
 }
@@ -492,8 +600,7 @@ export interface AdminOrderActions {
   canCancel: boolean;
   canEnqueueRefund: boolean;
   canOpenDefectClaim: boolean;
-  canMarkLost: boolean;
-  canMarkDelivered: boolean;
+  canApproveCancelRequest: boolean;
 }
 
 /** `AdminOrderGroupDetail` */
@@ -525,6 +632,25 @@ export interface AdminOrderGroupDetail {
   actions: AdminOrderActions;
   /** 추적 정지 · 소비자 선택 — 「선택 개방까지 N일」 · 소비자 선택. 없으면 null */
   stallChoice: AdminOrderStallChoice | null;
+  /** 취소를 뺀 상품 수 */
+  itemCount: number;
+  shippedItemCount: number;
+  /** 등록 순 */
+  shipments: Array<AdminOrderShipment>;
+  deliveryFee: number;
+}
+
+/** `ShipmentLine` — 상세의 송장 한 장 */
+export interface AdminOrderShipment {
+  shipmentId: number;
+  carrier: DeliveryCarrier;
+  carrierLabel: string;
+  trackingNumber: string;
+  status: string;
+  statusLabel: string;
+  lastLocation: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
 }
 
 /** `AdminOrderDetailResponse` */
@@ -551,6 +677,8 @@ export interface CorrectDeliveredAtRequest {
   /** yyyy-MM-ddTHH:mm:ss */
   deliveredAt: string;
   reason: string;
+  /** 송장이 여러 장이면 필수 */
+  shipmentId?: number;
 }
 
 /** `AdminShipmentRequest` */
@@ -571,6 +699,8 @@ export interface OperatorRefundRequest {
   reason: OperatorRefundReason;
   amount: number;
   detail: string;
+  /** 상품 미수령이면 필수 */
+  carrierCheckResult?: string;
 }
 
 /** `AdminDefectClaimItem` */
@@ -625,7 +755,8 @@ export type OrderOnly =
   | "CANCEL_REQUESTED"
   | "RETURNING"
   | "PICKUP_UNCONFIRMED"
-  | "STALLED";
+  | "STALLED"
+  | OrderCancelType;
 
 /** 주소창 조건 — 비어 있으면 `resolveOrderParams`가 채운다 */
 export interface OrderListParams extends BaseParams {

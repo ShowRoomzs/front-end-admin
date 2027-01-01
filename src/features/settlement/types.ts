@@ -1,4 +1,5 @@
 import type { PageInfo, PageParams } from "@/common/types/page";
+import type { RecordMemo } from "@/features/recordMemo/types";
 
 /*
   어드민 정산 관리 — 공구 정산(ui-admin-07a · 07b). 서버 `/v1/admin/settlements`.
@@ -120,7 +121,15 @@ export type TaxDocumentStatus =
   | "GENERATED";
 
 /** ClawbackStatus — 이월 중이면 PENDING */
-export type ClawbackStatus = "PENDING" | "APPLIED" | "UNRECOVERABLE";
+export type ClawbackStatus =
+  | "PENDING"
+  | "APPLIED"
+  /** 청구 전 — 탈퇴해 뺄 다음 정산이 없다 */
+  | "UNRECOVERABLE"
+  /** 입금 대기 */
+  | "CLAIMED"
+  /** 입금 완료 */
+  | "RECOVERED";
 
 /**
  * 차감 탭 행의 측별 상태 — 저장된 차감 3종 + 재계산 가상 행(1021 기-13 · 서버 `AdminClawbackRows`).
@@ -251,8 +260,6 @@ export interface SettlementListResponse<T> {
 
 /**
  * AdminSettlementEvidenceItem — 행 = 문서 1건 · 처리 끝(확인 · 발행 · 생성 완료)은 빠진다.
- * 주민번호 미등록 가상 행(`RESIDENT_NUMBER_MISSING` · documentId null)은 기-12로 없어졌다 —
- * 아직 배포된 옛 서버가 내려 주면 서비스가 걸러 낸다(화면에는 오지 않는다).
  */
 export interface EvidenceListItem {
   documentId: number;
@@ -542,7 +549,7 @@ export interface Payout {
   currentProfileAccount?: ProfileAccount | null;
 }
 
-/** AdminSettlementProfileAccount — 어드민은 계좌 전체 노출(기본정보 정책) */
+/** AdminSettlementProfileAccount — 번호는 뒤 4자리만 온다(`privacy-unmask`로 연 10분 동안만 전부) */
 export interface ProfileAccount {
   bankName: string | null;
   accountNumber: string | null;
@@ -582,7 +589,12 @@ export interface TaxDocument {
   rejectReason: string | null;
   rejectReasonLabel: string | null;
   fileName: string | null;
-  actions: { canVerify: boolean; canRegister: boolean };
+  actions: {
+    canVerify: boolean;
+    canRegister: boolean;
+    /** 현금영수증 요청 */
+    canRequestReceipt: boolean;
+  };
   /**
    * 공급받는자(M4) — 인플루언서 세금계산서 · 현금영수증은 공구 브랜드, 브랜드 세금계산서는 운영사
    * (서버 `company.*`), 원천징수영수증은 null이다.
@@ -597,6 +609,14 @@ export interface TaxDocument {
   verifiedByName?: string | null;
   /** 현금영수증 미제출(12.22 S-4) — 제출 기한(dueDate)이 지나도록 한 번도 올리지 않았다. statusLabel도 「미제출」 */
   submitOverdue: boolean;
+  /** 현금영수증을 마지막으로 요청한 때 */
+  receiptRequestedAt: string | null;
+  /** 수정세금계산서의 근거가 된 환불 */
+  creditBasis: {
+    originalIssuedDate: string | null;
+    clawbackNumber: string;
+    refundedOn: string;
+  } | null;
 }
 
 /** AdminSettlementTaxRecipient — 운영사 사업자 정보 · 빈 값은 null */
@@ -732,6 +752,13 @@ export interface SettlementDetail {
   adjustment: Adjustment | null;
   /** 확정 전(REVIEWING · ADJUSTING) null */
   payouts: Payouts | null;
+  /** 계좌번호 보기 */
+  unmask: {
+    /** 이 운영자가 열 수 있는지 */
+    allowed: boolean;
+    unmasked: boolean;
+    remainingSeconds: number | null;
+  };
   taxDocuments: Array<TaxDocument>;
   fixedFee: FixedFee | null;
   items: SettlementItems;
@@ -739,6 +766,42 @@ export interface SettlementDetail {
   actions: SettlementActions;
   /** 최신순 */
   history: Array<SettlementHistory>;
+}
+
+// ── 처리할 일 ────────────────────────────────────────
+
+export type SettlementTodoKind =
+  | "PAYOUT_RESEND"
+  /** 3번 모두 실패해 결제대행사에 직접 요청한다 */
+  | "PAYOUT_MANUAL"
+  | "CASH_RECEIPT_REQUEST"
+  | "TAX_INVOICE_VERIFY"
+  | "CLAWBACK_CLAIM"
+  /** 청구하고 14일이 지나도 입금 완료가 아니다 */
+  | "CLAWBACK_DEPOSIT"
+  | "FEE_INVOICE_ISSUE"
+  | "CREDIT_INVOICE_ISSUE";
+
+/** AdminSettlementTodo — 할 일마다 한 줄이라 같은 정산이 두 번 나올 수 있다 */
+export interface SettlementTodo {
+  kind: SettlementTodoKind;
+  kindLabel: string;
+  settlementId: number;
+  settlementNumber: string;
+  groupBuyTitle: string;
+  brandName: string;
+  showroomName: string;
+  /** 수정세금계산서는 음수 */
+  amount: number;
+  dueAt: string | null;
+  overdue: boolean;
+  /** 지급 실패만 */
+  payoutId: number | null;
+  /** 서류 할 일만 */
+  documentId: number | null;
+  /** 반환 청구 · 입금 확인만 */
+  clawbackNumber: string | null;
+  lastMemo: RecordMemo | null;
 }
 
 // ── 액션(7-5 ~ 7-7) ──────────────────────────────────
@@ -750,6 +813,13 @@ export interface RedistributePayload {
   payoutId: number;
   accountSource: PayoutAccountSource;
 }
+
+/** CreatorPrivacyAccessReason */
+export type AccountAccessReason =
+  | "CS_RESPONSE"
+  | "SETTLEMENT_WITHHOLDING_CHECK"
+  | "CONTRACT_DISPUTE"
+  | "INVESTIGATION_COOPERATION";
 
 /** AdminTaxInvoiceVerifyResult(백엔드 12-20) — 반려 사유는 코드가 아니라 운영자가 쓴 문장이다 */
 export type InvoiceVerifyResult = "APPROVE" | "REJECT";

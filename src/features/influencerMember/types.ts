@@ -1,7 +1,7 @@
 /*
   어드민 인플루언서 회원 — 백엔드 `api/admin/creator/dto/AdminCreatorDto.java`(origin/main 295bb879)와 1:1.
   시각 필드는 UTC 순간(`…Z`)이다 — 정지 `term`의 기한 · 조정 협의 `deadlineAt`도 KST로 계산해 UTC로 내린다.
-  KST 날짜(LocalDate)는 정지 `term.endsOn` · 정산 `payoutDueDate` · 탈퇴 심사 `dueDate`뿐이다.
+  KST 날짜(LocalDate)는 정지 `term.endsOn` · 정산 `payoutDueDate` · 현금영수증 `earliestDueDate`뿐이다.
 */
 import type { PageInfo } from "@/common/types/page";
 import type {
@@ -9,7 +9,9 @@ import type {
   MemberListStatus,
   MemberListSummary,
   MemberMemo,
-  MemberTopTask,
+  MemberRetention,
+  AdminMemberTodo,
+  MemberTodoRow,
   SanctionTerm,
   SuspensionTermPreview,
 } from "@/features/memberShared/types";
@@ -27,10 +29,12 @@ export type CreatorPrivacyAccessReason =
 
 // ------------------------------------------------------------------ 목록
 
-export interface AdminCreatorListItem {
+export interface AdminCreatorListItem extends MemberTodoRow {
   creatorId: number;
   /** INF-3018 */
   memberNo: string;
+  name: string | null;
+  phone: string | null;
   /** 온보딩 전이면 null */
   showroomName: string | null;
   /** 미등록이거나 탈퇴로 파기됐으면 null */
@@ -49,8 +53,10 @@ export interface AdminCreatorListItem {
   listStatusTone: string;
   withdrawalPending: boolean;
   withdrawalRequestedAt: string | null;
-  /** 서버가 내리기 전에는 값이 없다(AF-39) */
-  topTask?: MemberTopTask | null;
+  lastLoginAt: string | null;
+  ongoingGroupBuyCount: number;
+  /** 지급 전 리워드(세전) */
+  rewardInProgressAmount: number;
 }
 
 export interface AdminCreatorListResponse {
@@ -116,20 +122,16 @@ export interface AdminCreatorBusiness {
   residentNumberRegistered: boolean | null;
   withholdingType: WithholdingType | null;
   withholdingLabel: string | null;
-  /** 과세유형(12-10 2-1) — 사업자만. 옛 서버 응답에는 없다 */
-  taxType?: CreatorTaxType | null;
-  /** 일반과세자 · 간이과세자(세금계산서 발급 가능) · 간이과세자(세금계산서 발급 불가) */
-  taxTypeLabel?: string | null;
-  /** PENDING이면 [확인] · [반려] 버튼 */
-  taxTypeStatus?: CreatorTaxTypeStatus | null;
-  taxTypeStatusLabel?: string | null;
-  taxTypeVerifiedAt?: string | null;
-  /** 반려 사유 — REJECTED일 때만. 반려가 없는 다음 서버(AF-46)의 응답에는 이 칸이 없다 */
-  taxTypeRejectNote?: string | null;
+  /** 과세유형(12-10 2-1) — 사업자만 */
+  taxType: CreatorTaxType | null;
+  taxTypeLabel: string | null;
+  taxTypeStatus: CreatorTaxTypeStatus | null;
+  taxTypeStatusLabel: string | null;
+  taxTypeVerifiedAt: string | null;
   /** 변경 요청 승인으로 적용 시작한 날(KST 날짜 YYYY-MM-DD) */
-  taxTypeEffectiveFrom?: string | null;
+  taxTypeEffectiveFrom: string | null;
   /** 다음 확정 정산의 증빙 */
-  evidenceType?: SettlementEvidenceType | null;
+  evidenceType: SettlementEvidenceType | null;
 }
 
 /** back-end CreatorTaxType(12-10 2-1) */
@@ -137,7 +139,7 @@ export type CreatorTaxType =
   "GENERAL" | "SIMPLIFIED_INVOICE" | "SIMPLIFIED_RECEIPT";
 
 /** back-end CreatorTaxTypeStatus */
-export type CreatorTaxTypeStatus = "PENDING" | "VERIFIED" | "REJECTED";
+export type CreatorTaxTypeStatus = "PENDING" | "VERIFIED";
 
 /** back-end SettlementEvidenceType — 정산 확정일 스냅샷 */
 export type SettlementEvidenceType =
@@ -217,20 +219,20 @@ export interface AdminCreatorWithdrawalReview {
   requestId: number;
   requestedAt: string;
   elapsedDays: number;
-  /** 승인 기한 안내(신청일 + 5영업일 · LocalDate) */
-  dueDate: string | null;
   reasonText: string | null;
   conditions: AdminCreatorConditions | null;
-  /** 내지 않은 현금영수증 — 서버가 아직 내리지 않는다(AF-58). 없거나 0건이면 화면에도 없다 */
-  pendingCashReceipt?: PendingCashReceipt | null;
+  /** 승인 기한(신청일 + 3영업일) */
+  dueAt: string;
+  /** 내지 않은 현금영수증 — 0건이면 화면에 없다 */
+  cashReceipts: PendingCashReceipt;
 }
 
-/** 서버에 생기면 이름을 서버 값으로 맞춘다(AF-58) */
 export interface PendingCashReceipt {
   count: number;
-  /** 가장 이른 제출 기한 */
-  dueAt: string;
-  settlementId: number;
+  /** 가장 이른 제출 기한(KST 날짜) */
+  earliestDueDate: string | null;
+  overdue: boolean;
+  settlementId: number | null;
 }
 
 export interface AdminCreatorHistoryItem {
@@ -249,6 +251,8 @@ export interface AdminCreatorHistoryItem {
 }
 
 export interface AdminCreatorRail {
+  /** 할 일 — 1건 이상인 것만 */
+  todos: Array<AdminMemberTodo>;
   currentStatus: AdminCreatorCurrentStatus;
   operatorChannelThreadId: number | null;
   openAdjustments: Array<AdminCreatorOpenAdjustment>;
@@ -258,6 +262,7 @@ export interface AdminCreatorRail {
 }
 
 export interface AdminCreatorDetail {
+  retention: MemberRetention | null;
   creatorId: number;
   memberNo: string;
   status: CreatorStatus;
@@ -287,7 +292,7 @@ export interface AdminCreatorOverview {
     groupBuyPostCount: number;
     reviewRejectCount: number;
     /**
-     * 【호환 · 1릴리스 뒤 제거】 exposureSuspendedCount와 같은 값(서버 deprecated) — 새 필드가 없는 옛 응답일 때만 읽는다
+     * exposureSuspendedCount와 같은 값(서버 deprecated)
      */
     hiddenCount?: number;
     generalPostCount: number;
@@ -337,8 +342,6 @@ export interface AdminCreatorContractRow {
   fixedFeeTriggerLabel: string | null;
   /** 지급 시점 도래 시각(사실) — 미도래면 null */
   fixedFeeTriggerReachedAt: string | null;
-  /** 브랜드 지급 기록(자기 신고) — 플랫폼은 보증하지 않는다 */
-  fixedFeePaidAt: string | null;
 }
 
 export interface AdminCreatorContractPage {

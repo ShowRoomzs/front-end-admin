@@ -1,20 +1,18 @@
 import { apiInstance } from "@/common/lib/apiInstance";
-import type { PageResponse } from "@/common/types/page";
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
 import type {
   AdminContractApproveRequest,
+  AdminContractBoard,
+  AdminContractBoardParams,
   AdminContractCancelRequest,
   AdminContractConsentCardRequest,
   AdminContractConsentCardResponse,
   AdminContractDetail,
   AdminContractDownloadResponse,
-  AdminContractListItem,
-  AdminContractListParams,
   AdminContractPresignResponse,
   AdminContractProcessResponse,
   AdminContractRejectRequest,
   AdminContractSignatureRequest,
-  AdminContractSummary,
   AdminContractTerminateRequest,
   AdminContractTerminationRejectRequest,
   ContractDocumentType,
@@ -22,24 +20,15 @@ import type {
 
 /*
   어드민 계약 API — 백엔드 origin/main `AdminContractController`와 1:1.
-  1021 기-05 · 06 · 07(해지 · 공구 생성 · 취소 동의 카드 · 서명 기한 제안값)까지 개발 서버에 배포됐다
-  (백엔드 58 · 2026-11-03 확인) — DEV 목업 없이 늘 실호출한다.
 */
 
 const BASE = "/admin/contracts";
 
 export const adminContractService = {
-  getList: async (params: AdminContractListParams) => {
-    const { data } = await apiInstance.get<PageResponse<AdminContractListItem>>(
-      BASE,
+  getBoard: async (params: AdminContractBoardParams) => {
+    const { data } = await apiInstance.get<AdminContractBoard>(
+      `${BASE}/board`,
       { params: paramsToSearchParams(params) }
-    );
-    return data;
-  },
-
-  getSummary: async () => {
-    const { data } = await apiInstance.get<AdminContractSummary>(
-      `${BASE}/summary`
     );
     return data;
   },

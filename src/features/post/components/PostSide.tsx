@@ -1,4 +1,4 @@
-import { DueLabel } from "@/common/components/Panel/DueText";
+import { DueText } from "@/common/components/Panel/DueText";
 import {
   KvList,
   KvRow,
@@ -10,13 +10,7 @@ import {
   PANEL_BTN,
   PANEL_BTN_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
-import { useBusinessHolidays, useFormatDue } from "@/common/hooks/useDue";
-import {
-  describeDueDate,
-  formatEventTime,
-  getBusinessDueDate,
-  type DueInfo,
-} from "@/common/utils/dueText";
+import { formatEventTime } from "@/common/utils/dueText";
 import { formatDateOnly, formatDateTimeShort } from "@/common/utils/formatDate";
 import PostActionDialog, {
   type PostActionKind,
@@ -24,7 +18,6 @@ import PostActionDialog, {
 import PostHistoryDialog from "@/features/post/components/PostHistoryDialog";
 import {
   DELETE_REASON_LABEL,
-  REVIEW_BUSINESS_DAYS,
   STATUS_LABEL,
 } from "@/features/post/constants/params";
 import { useRestorePost } from "@/features/post/hooks/useRestorePost";
@@ -91,37 +84,23 @@ function ReasonCounts(props: { reports: Array<AdminPostReport> }) {
   ));
 }
 
-/** 신고 기한 — 서버가 주지 않아 첫 신고 때부터 3영업일을 센다(AJ-15) */
-function useDue(post: AdminPostDetail): DueInfo | null {
-  const holidays = useBusinessHolidays();
-  const formatDue = useFormatDue();
-  if (post.monitoringStatus === "UNDER_REVIEW") {
-    const dueAt = post.appeal?.reviewDueAt;
-    return dueAt ? formatDue(dueAt, "business") : null;
-  }
-  const from = post.reports?.firstPendingAt;
-  if (post.monitoringStatus !== "REPORTED" || !from) return null;
-  return describeDueDate(
-    getBusinessDueDate(from, REVIEW_BUSINESS_DAYS, holidays),
-    "business",
-    holidays
-  );
-}
-
 /** 시안 11 오른쪽 — 신고 · 이의 신청 · 처리 결과와 버튼. 게시물이 바뀌면 `key`로 새로 그린다 */
 export default function PostSide(props: {
   post: AdminPostDetail;
   /** 「신고 · 이의 신청」 탭 — 원문을 보여 주고 처리한다. 「전체」는 요약만 */
   isTaskView: boolean;
+  /** 신고 · 이의 신청을 처리할 기한 */
+  dueAt: string | null;
   onShowTask: () => void;
   /** 처리했거나 이미 처리된 게시물 — 다음 게시물을 연다 */
   onDone: (postId: number) => void;
 }) {
-  const { post, isTaskView, onShowTask, onDone } = props;
+  const { post, isTaskView, dueAt, onShowTask, onDone } = props;
   const [dialog, setDialog] = useState<PostActionKind | "history" | null>(null);
   const restore = useRestorePost(post.postId);
-  const due = useDue(post);
   const { monitoringStatus: status, appeal, author, metrics } = post;
+  const hiddenAt = post.groupBuy?.hidden?.hiddenAt;
+  const lastEditedAt = post.groupBuy?.lastEditedAt;
   const isTask = status === "REPORTED" || status === "UNDER_REVIEW";
   const suspension = getSuspension(post);
   const reports = post.reports?.items ?? [];
@@ -140,17 +119,19 @@ export default function PostSide(props: {
             {status === "REPORTED" ? reportTitle : STATUS_LABEL[status]}
           </h2>
           <span className="shrink-0 text-[13px] tabular-nums text-sz-n-900">
-            {isTask
-              ? due && <DueLabel due={due} />
-              : hasHistory && (
-                  <button
-                    type="button"
-                    className={LINK_CLASS}
-                    onClick={() => setDialog("history")}
-                  >
-                    처리 기록 보기
-                  </button>
-                )}
+            {isTask ? (
+              <DueText dueAt={dueAt} unit="business" />
+            ) : (
+              hasHistory && (
+                <button
+                  type="button"
+                  className={LINK_CLASS}
+                  onClick={() => setDialog("history")}
+                >
+                  처리 기록 보기
+                </button>
+              )
+            )}
           </span>
         </div>
 
@@ -233,10 +214,13 @@ export default function PostSide(props: {
                 {formatEventTime(suspension.appealDeadline).slice(0, -6)}까지
               </KvRow>
             )}
-            {post.groupBuy?.editedAfterHideAt && (
+            {hiddenAt && lastEditedAt && lastEditedAt > hiddenAt && (
               <KvRow label="인플루언서 수정">
-                {formatEventTime(post.groupBuy.editedAfterHideAt)} ·{" "}
-                <PanelLink to="/group-buy" isNewTab>
+                {formatEventTime(lastEditedAt)} ·{" "}
+                <PanelLink
+                  to={`/group-buy/${post.groupBuy?.groupBuyId}`}
+                  isNewTab
+                >
                   공구 관리에서 보기
                 </PanelLink>
               </KvRow>
@@ -276,12 +260,12 @@ export default function PostSide(props: {
                   to={`/group-buy/${post.groupBuy.groupBuyId}`}
                   isNewTab
                 >
-                  {post.groupBuy.groupBuyName}
+                  {post.groupBuy.title}
                 </PanelLink>
               </KvRow>
               <KvRow label="브랜드">
                 <PanelLink
-                  to={`/market/list/${post.groupBuy.brandId}`}
+                  to={`/market/list/${post.groupBuy.marketId}`}
                   isNewTab
                 >
                   {post.groupBuy.brandName}
@@ -336,6 +320,7 @@ export default function PostSide(props: {
           <button
             type="button"
             className={PANEL_BTN_PRIMARY}
+            disabled={post.groupBuy !== null && !post.groupBuy.hideable}
             onClick={() =>
               setDialog(status === "REPORTED" ? "suspend" : "approve")
             }
@@ -344,7 +329,7 @@ export default function PostSide(props: {
           </button>
         </PanelActions>
       )}
-      {status === "PUBLISHED" && (
+      {status === "PUBLISHED" && (!post.groupBuy || post.groupBuy.hideable) && (
         <PanelActions>
           <button
             type="button"

@@ -21,6 +21,7 @@ const EVENT_LABEL: Record<string, string> = {
   OPENED: "판매 시작",
   POST_EDITED: "게시물 본문 수정",
   POST_HIDDEN: "게시물 노출 중지",
+  POST_HIDE_KEPT: "게시물 노출 중지 유지",
   POST_UNHIDDEN: "게시물 다시 노출",
   EXTENSION_EXPIRED: "기간 연장 요청 만료",
   EARLY_CLOSE_REJECTED: "조기 마감 요청 반려",

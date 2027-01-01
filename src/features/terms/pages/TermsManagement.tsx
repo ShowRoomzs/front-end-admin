@@ -8,7 +8,6 @@ import {
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import { useUnsavedText } from "@/common/hooks/useUnsavedText";
 import toast from "@/common/lib/toast";
-import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
 import {
   TERMS_HEADER_BUTTON_CLASS,
   TermsBody,
@@ -30,7 +29,6 @@ import TermsRegisterForm, {
 } from "@/features/terms/components/TermsEditor/TermsRegisterForm";
 import TermsVersions from "@/features/terms/components/TermsVersions/TermsVersions";
 import {
-  isSplitConsentServer,
   needsReason,
   toDocumentRows,
   type TermsDocumentRow,
@@ -41,7 +39,6 @@ import {
   useGetTermsList,
   useGetTermsVersion,
   usePreviewTermsContent,
-  useRegisterTermsDocument,
   useRegisterTermsVersion,
 } from "@/features/terms/hooks/useTermsQueries";
 import type { TermsDraft } from "@/features/terms/types/draft";
@@ -54,6 +51,7 @@ import {
 import { diffTerms } from "@/features/terms/utils/termsDiff";
 import { toTermsLines, toViewHtml } from "@/features/terms/utils/termsHtml";
 import {
+  activeVersions,
   nextVersionNumber,
   versionError,
 } from "@/features/terms/utils/termsVersion";
@@ -161,7 +159,6 @@ export default function TermsManagement() {
             }
             versionParam={Number(searchParams.get("ver"))}
             draft={drafts[row.id]}
-            canWriteReason={!!list.data && isSplitConsentServer(list.data)}
             onDraftChange={(draft) => setDraft(row.id, draft)}
             onSelectVersion={(versionId) => select(row.id, versionId)}
           />
@@ -177,7 +174,6 @@ function DocumentPane(props: {
   detail: TermsDocumentDetail | undefined;
   versionParam: number;
   draft: TermsDraft | undefined;
-  canWriteReason: boolean;
   onDraftChange: (draft: TermsDraft | null) => void;
   onSelectVersion: (versionId?: number) => void;
 }) {
@@ -190,7 +186,6 @@ function DocumentPane(props: {
         row={row}
         versions={versions}
         draft={draft}
-        canWriteReason={props.canWriteReason}
         onChange={onDraftChange}
         onRegistered={() => {
           onDraftChange(null);
@@ -202,10 +197,8 @@ function DocumentPane(props: {
   return (
     <VersionPane
       row={row}
-      versions={versions}
-      canRegister={
-        !row.isRegisterBlocked && (detail?.canRegisterNewVersion ?? true)
-      }
+      versions={activeVersions(versions)}
+      canRegister={detail?.canRegisterNewVersion ?? false}
       versionParam={props.versionParam}
       onSelectVersion={onSelectVersion}
       onStart={() =>
@@ -268,7 +261,6 @@ function VersionPane(props: {
       type="button"
       className={PANEL_BTN_PRIMARY}
       disabled={!canRegister}
-      title={canRegister ? undefined : "준비 중"}
       onClick={onStart}
     >
       {label}
@@ -280,11 +272,7 @@ function VersionPane(props: {
       <>
         <PanelMain hasLeftLine>
           <TermsBodyHeader name={row.name} />
-          <PanelEmpty>
-            {canRegister
-              ? "등록된 버전이 없습니다"
-              : "등록된 버전이 없습니다. 이 문서의 등록은 준비 중입니다."}
-          </PanelEmpty>
+          <PanelEmpty>등록된 버전이 없습니다</PanelEmpty>
         </PanelMain>
         <PanelSide>
           <div className="flex-1" />
@@ -327,8 +315,6 @@ function VersionPane(props: {
             <button
               type="button"
               className={PANEL_BTN}
-              disabled={!DEV_MOCK_ENABLED}
-              title={DEV_MOCK_ENABLED ? undefined : "준비 중"}
               onClick={() => setIsCanceling(true)}
             >
               등록 취소
@@ -337,7 +323,7 @@ function VersionPane(props: {
           {registerButton("새 버전 등록")}
         </PanelActions>
       </PanelSide>
-      {isCanceling && (
+      {isCanceling && documentId !== undefined && (
         <CancelRegistrationDialog
           name={row.name}
           target={row.target}
@@ -346,12 +332,15 @@ function VersionPane(props: {
           isSubmitting={cancel.isPending}
           onClose={() => setIsCanceling(false)}
           onConfirm={() =>
-            cancel.mutate(undefined, {
-              onSuccess: () => {
-                setIsCanceling(false);
-                toast.success("등록을 취소했습니다");
-              },
-            })
+            cancel.mutate(
+              { documentId, versionId: selected.versionId },
+              {
+                onSuccess: () => {
+                  setIsCanceling(false);
+                  toast.success("등록을 취소했습니다");
+                },
+              }
+            )
           }
         />
       )}
@@ -383,14 +372,12 @@ function DraftPane(props: {
   row: TermsDocumentRow;
   versions: TermsDocumentDetail["versions"];
   draft: TermsDraft;
-  /** 서버가 개정 사유를 받는가 */
-  canWriteReason: boolean;
   onChange: (draft: TermsDraft | null) => void;
   onRegistered: () => void;
 }) {
-  const { row, versions, draft, canWriteReason, onChange, onRegistered } =
-    props;
-  const isRevision = versions.length > 0;
+  const { row, versions, draft, onChange, onRegistered } = props;
+  const active = activeVersions(versions);
+  const isRevision = active.length > 0;
   const hasReason = isRevision && needsReason(row);
   const revisionReason = draft.revisionReason.trim();
   const [tab, setTab] = useState<"body" | "diff">("diff");
@@ -398,12 +385,10 @@ function DraftPane(props: {
 
   const before = useGetTermsVersion(
     row.item?.documentId,
-    versions[0]?.versionId
+    active.at(0)?.versionId
   );
   const preview = usePreviewTermsContent();
-  const registerDocument = useRegisterTermsDocument();
   const registerVersion = useRegisterTermsVersion();
-  const isSubmitting = registerDocument.isPending || registerVersion.isPending;
 
   // 글자를 칠 때마다 긴 본문을 다시 비교하느라 입력이 밀리지 않게 한 박자 늦춘다
   const deferredHtml = useDeferredValue(draft.html);
@@ -435,7 +420,7 @@ function DraftPane(props: {
     draft.html !== "" &&
     draft.effectiveDate !== "" &&
     dateIssue === null &&
-    !(hasReason && canWriteReason && revisionReason === "") &&
+    !(hasReason && revisionReason === "") &&
     draft.versionNumber !== "" &&
     versionError(draft.versionNumber, versions) === null;
 
@@ -461,34 +446,22 @@ function DraftPane(props: {
   };
 
   const handleRegister = async () => {
-    const common = { effectiveDate: draft.effectiveDate, content: draft.html };
+    if (!row.item) return;
     try {
-      if (row.item) {
-        await registerVersion.mutateAsync({
-          documentId: row.item.documentId,
-          data: {
-            ...common,
-            versionNumber: draft.versionNumber,
-            unfavorableChange: draft.isUnfavorable,
-            // 받지 않는 서버는 칸이 잠겨 있어 보낼 글이 없다
-            ...(hasReason && canWriteReason ? { revisionReason } : {}),
-          },
-        });
-      } else {
-        await registerDocument.mutateAsync({
-          ...common,
-          name: row.name,
-          type: row.type,
-          target: row.target,
-        });
-      }
+      await registerVersion.mutateAsync({
+        documentId: row.item.documentId,
+        data: {
+          versionNumber: draft.versionNumber,
+          effectiveDate: draft.effectiveDate,
+          content: draft.html,
+          ...(isRevision ? { unfavorableChange: draft.isUnfavorable } : {}),
+          ...(hasReason ? { revisionReason } : {}),
+        },
+      });
     } catch {
       return; // 창과 쓰던 글을 그대로 둔다. 이유는 공용 알림이 띄운다
     }
-    // 서버는 소비자에게만 알린다(AJ-7)
-    const isNotified =
-      isRevision && (row.target === "USER" || row.target === "ALL");
-    toast.success(isNotified ? "등록하고 알림을 보냈습니다" : "등록했습니다");
+    toast.success(isRevision ? "등록하고 알림을 보냈습니다" : "등록했습니다");
     onRegistered();
   };
 
@@ -534,7 +507,6 @@ function DraftPane(props: {
           draft={draft}
           versions={versions}
           hasReason={hasReason}
-          canWriteReason={canWriteReason}
           dateIssue={dateIssue}
           onChange={patch}
           onFixDate={() =>
@@ -565,7 +537,7 @@ function DraftPane(props: {
           target={row.target}
           draft={draft}
           isRevision={isRevision}
-          isSubmitting={isSubmitting}
+          isSubmitting={registerVersion.isPending}
           onClose={() => setDialog(null)}
           onConfirm={handleRegister}
         />

@@ -37,15 +37,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-/** 운영자가 읽은 글이 그대로인지 — 소비자가 고친 시각을 서버가 주지 않아(AJ-29) 글과 사진으로 견준다 */
-function readKey(inquiry: InquiryDetail) {
-  return JSON.stringify(
-    inquiry.thread
-      .filter((message) => message.role === "USER")
-      .map((message) => [message.content, message.imageUrls])
-  );
-}
-
 /** 시안 06 가운데 — 문의와 답변 칸. 문의가 바뀌면 `key`로 새로 그린다 */
 export default function InquiryPane(props: {
   inquiry: InquiryDetail;
@@ -63,12 +54,12 @@ export default function InquiryPane(props: {
   const { mutate: register, isPending } = useRegisterAnswer();
   const draft = useDraftText(`inquiry:${inquiryId}`);
 
-  const [seen, setSeen] = useState(() => readKey(inquiry));
+  const [seen, setSeen] = useState(inquiry.versionAt);
   const [isEditedShown, setIsEditedShown] = useState(false);
   const [dialog, setDialog] = useState<"answer" | "brand" | null>(null);
 
   const isWaiting = inquiry.status === "WAITING";
-  const isEdited = isWaiting && (isEditedShown || readKey(inquiry) !== seen);
+  const isEdited = isWaiting && (isEditedShown || inquiry.versionAt !== seen);
   const canAnswer = draft.text.trim() !== "";
 
   const handleGone = () => {
@@ -84,6 +75,13 @@ export default function InquiryPane(props: {
     toast.info(`${operatorName ?? "다른"} 운영자가 먼저 답변했습니다.`);
   };
 
+  /** 읽은 뒤에 소비자가 고쳤다 — 고친 글을 읽고 다시 누르게 한다 */
+  const showEdited = (versionAt: string) => {
+    setSeen(versionAt);
+    setIsEditedShown(true);
+    setDialog(null);
+  };
+
   const handleAnswerClick = async () => {
     const result = await refetch();
     if (getApiError(result.error).status === 404) {
@@ -96,9 +94,8 @@ export default function InquiryPane(props: {
       handleAlreadyAnswered(latest.operatorName);
       return;
     }
-    if (readKey(latest) !== seen) {
-      setSeen(readKey(latest));
-      setIsEditedShown(true);
+    if (latest.versionAt !== seen) {
+      showEdited(latest.versionAt);
       return;
     }
     setDialog("answer");
@@ -106,7 +103,7 @@ export default function InquiryPane(props: {
 
   const handleRegister = () =>
     register(
-      { inquiryId, content: draft.text.trim() },
+      { inquiryId, content: draft.text.trim(), readVersionAt: seen },
       {
         onSuccess: () => {
           draft.clear();
@@ -123,6 +120,11 @@ export default function InquiryPane(props: {
             setDialog(null);
             const { data } = await refetch();
             handleAlreadyAnswered(data?.operatorName ?? null);
+            return;
+          }
+          if (code === "INQUIRY_CONTENT_CHANGED") {
+            const { data } = await refetch();
+            showEdited(data?.versionAt ?? seen);
             return;
           }
           toast.error("답변을 등록하지 못했습니다.", {

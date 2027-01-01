@@ -7,6 +7,7 @@ const ALREADY_HANDLED = new Set([
   "POST_REPORT_NOTHING_TO_CLOSE",
   "POST_SUSPENSION_NOT_CANCELABLE",
   "POST_APPEAL_ALREADY_REVIEWED",
+  "GROUP_BUY_POST_ALREADY_HIDDEN",
 ]);
 
 /** 실패를 알린다. 이미 처리된 게시물이면 true — 창을 닫고 다음으로 간다 */

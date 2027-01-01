@@ -18,7 +18,7 @@ import type {
   AdminOrderItem,
 } from "@/features/order/types";
 import { formatMonthDay } from "@/features/order/utils/format";
-import { deliveryFeeOf, orderSteps } from "@/features/order/utils/view";
+import { orderSteps } from "@/features/order/utils/view";
 
 /** 상품 옆에 적는 상태 — 취소 · 반품된 것과 진행 중인 반품·교환만 */
 function itemNote(item: AdminOrderItem, group: AdminOrderGroupDetail) {
@@ -61,7 +61,15 @@ function ShippingInfo(props: { group: AdminOrderGroupDetail }) {
         </KvRow>
       )}
       <KvRow label="송장">
-        {shipping.trackingNumber ? (
+        {group.shipments.length > 1 ? (
+          group.shipments.map((row) => (
+            <span key={row.shipmentId} className="block">
+              {row.carrierLabel} {row.trackingNumber}
+              <CopyButton text={row.trackingNumber} />
+              <Note>{row.statusLabel}</Note>
+            </span>
+          ))
+        ) : shipping.trackingNumber ? (
           <>
             {shipping.carrierLabel} {shipping.trackingNumber}
             <CopyButton text={shipping.trackingNumber} />
@@ -70,6 +78,12 @@ function ShippingInfo(props: { group: AdminOrderGroupDetail }) {
           "아직 등록되지 않음"
         )}
       </KvRow>
+      {group.shippedItemCount > 0 &&
+        group.shippedItemCount < group.itemCount && (
+          <KvRow label="보낸 상품">
+            {group.itemCount}개 중 {group.shippedItemCount}개
+          </KvRow>
+        )}
       {shipping.trackingNumber && (
         <KvRow label="마지막 기록">
           {shipping.lastTrackingAt
@@ -172,7 +186,7 @@ export function OrderGroupSection(props: {
           amount: item.price * item.quantity,
           note: itemNote(item, group),
         }))}
-        deliveryFee={deliveryFeeOf(detail, group)}
+        deliveryFee={group.deliveryFee}
       />
       <h3 className="mb-1.5 mt-5 text-[13px] font-semibold leading-6">배송</h3>
       <ShippingInfo group={group} />

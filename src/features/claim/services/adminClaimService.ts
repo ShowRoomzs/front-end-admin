@@ -1,5 +1,5 @@
 import { apiInstance } from "@/common/lib/apiInstance";
-import type { PageResponse } from "@/common/types/page";
+import type { PageParams, PageResponse } from "@/common/types/page";
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
 import type {
   ClaimActionRequest,
@@ -9,6 +9,8 @@ import type {
   ClaimListItem,
   ClaimListQuery,
   ClaimSummary,
+  ClaimSummaryQuery,
+  ClaimTask,
 } from "@/features/claim/types";
 
 const BASE = "/admin/claims";
@@ -23,12 +25,24 @@ export const adminClaimService = {
     return data;
   },
 
-  /** KPI · 탭 · 유형 건수 · 반려 이의 건수(사이드바 배지) */
-  getSummary: async () => {
+  /** 칸마다의 건수 */
+  getSummary: async (query: ClaimSummaryQuery) => {
     const { data } = await apiInstance.get<ClaimSummary>(`${BASE}/summary`, {
-      // 왼쪽 메뉴 숫자라 어느 화면에서든 부른다
-      suppressErrorToast: true,
+      params: paramsToSearchParams(query),
     });
+    return data;
+  },
+
+  /** 처리할 일 — 기한 가까운 순 */
+  getTodos: async (params: PageParams) => {
+    const { data } = await apiInstance.get<PageResponse<ClaimTask>>(
+      `${BASE}/todo`,
+      {
+        params: paramsToSearchParams(params),
+        // 왼쪽 메뉴 숫자라 어느 화면에서든 부른다
+        suppressErrorToast: true,
+      }
+    );
     return data;
   },
 

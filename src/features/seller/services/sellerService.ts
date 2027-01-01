@@ -32,6 +32,8 @@ export interface SellerRegistrationInfo {
   status: SellerRegistrationStatus;
   rejectionReason: string | null;
   createdAt: string;
+  /** 검토 기한(신청 + 3영업일 23:59:59). 처리한 신청은 null */
+  dueAt: string | null;
   businessType: string | null;
   /** 반려 시 단방향 해시값으로 대체된다 */
   businessNumber: string | null;
@@ -127,6 +129,8 @@ export interface SellerRegistrationDetailInfo {
   bankBookImageUrl: string | null;
 
   applicationDate: string | null;
+  /** 검토 기한. 처리한 신청은 null */
+  dueAt: string | null;
   processedDate: string | null;
   /** 승인/반려를 처리한 운영자 로그인 아이디(이메일) — 심사 대기 시 null */
   processorLoginId: string | null;

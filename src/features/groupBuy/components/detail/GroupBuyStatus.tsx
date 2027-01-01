@@ -1,4 +1,4 @@
-import { DueLabel } from "@/common/components/Panel/DueText";
+import { DueText } from "@/common/components/Panel/DueText";
 import {
   KvList,
   KvRow,
@@ -6,13 +6,11 @@ import {
 } from "@/common/components/Panel/PanelSide";
 import { PANEL_BTN, PANEL_BTN_SM } from "@/common/components/Panel/panelStyle";
 import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
-import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { formatFileSize } from "@/common/utils/formatFileSize";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import FileRow from "@/features/contract/components/shared/FileRow";
 import { labelOf } from "@/features/contract/constants/labels";
 import { CONTRACT_LIST_PATH } from "@/features/contract/constants/params";
-import type { AdminContractDetail } from "@/features/contract/types";
 import { monthDayTime } from "@/features/contract/utils/datetime";
 import { formatKRW } from "@/features/contract/utils/format";
 import { joinDot } from "@/features/contract/utils/view";
@@ -27,12 +25,12 @@ import {
 import {
   ACTOR_LABEL,
   count,
-  isEditedAfterHidden,
   orderCount,
   salesAmount,
   settlementTransferred,
   TASK_LABEL,
-  taskDue,
+  taskDueAt,
+  taskDueUnit,
   taskOf,
   type Detail,
 } from "@/features/groupBuy/utils/view";
@@ -55,11 +53,13 @@ const Note = (props: { children: ReactNode }) => (
 
 const orDash = (text: string | null | undefined) => text || "–";
 
-function TaskDueLabel({ detail }: DetailProps) {
-  const holidays = useBusinessHolidays();
-  const due = taskDue(detail, holidays);
-  return due && <DueLabel due={due.info} />;
-}
+const TaskDueLabel = ({ detail }: DetailProps) => (
+  <DueText
+    dueAt={taskDueAt(detail)}
+    unit={taskDueUnit(taskOf(detail))}
+    isFull
+  />
+);
 
 const PairThreadRow = ({ detail }: DetailProps) =>
   detail.brand.pairThreadId !== null && (
@@ -100,13 +100,17 @@ function RequestStatus({ detail }: DetailProps) {
   const since = joinDot(
     basis?.ordersSinceRequest != null &&
       `주문 ${count(basis.ordersSinceRequest)}건`,
-    basis?.inquiries?.total != null && `문의 ${count(basis.inquiries.total)}건`,
+    isSuspend &&
+      basis?.productInquiries &&
+      `상품 문의 ${count(basis.productInquiries.count)}건`,
     basis?.soldOutInquiriesSinceRequest != null &&
       `재입고 문의 ${count(basis.soldOutInquiriesSinceRequest)}건`
   );
   return (
     <PanelSection title="지금">
-      <NowTitle>{TASK_LABEL[request.type]}</NowTitle>
+      <NowTitle>
+        {TASK_LABEL[isSuspend ? "SUSPEND_REQUEST" : "EARLY_CLOSE_REQUEST"]}
+      </NowTitle>
       <KvList labelWidth={116}>
         <KvRow label="사유">{request.reasonLabel ?? request.reasonCode}</KvRow>
         <KvRow label="설명">{orDash(request.memo)}</KvRow>
@@ -128,18 +132,17 @@ function RequestStatus({ detail }: DetailProps) {
 
 /** 게시물 노출 중지 — 인플루언서가 고쳤으면 「지금」 할 일이 된다 */
 function HiddenStatus({ detail }: DetailProps) {
-  const { hidden, lastEditedAt } = detail.post;
+  const { hidden } = detail.post;
   if (!hidden) return null;
-  const isEdited = isEditedAfterHidden(detail);
-  const isTask = taskOf(detail) === "POST_EDITED";
+  const isTask = taskOf(detail) === "POST_FIX_REVIEW";
   return (
     <PanelSection title={isTask ? "지금" : "게시물 노출 중지"}>
-      {isTask && <NowTitle>{TASK_LABEL.POST_EDITED}</NowTitle>}
+      {isTask && <NowTitle>{TASK_LABEL.POST_FIX_REVIEW}</NowTitle>}
       <KvList labelWidth={116}>
         {isTask && (
           <>
             <KvRow label="수정">
-              {joinDot("인플루언서", monthDayTime(lastEditedAt))}
+              {joinDot("인플루언서", monthDayTime(hidden.fixedAt))}
             </KvRow>
             <KvRow label="처리 기한">
               <TaskDueLabel detail={detail} />
@@ -162,7 +165,7 @@ function HiddenStatus({ detail }: DetailProps) {
         )}
         {!isTask && (
           <KvRow label="인플루언서 수정">
-            {isEdited ? monthDayTime(lastEditedAt) : "아직 없음"}
+            {hidden.fixedAt ? monthDayTime(hidden.fixedAt) : "아직 없음"}
           </KvRow>
         )}
       </KvList>
@@ -288,13 +291,10 @@ function ExtensionStatus({ detail }: DetailProps) {
   );
 }
 
-/** 해지는 계약 관리에서만 처리한다. 요청 내용은 계약 상세에서 가져온다(AG-12) */
-function TerminationRequest(
-  props: DetailProps & { contract: AdminContractDetail | undefined }
-) {
-  const { detail, contract } = props;
-  const request = contract?.terminationRequest;
-  if (!request) return null;
+/** 해지는 계약 관리에서만 처리한다 */
+function TerminationRequest({ detail }: DetailProps) {
+  const request = detail.contractTermination;
+  if (request?.status !== "PENDING") return null;
   return (
     <PanelSection title="계약 해지 요청">
       <KvList labelWidth={116}>
@@ -302,9 +302,12 @@ function TerminationRequest(
         {request.memo && <KvRow label="설명">{request.memo}</KvRow>}
         <KvRow label="요청">
           {joinDot(
-            ACTOR_LABEL[request.requesterType],
+            request.requesterType && ACTOR_LABEL[request.requesterType],
             monthDayTime(request.requestedAt)
           )}
+        </KvRow>
+        <KvRow label="처리 기한">
+          <DueText dueAt={request.dueAt} unit="business" isFull />
         </KvRow>
       </KvList>
       <Note>
@@ -520,32 +523,25 @@ function SuspendedStatus({ detail }: DetailProps) {
   );
 }
 
-function TerminatedStatus(
-  props: DetailProps & { contract: AdminContractDetail | undefined }
-) {
-  const { detail, contract } = props;
-  const termination = contract?.termination;
+function TerminatedStatus({ detail }: DetailProps) {
+  const termination = detail.contractTermination;
   return (
     <PanelSection title="해지 내용">
       <KvList labelWidth={116}>
         <KvRow label="사유">{orDash(termination?.reasonLabel)}</KvRow>
-        {termination?.explanation && (
-          <KvRow label="보낸 설명">{termination.explanation}</KvRow>
-        )}
-        {contract && (
-          <KvRow label="요청">
-            {termination?.requesterType
-              ? joinDot(
-                  ACTOR_LABEL[termination.requesterType],
-                  termination.requesterName
-                )
-              : "운영자 결정"}
-          </KvRow>
-        )}
+        {termination?.memo && <KvRow label="설명">{termination.memo}</KvRow>}
+        <KvRow label="요청">
+          {termination?.requesterType
+            ? joinDot(
+                ACTOR_LABEL[termination.requesterType],
+                monthDayTime(termination.requestedAt)
+              )
+            : "운영자 결정"}
+        </KvRow>
         <KvRow label="처리">
           {joinDot(
-            monthDayTime(termination?.terminatedAt ?? detail.groupBuy.endedAt),
-            termination?.operatorName
+            monthDayTime(detail.groupBuy.endedAt),
+            termination?.processedByName
           )}
         </KvRow>
       </KvList>
@@ -555,13 +551,9 @@ function TerminatedStatus(
 
 /** 오른쪽 칸 위쪽 — 지금 할 일과 이 공구가 놓인 상태 */
 export default function GroupBuyStatus(
-  props: DetailProps & {
-    /** 해지 요청 · 해지 결과를 읽을 계약(시작 전 · 해지일 때만) */
-    contract: AdminContractDetail | undefined;
-    onOpenAttachment: (attachmentId: number) => void;
-  }
+  props: DetailProps & { onOpenAttachment: (attachmentId: number) => void }
 ) {
-  const { detail, contract, onOpenAttachment } = props;
+  const { detail, onOpenAttachment } = props;
   const { status } = detail.groupBuy;
 
   if (status === "ENDED" || status === "SETTLED") {
@@ -569,7 +561,7 @@ export default function GroupBuyStatus(
   }
   if (status === "SUSPENDED") return <SuspendedStatus detail={detail} />;
   if (status === "TERMINATED") {
-    return <TerminatedStatus detail={detail} contract={contract} />;
+    return <TerminatedStatus detail={detail} />;
   }
   return (
     <>
@@ -578,7 +570,7 @@ export default function GroupBuyStatus(
       <NoticeStatus detail={detail} onOpenAttachment={onOpenAttachment} />
       <HiddenStatus detail={detail} />
       <ExtensionStatus detail={detail} />
-      <TerminationRequest detail={detail} contract={contract} />
+      <TerminationRequest detail={detail} />
       <RejectionStatus detail={detail} />
       <Readiness detail={detail} />
     </>

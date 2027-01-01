@@ -35,10 +35,31 @@ export function formatPostedAt(post: AdminPostDetail): string {
 export const formatHandled = (at: string | null, by: string | null) =>
   [formatEventTime(at), by].filter(Boolean).join(" · ");
 
-/** 진행 중인 노출 중지, 없으면 가장 최근 것 */
+/** 진행 중인 노출 중지, 없으면 가장 최근 것. 공구 게시물은 공구 쪽 기록으로 본다 */
 export function getSuspension(
   post: AdminPostDetail
-): AdminPostSuspension | null {
+): Pick<
+  AdminPostSuspension,
+  | "reasonLabel"
+  | "policyRef"
+  | "suspendedAt"
+  | "suspendedByName"
+  | "appealDeadline"
+  | "resolvedAt"
+  | "resolvedByName"
+> | null {
+  const hidden = post.groupBuy?.hidden;
+  if (hidden) {
+    return {
+      reasonLabel: hidden.reasonLabel,
+      policyRef: null,
+      suspendedAt: hidden.hiddenAt,
+      suspendedByName: hidden.hiddenByName,
+      appealDeadline: null,
+      resolvedAt: null,
+      resolvedByName: null,
+    };
+  }
   const list = post.suspensions ?? [];
   return list.find((item) => item.open) ?? list[0] ?? null;
 }

@@ -36,11 +36,13 @@ export type TodoMenu =
   | "TRANSACTIONS"
   | "SETTLEMENTS"
   | "CS"
-  | "POSTS";
+  | "POSTS"
+  | "PRODUCTS";
 
 /**
  * 이동 대상 — REFUND · SETTLEMENT · INQUIRY · GROUP_BUY · SELLER_APPLICATION ·
- * CREATOR_APPLICATION · TAX_DOCUMENT · QUEUE(목록 필터)
+ * CREATOR_APPLICATION · CONTRACT · CHANGE_REQUEST · BRAND · CREATOR · PRODUCT · CLAIM · POST ·
+ * PRODUCT_INQUIRY · QUEUE(목록 필터)
  */
 export type TodoTargetType =
   | "REFUND"
@@ -49,7 +51,14 @@ export type TodoTargetType =
   | "GROUP_BUY"
   | "SELLER_APPLICATION"
   | "CREATOR_APPLICATION"
-  | "TAX_DOCUMENT"
+  | "CONTRACT"
+  | "CHANGE_REQUEST"
+  | "BRAND"
+  | "CREATOR"
+  | "PRODUCT"
+  | "CLAIM"
+  | "POST"
+  | "PRODUCT_INQUIRY"
   | "QUEUE";
 
 export interface AdminHomeTarget {
@@ -75,6 +84,9 @@ export interface AdminHomeTodoRow {
   target: AdminHomeTarget;
   /** 이 행이 대표하는 건수 — 건별 행은 1 */
   count: number;
+  /** 기한 — 여러 건을 묶은 행은 그중 가장 이른 기한 */
+  dueAt: string | null;
+  overdue: boolean;
 }
 
 export interface AdminHomeTodo {
@@ -91,11 +103,14 @@ export interface AdminHomeTodo {
   rows: Array<AdminHomeTodoRow>;
 }
 
-/** 일정 옆 상태 글자(AI-19) — 서버가 아직 내려 주지 않는다 */
-export interface ScheduleStatus {
-  text: string;
-  tone?: "warn" | "danger";
-}
+export type ScheduleResult =
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "ACTION_REQUIRED"
+  | "DONE"
+  | "FAILED"
+  | "EXPIRED"
+  | "WITHDRAWN";
 
 export type ScheduleKind =
   | "GROUP_BUY_OPEN"
@@ -104,7 +119,6 @@ export type ScheduleKind =
   | "SETTLEMENT_REVIEW_DUE"
   | "ADJUSTMENT_DEADLINE"
   | "ADMIN_SUSPENSION_EXECUTE"
-  // 아래 둘은 AI-18에서 더해진다
   | "CONTRACT_SIGN_DUE"
   | "TAX_INVOICE_DUE";
 
@@ -115,20 +129,35 @@ export interface AdminHomeScheduleItem {
   title: string;
   detail: string | null;
   target: AdminHomeTarget;
-  /** AI-19 — 서버가 내려 주기 전에는 없다 */
-  status?: ScheduleStatus;
+  result: ScheduleResult | string;
+  /** 오른쪽에 적는 상태 글 */
+  resultLabel: string;
 }
 
-/** 이번 달 거래액과 최근 14일(AI-20) — 서버가 아직 내려 주지 않는다 */
-export interface HomeSales {
+/** `GET /v1/admin/home/schedule` */
+export interface AdminHomeSchedule {
+  from: string;
+  to: string;
+  items: Array<AdminHomeScheduleItem>;
+}
+
+/** 이번 달 거래액과 최근 14일 — 결제 시각 기준, 취소 포함 */
+export interface HomePaidSales {
   /** 이번 달 1일부터 지금까지 */
-  monthTotal: number;
-  /** 최근 14일 · 오래된 날부터. 마지막이 오늘(지금까지) */
+  monthAmount: number;
+  /** 오래된 날부터. 마지막이 오늘(지금까지) */
   days: Array<{ date: string; amount: number }>;
 }
 
-/** 판매 중인 공구의 판매 숫자(AI-21) — 서버가 아직 내려 주지 않는다 */
-export interface OnSaleCounts {
+/** 판매 중인 공구 한 줄 */
+export interface HomeSellingGroupBuy {
+  groupBuyId: number;
+  title: string;
+  brandName: string;
+  showroomName: string;
+  startAt: string;
+  endAt: string;
+  /** 취소한 것은 빠진다 */
   soldQuantity: number;
   minQuantity: number;
   todayOrders: number;
@@ -161,6 +190,9 @@ export interface AdminHome {
   todo: AdminHomeTodo;
   todaySchedule: Array<AdminHomeScheduleItem>;
   metricsToday: AdminHomeMetricsToday;
+  paidSales: HomePaidSales;
+  /** 끝나는 날이 가까운 5건 */
+  sellingGroupBuys: { total: number; items: Array<HomeSellingGroupBuy> };
 }
 
 /** GET /v1/admin/badges — 홈 할 일과 같은 큐 계산 */
@@ -177,9 +209,11 @@ export interface AdminBadges {
     brandCount: number;
     creatorCount: number;
     userCount: number;
+    brandWithdrawalPending: number;
+    creatorWithdrawalPending: number;
   };
   /**
-   * 검토 대기 · 공구 생성 대기 · 만료 확인 · 해지 요청(계약 요약 actionRequiredCount와 같다).
+   * 검토 대기 · 서명 확인 · 공구 생성 대기 · 해지 요청(계약 요약 actionRequiredCount와 같다).
    * 재발송 요청은 소통 스레드에서 끝나 넣지 않는다(시안 rev.8 ② · 백엔드 58 5-33)
    */
   contracts: number;
@@ -187,17 +221,19 @@ export interface AdminBadges {
   transactions: number;
   settlements: number;
   cs: {
-    /** CS 조치 필요 합 = 1:1 문의 답변 대기(상품 문의 삭제 요청은 더하지 않는다 · rev.8 ②) */
+    /** CS 조치 필요 합 = 1:1 문의 답변 대기 + 상품 문의 삭제 요청 */
     total: number;
     inquiries: number;
-    /** 상품 문의 삭제 요청 — 상품 문의 메뉴 하위 숫자. total · 홈 할 일 합계에 들지 않는다 */
+    /** 상품 문의 삭제 요청 */
     productInquiryDeleteRequests: number;
   };
   posts: {
     /** 게시물 조치 필요 합(소통 스레드 제외) */
     total: number;
     general: number;
-    /** 소통 스레드 안 읽은 메시지 합 — 할 일 합계에 들지 않는다 */
+    /** 운영팀 채널 가운데 답할 것 — 할 일 합계에 들지 않는다 */
     threads: number;
   };
+  /** 상품 재검토 대기 */
+  products: number;
 }

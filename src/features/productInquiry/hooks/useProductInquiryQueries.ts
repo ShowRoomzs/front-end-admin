@@ -1,13 +1,4 @@
-import { useBusinessHolidays } from "@/common/hooks/useDue";
-import {
-  describeDueDate,
-  getBusinessDueDate,
-  type DueInfo,
-} from "@/common/utils/dueText";
-import {
-  DUE_BUSINESS_DAYS,
-  PRODUCT_INQUIRY_STEP,
-} from "@/features/productInquiry/constants/params";
+import { PRODUCT_INQUIRY_STEP } from "@/features/productInquiry/constants/params";
 import {
   PRODUCT_INQUIRIES_QUERY_KEY,
   PRODUCT_INQUIRY_DETAIL_QUERY_KEY,
@@ -21,10 +12,8 @@ import type {
 } from "@/features/productInquiry/types/productInquiry";
 import {
   keepPreviousData,
-  queryOptions,
   useInfiniteQuery,
   useMutation,
-  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -33,28 +22,12 @@ import { useCallback, useMemo } from "react";
 /** 서버가 한 번에 내리는 최대 건수 */
 const MAX_PAGE_SIZE = 100;
 
-export type ProductInquiryView = ProductInquiryStatusFilter | "OVERDUE";
-
 interface Filter {
-  view: ProductInquiryView;
+  view: ProductInquiryStatusFilter;
   type: string | null;
   keyword: string;
   userId: string;
   marketId: string;
-}
-
-/** 삭제 요청의 처리 기한 · 브랜드의 답변 기한 — 둘 다 3영업일. 서버가 아직 내려 주지 않는다 */
-export function useProductInquiryDue() {
-  const holidays = useBusinessHolidays();
-  return useCallback(
-    (from: string): DueInfo =>
-      describeDueDate(
-        getBusinessDueDate(from, DUE_BUSINESS_DAYS, holidays),
-        "business",
-        holidays
-      ),
-    [holidays]
-  );
 }
 
 async function loadAll(
@@ -74,16 +47,10 @@ async function loadAll(
   return { ...first, content };
 }
 
-/**
- * 표의 줄 — 처리할 삭제 요청(기한 빠른 순)이 맨 위, 그다음 등록일 최신순(20건씩).
- * 목록에 요청한 날이 없어(AJ-32) 처리할 요청만 상세를 함께 받아 기한을 적는다.
- */
+/** 표의 줄 — 처리할 삭제 요청(기한 빠른 순)이 맨 위, 그다음 등록일 최신순(20건씩) */
 export function useProductInquiryRows(filter: Filter) {
   const { view, ...rest } = filter;
-  const describe = useProductInquiryDue();
   const hasPending = view === "ALL" || view === "DELETE_REQUESTED";
-  const isWhole = view === "OVERDUE";
-  const status: ProductInquiryStatusFilter = isWhole ? "WAITING" : view;
 
   const pendingQuery = useQuery({
     queryKey: [PRODUCT_INQUIRIES_QUERY_KEY, "pending", rest],
@@ -94,32 +61,28 @@ export function useProductInquiryRows(filter: Filter) {
   const listQuery = useInfiniteQuery({
     queryKey: [PRODUCT_INQUIRIES_QUERY_KEY, view, rest],
     queryFn: ({ pageParam }) =>
-      isWhole
-        ? loadAll({ ...rest, status })
-        : productInquiryService.getProductInquiryList({
-            ...rest,
-            status,
-            page: pageParam,
-            size: PRODUCT_INQUIRY_STEP,
-          }),
+      productInquiryService.getProductInquiryList({
+        ...rest,
+        status: view,
+        page: pageParam,
+        size: PRODUCT_INQUIRY_STEP,
+      }),
     initialPageParam: 1,
     getNextPageParam: (last, pages) =>
-      !isWhole && pages.length < last.pageInfo.totalPages
-        ? pages.length + 1
-        : undefined,
+      pages.length < last.pageInfo.totalPages ? pages.length + 1 : undefined,
     enabled: view !== "DELETE_REQUESTED",
     placeholderData: keepPreviousData,
   });
 
   const pending = useMemo(
-    () => (hasPending ? (pendingQuery.data?.content ?? []) : []),
+    () =>
+      hasPending
+        ? [...(pendingQuery.data?.content ?? [])].sort((a, b) =>
+            (a.dueAt ?? "").localeCompare(b.dueAt ?? "")
+          )
+        : [],
     [hasPending, pendingQuery.data]
   );
-  const requestedAts = useQueries({
-    queries: pending.map((item) => detailOptions(item.inquiryId)),
-    combine: (results) =>
-      results.map((result) => result.data?.deleteRequest?.requestedAt ?? null),
-  });
 
   const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = listQuery;
   const others = useMemo(() => {
@@ -129,22 +92,9 @@ export function useProductInquiryRows(filter: Filter) {
       page.content.forEach((item) => unique.set(item.inquiryId, item))
     );
     return [...unique.values()].filter(
-      (item) =>
-        item.exposureStatus !== "DELETE_REQUESTED" &&
-        (!isWhole || describe(item.createdAt).tone === "over")
+      (item) => item.exposureStatus !== "DELETE_REQUESTED"
     );
-  }, [data, describe, isWhole, view]);
-
-  const pendingRows = pending
-    .map((item, index) => ({ ...item, requestedAt: requestedAts[index] }))
-    // 요청한 날을 아직 모르면 맨 뒤 — 받으면 제자리로 간다
-    .sort((a, b) =>
-      (a.requestedAt ?? "9999").localeCompare(b.requestedAt ?? "9999")
-    );
-  const rows: Array<ProductInquiryRow> = [
-    ...pendingRows,
-    ...others.map((item) => ({ ...item, requestedAt: null })),
-  ];
+  }, [data, view]);
 
   const used = [
     hasPending ? pendingQuery : null,
@@ -152,9 +102,9 @@ export function useProductInquiryRows(filter: Filter) {
   ].filter((query) => query !== null);
 
   return {
-    rows,
+    rows: [...pending, ...others],
     /** 화면에 보이는 순서의 처리할 삭제 요청 */
-    pendingIds: pendingRows.map((item) => item.inquiryId),
+    pendingIds: pending.map((item) => item.inquiryId),
     counts: (view === "DELETE_REQUESTED"
       ? pendingQuery.data
       : data?.pages.at(-1)
@@ -168,21 +118,13 @@ export function useProductInquiryRows(filter: Filter) {
   };
 }
 
-export interface ProductInquiryRow extends ProductInquiryListItem {
-  requestedAt: string | null;
-}
-
-const detailOptions = (inquiryId: number) =>
-  queryOptions({
-    queryKey: [PRODUCT_INQUIRY_DETAIL_QUERY_KEY, inquiryId],
-    queryFn: () => productInquiryService.getProductInquiryDetail(inquiryId),
-    retry: false,
-  });
-
 export function useProductInquiryDetail(inquiryId: number | null) {
   return useQuery({
-    ...detailOptions(inquiryId ?? 0),
+    queryKey: [PRODUCT_INQUIRY_DETAIL_QUERY_KEY, inquiryId],
+    queryFn: () =>
+      productInquiryService.getProductInquiryDetail(inquiryId as number),
     enabled: inquiryId !== null,
+    retry: false,
   });
 }
 

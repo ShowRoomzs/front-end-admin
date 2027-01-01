@@ -10,7 +10,6 @@ import {
   dayOf,
   formatMd,
   formatYmd,
-  getFirstDay,
   listPeriods,
 } from "@/features/metrics/utils/period";
 import type { PeriodUnit } from "@/features/metrics/utils/period";
@@ -25,10 +24,11 @@ export const ARROW_CLASS = `size-8 shrink-0 cursor-pointer rounded-[6px] border 
 export function PeriodList(props: {
   unit: Exclude<PeriodUnit, "c">;
   yesterday: number;
+  firstDay: number;
   selectedStart: number;
   onSelect: (day: number) => void;
 }) {
-  const { unit, yesterday, selectedStart, onSelect } = props;
+  const { unit, yesterday, firstDay, selectedStart, onSelect } = props;
 
   return (
     <div
@@ -36,7 +36,7 @@ export function PeriodList(props: {
       aria-label="기간"
       className={`${POPOVER_CLASS} left-0 max-h-[330px] w-[220px] overflow-y-auto p-1.5`}
     >
-      {listPeriods(unit, yesterday).map((period) => {
+      {listPeriods(unit, yesterday, firstDay).map((period) => {
         const isSelected = period.start === selectedStart;
         return (
           <button
@@ -130,14 +130,14 @@ export function RangeCalendar(props: {
   from: number;
   to: number;
   yesterday: number;
+  firstDay: number;
   onCancel: () => void;
   onApply: (from: number, to: number) => void;
 }) {
-  const { from, to, yesterday, onCancel, onApply } = props;
+  const { from, to, yesterday, firstDay, onCancel, onApply } = props;
   const [range, setRange] = useState<[number, number | null]>([from, to]);
   /** 오른쪽 달 — 1970년 1월부터 센 개월 수 */
   const [rightMonth, setRightMonth] = useState(() => monthIndexOf(to));
-  const firstDay = getFirstDay(yesterday);
   const length = range[1] === null ? 0 : range[1] - range[0] + 1;
   const isTooLong = length > MAX_CUSTOM_DAYS;
 

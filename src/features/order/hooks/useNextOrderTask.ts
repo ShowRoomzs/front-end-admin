@@ -1,8 +1,5 @@
 import { ORDER_LIST_PATH } from "@/features/order/constants/params";
-import {
-  useOrderTasks,
-  useTaskOrders,
-} from "@/features/order/hooks/useOrderTasks";
+import { useOrderTasks } from "@/features/order/hooks/useOrderTasks";
 import { groupTasks, taskRowPath } from "@/features/order/utils/tasks";
 import { getNextTaskId } from "@/common/utils/nextTask";
 import { useNavigate } from "react-router-dom";
@@ -11,8 +8,7 @@ import { useNavigate } from "react-router-dom";
 export function useNextOrderTask() {
   const navigate = useNavigate();
   const { data: tasks = [] } = useOrderTasks();
-  const { data: orders } = useTaskOrders(tasks);
-  const rows = groupTasks(tasks, orders);
+  const rows = groupTasks(tasks);
 
   return (deliveryGroupId: number) => {
     const current = rows.find((row) =>

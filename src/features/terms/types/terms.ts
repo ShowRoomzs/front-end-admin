@@ -1,7 +1,7 @@
 import type { PageInfo } from "@/common/types";
 
 /**
- * 서버 `TermsType`(운영정책은 백엔드 58 4단계에서 추가). 광고성 정보 수신 동의는 다음 서버부터 따로 있다(AF-53).
+ * 서버 `TermsType`(운영정책은 백엔드 58 4단계에서 추가).
  * **등록 후 문서 속성으로 고정**된다(§21-2)
  */
 export type TermsType =
@@ -9,6 +9,17 @@ export type TermsType =
   | "PRIVACY_POLICY"
   | "ADVERTISING_CONSENT"
   | "MARKETING_CONSENT"
+  | "OPERATION_POLICY";
+
+/** 앱과 가입 화면이 읽는 문서 8개의 구분값 — 서버 `TermsDocumentKey` */
+export type TermsDocumentKey =
+  | "CONSUMER_TERMS"
+  | "CONSUMER_MARKETING_CONSENT"
+  | "CONSUMER_ADVERTISING_CONSENT"
+  | "PARTNER_TERMS"
+  | "STUDIO_TERMS"
+  | "INFLUENCER_MARKETING_CONSENT"
+  | "PRIVACY_POLICY"
   | "OPERATION_POLICY";
 
 /**
@@ -20,19 +31,29 @@ export type TermsType =
 export type TermsTarget = "ALL" | "USER" | "BRAND" | "INFLUENCER";
 
 /**
- * 문서 상태 3종.
+ * 문서 상태 4종. `NO_VERSION`은 아직 등록된 버전이 없는 문서다.
  *
  * `SUPERSEDED`(구버전)는 후속 **문서**로 대체된 문서 전체를 뜻한다 — 같은 문서 안에서
  * 교체된 지난 **버전**(`TermsVersionStatus.PAST`, "과거 버전")과 층이 다르므로
  * 두 용어를 섞지 말 것(§21-1).
  */
-export type TermsDocumentStatus = "EFFECTIVE" | "SCHEDULED" | "SUPERSEDED";
+export type TermsDocumentStatus =
+  | "EFFECTIVE"
+  | "SCHEDULED"
+  | "SUPERSEDED"
+  | "NO_VERSION";
 
-/** 버전 상태 3종 — 문서 상태와 다른 축이다 */
-export type TermsVersionStatus = "SCHEDULED" | "EFFECTIVE" | "PAST";
+/** 버전 상태 4종 — 문서 상태와 다른 축이다 */
+export type TermsVersionStatus =
+  | "SCHEDULED"
+  | "EFFECTIVE"
+  | "PAST"
+  | "CANCELED";
 
 export interface TermsListItem {
   documentId: number;
+  /** 예전 [문서 등록]으로 만든 문서는 null */
+  documentKey: TermsDocumentKey | null;
   name: string;
   type: TermsType;
   typeName: string;
@@ -138,25 +159,15 @@ export interface TermsContentPreviewResponse {
   contentFormat: TermsContentFormat;
 }
 
-/** 신규 문서 등록 — 버전 번호를 받지 않는다(v1.0 자동 부여) */
-export interface TermsDocumentRegisterRequest {
-  name: string;
-  type: TermsType;
-  target: TermsTarget;
-  /** `YYYY-MM-DD` — 오늘 이후만 */
-  effectiveDate: string;
-  content: string;
-}
-
-/** 새 버전 등록 — 문서명·유형·대상은 문서 속성이라 보내지 않는다 */
+/** 첫 버전 · 새 버전 등록 — 문서명·유형·대상은 문서 속성이라 보내지 않는다 */
 export interface TermsVersionRegisterRequest {
   /** 접두 `v` 없이 숫자와 점만. 중복·역행은 서버가 검증한다 */
   versionNumber: string;
   /** 등록일 + 7일 이후(불리한 변경이면 + 30일 이후) — 서버가 다시 검사한다 */
   effectiveDate: string;
-  /** 서버 필수값(@NotNull) — 빠지면 등록이 400으로 실패한다 */
-  unfavorableChange: boolean;
+  /** 개정이면 필수. 첫 버전은 보내지 않는다 */
+  unfavorableChange?: boolean;
   content: string;
-  /** 소비자 이용약관 · 서비스 운영정책만(AJ-8) — 이 칸을 받는 서버에서는 필수 · 100자 */
+  /** 소비자 이용약관 · 서비스 운영정책의 개정만 — 필수 · 100자 */
   revisionReason?: string;
 }

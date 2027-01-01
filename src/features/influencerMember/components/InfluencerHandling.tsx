@@ -1,4 +1,9 @@
-import { WITHDRAWN_RECORDS_TEXT } from "@/features/memberShared/constants/withdrawalCopy";
+import {
+  eventDate,
+  eventDateTime,
+  wallMonthDay,
+  withdrawnRecordsText,
+} from "@/features/memberShared/utils/format";
 import { CashReceiptRow } from "@/features/influencerMember/components/CashReceipt";
 import {
   KvList,
@@ -15,11 +20,6 @@ import {
   WithdrawalSection,
 } from "@/features/memberShared/components/panel/MemberSections";
 import { threadPath } from "@/features/memberShared/constants/params";
-import {
-  eventDate,
-  eventDateTime,
-  wallMonthDay,
-} from "@/features/memberShared/utils/format";
 
 /** 오른쪽 칸 맨 위 — 탈퇴 신청 · 이용 정지 · 탈퇴한 인플루언서. 활성이면 아무것도 없다 */
 export function InfluencerHandling(props: {
@@ -49,7 +49,9 @@ export function InfluencerHandling(props: {
             {withdrawal?.operatorName && ` · ${withdrawal.operatorName} 승인`}
           </KvRow>
           <KvRow label="개인정보">탈퇴할 때 파기</KvRow>
-          <KvRow label="거래 기록">{WITHDRAWN_RECORDS_TEXT}</KvRow>
+          <KvRow label="거래 기록">
+            {withdrawnRecordsText(detail.retention)}
+          </KvRow>
           <KvRow label="쇼룸">비공개</KvRow>
         </KvList>
         <SideNote>
@@ -65,7 +67,7 @@ export function InfluencerHandling(props: {
       {review && (
         <WithdrawalSection
           requestedAt={review.requestedAt}
-          dueAt={review.dueDate}
+          dueAt={review.dueAt}
           reason={review.reasonText}
           conditions={creatorConditions(review)}
           note={
@@ -75,8 +77,8 @@ export function InfluencerHandling(props: {
           }
           isFull={isFull}
         >
-          {review.pendingCashReceipt && (
-            <CashReceiptRow receipt={review.pendingCashReceipt} />
+          {review.cashReceipts.count > 0 && (
+            <CashReceiptRow receipt={review.cashReceipts} />
           )}
         </WithdrawalSection>
       )}

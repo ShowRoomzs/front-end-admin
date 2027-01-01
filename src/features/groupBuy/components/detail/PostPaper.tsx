@@ -1,7 +1,6 @@
 import { useGetPostRevisions } from "@/features/groupBuy/hooks/useAdminGroupBuy";
 import {
   hasOpened,
-  isEditedAfterHidden,
   isPostExposureSuspended,
   isSelling,
   type Detail,
@@ -63,7 +62,7 @@ export default function PostPaper({ detail }: { detail: Detail }) {
     ? null
     : adminSuspension && post.editCount > 0
       ? "noticeBasis"
-      : isEditedAfterHidden(detail)
+      : detail.post.hidden?.fixedAt
         ? "hiddenBasis"
         : null;
   const { data: revisions } = useGetPostRevisions(

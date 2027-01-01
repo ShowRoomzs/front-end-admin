@@ -1,6 +1,6 @@
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import { HOME_CARD, HOME_FOCUS } from "@/features/home/constants/labels";
-import { getHomeScheduleMock } from "@/features/home/mocks/homeMock";
+import { useGetHomeSchedule } from "@/features/home/hooks/useAdminHome";
 import type { AdminHomeScheduleItem } from "@/features/home/types";
 import { dayTitle, serverClock } from "@/features/home/utils/format";
 import {
@@ -59,14 +59,14 @@ function ScheduleRow(props: { item: AdminHomeScheduleItem }) {
       <span
         className={cn(
           "text-right text-[12px] whitespace-nowrap",
-          item.status?.tone === "danger"
+          isFailed(item)
             ? "font-semibold text-sz-danger-text"
-            : item.status?.tone === "warn"
+            : item.result === "ACTION_REQUIRED"
               ? "font-semibold text-sz-warning-text"
               : "text-sz-n-600"
         )}
       >
-        {item.status?.text}
+        {item.resultLabel}
       </span>
     </Link>
   );
@@ -77,8 +77,9 @@ function DayList(props: {
   date: Dayjs;
   today: Dayjs;
   items: Array<AdminHomeScheduleItem>;
+  emptyText: string;
 }) {
-  const { date, today, items } = props;
+  const { date, today, items, emptyText } = props;
   const failedCount = items.filter(isFailed).length;
   return (
     <>
@@ -121,7 +122,7 @@ function DayList(props: {
           ))
         ) : (
           <p className="mx-5 border-t border-sz-n-200 py-3 text-[13px] text-sz-n-600">
-            일정이 없습니다
+            {emptyText}
           </p>
         )}
       </div>
@@ -253,8 +254,7 @@ function Calendar(props: {
 
 /**
  * 일정(시안 `.sc`) — 왼쪽 달력에는 종류별 점만, 날짜를 누르면 오른쪽에 그날 일정이 시각 순으로 나온다.
- * 서버는 아직 오늘 하루만 내려 준다(AI-18). 달력에 점이 없으면 일정이 없는 것으로 읽히므로
- * 기간 일정을 받기 전까지 배포본은 달력 없이 오늘 목록만 보인다.
+ * 일정을 아직 못 받았으면 오늘 것만 먼저 보인다.
  */
 export function ScheduleSection(props: {
   asOf: string;
@@ -267,24 +267,12 @@ export function ScheduleSection(props: {
   const selected = picked ?? today;
   const month = pickedMonth ?? today.startOf("month");
   const days = monthGrid(month);
-  const range = getHomeScheduleMock(days, today, todayItems);
+  const { data, isError } = useGetHomeSchedule(
+    dateKey(days[0]),
+    dateKey(days[days.length - 1])
+  );
+  const itemsByDate = byDate(data?.items ?? todayItems);
 
-  if (!range) {
-    return (
-      <div className={cn(HOME_CARD, "mb-6")}>
-        <DayList
-          date={today}
-          today={today}
-          items={byDate(todayItems).get(dateKey(today)) ?? []}
-        />
-        <p className="mx-5 border-t border-sz-n-200 py-3 text-[12px] text-sz-n-600">
-          다른 날짜의 일정을 보는 달력은 준비 중입니다.
-        </p>
-      </div>
-    );
-  }
-
-  const itemsByDate = byDate(range);
   return (
     <div
       className={cn(
@@ -311,6 +299,13 @@ export function ScheduleSection(props: {
             date={selected}
             today={today}
             items={itemsByDate.get(dateKey(selected)) ?? []}
+            emptyText={
+              data || selected.isSame(today, "day")
+                ? "일정이 없습니다"
+                : isError
+                  ? "일정을 불러오지 못했습니다"
+                  : "불러오는 중"
+            }
           />
         </div>
       </div>

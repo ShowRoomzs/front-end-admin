@@ -1,10 +1,7 @@
 import { HIDDEN_REJECT_REASONS } from "@/features/changeRequest/constants/params";
 import { useGetChangeRequestRejectReasons } from "@/features/changeRequest/hooks/useGetChangeRequestRejectReasons";
 import type { ChangeRequestDetailInfo } from "@/features/changeRequest/services/changeRequestService";
-import {
-  getTypeLabel,
-  resolveRequester,
-} from "@/features/changeRequest/utils/requester";
+import { getTypeLabel } from "@/features/changeRequest/utils/requester";
 import {
   DialogHint,
   DialogLabel,
@@ -36,7 +33,7 @@ export default function ChangeRequestRejectionModal(props: {
   const reasons = (allReasons ?? []).filter(
     (reason) => !hidden.includes(reason.code)
   );
-  const requester = resolveRequester(detail);
+  const requester = detail.requester;
   const isCreator = requester.type === "CREATOR";
   const isDetailRequired =
     reasons.find((reason) => reason.code === reasonType)?.detailRequired ??

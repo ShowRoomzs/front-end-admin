@@ -26,9 +26,6 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
-/** 한 번에 받는 진행 중 반품·교환 */
-const OPEN_CLAIM_SIZE = 100;
-
 const detailKey = (userId: number) => [CONSUMER_DETAIL_QUERY_KEY, userId];
 
 /** 아직 고른 소비자가 없으면 `null` */
@@ -91,23 +88,6 @@ export function useConsumerClaims(userId: number, enabled: boolean) {
       }),
     enabled,
   });
-}
-
-/** 끝나지 않은 반품·교환 — 「반품 검수 대기」 「교환 재발송 대기」를 센다 */
-export function useConsumerOpenClaims(detail: ConsumerDetail) {
-  const { data } = useQuery({
-    queryKey: [CONSUMER_CLAIMS_QUERY_KEY, detail.userId, "open"],
-    queryFn: () =>
-      adminClaimService.getList({
-        tab: "ALL",
-        userId: detail.userId,
-        openOnly: true,
-        page: 1,
-        size: OPEN_CLAIM_SIZE,
-      }),
-    enabled: detail.pendingChips.some((chip) => chip.key === "RETURN_EXCHANGE"),
-  });
-  return data?.content;
 }
 
 /** 약관 동의 내역 — GET /{userId}/consents(58 5-29) */

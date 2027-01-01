@@ -11,14 +11,41 @@ import type { BaseParams } from "@/common/types/page";
 
 /** 어드민 모니터링 상태 — 저장하지 않는 파생값(`PostMonitoringStatus`) */
 export type PostMonitoringStatus =
-  "PUBLISHED" | "REPORTED" | "SUSPENDED" | "UNDER_REVIEW" | "CLOSED" | "DRAFT";
+  | "PUBLISHED"
+  | "REPORTED"
+  | "SUSPENDED"
+  | "UNDER_REVIEW"
+  /** 끝난 공구의 게시물 */
+  | "ENDED"
+  /** 탈퇴한 인플루언서의 게시물 */
+  | "PRIVATE"
+  | "CLOSED"
+  | "DRAFT";
+
+export type PostKind = "GENERAL" | "GROUP_BUY";
 
 /** 저장 상태(`PostStatus`) */
 export type PostStatus =
-  "DRAFT" | "PUBLISHED" | "SUSPENDED" | "UNDER_REVIEW" | "DELETED";
+  | "DRAFT"
+  | "PUBLISHED"
+  | "SUSPENDED"
+  | "UNDER_REVIEW"
+  | "PRIVATE"
+  | "DELETED";
 
 export type PostMonitoringTab =
-  "ALL" | "REPORTED" | "SUSPENDED" | "UNDER_REVIEW" | "CLOSED";
+  | "ALL"
+  | "PUBLISHED"
+  | "REPORTED"
+  | "SUSPENDED"
+  | "UNDER_REVIEW"
+  | "ENDED"
+  | "CLOSED"
+  | "PRIVATE"
+  /** 처리할 게시물 — 기한 순 */
+  | "TODO"
+  /** 처리한 게시물 — 최근 처리한 순 */
+  | "HANDLED";
 
 export type PostMonitoringSort = "ACTION_FIRST" | "LATEST" | "MOST_REPORTED";
 
@@ -81,35 +108,67 @@ export type TimelineTone =
 
 export interface AdminPostListParams extends BaseParams {
   tab: PostMonitoringTab;
-  sort: PostMonitoringSort;
+  kind?: PostKind;
+  sort?: PostMonitoringSort;
   keyword?: string;
   /** 인플루언서 상세 「일반 게시물 N건」 딥링크 — 비어 있으면 보내지 않는다 */
   showroomId?: string;
 }
 
-/** 공구 게시물에만 있는 값 — 서버 대기(AJ-38). 지금은 개발 서버 목업에만 들어 있다 */
-export interface GroupBuyPostInfo {
+/** `AdminPostGroupBuyInfo` — 공구 게시물의 공구 */
+export interface GroupBuyPostRef {
   groupBuyId: number;
-  groupBuyName: string;
-  brandId: number;
+  groupBuyNumber: string;
+  /** 공구명 */
+  title: string;
+  marketId: number;
   brandName: string;
   statusLabel: string;
+  postTitle: string;
+}
+
+/** `AdminPostGroupBuyDetail` */
+export interface GroupBuyPostInfo extends GroupBuyPostRef {
   orderCount: number;
-  title: string;
-  productName: string;
-  price: number;
-  regularPrice: number;
-  startAt: string;
-  endAt: string;
-  /** 노출 중지한 뒤 인플루언서가 고친 때 */
-  editedAfterHideAt: string | null;
+  products: Array<{
+    productId: number;
+    name: string;
+    regularPrice: number;
+    groupBuyPrice: number;
+    imageUrl: string | null;
+  }>;
+  /** 지금 내려가 있을 때만 */
+  hidden: GroupBuyPostHidden | null;
+  /** 승인한 뒤 고친 적이 없으면 null */
+  lastEditedAt: string | null;
+  latestRevisionNo: number | null;
+  /** 내려가 있지 않고 공구가 끝나지 않음 */
+  hideable: boolean;
+}
+
+export interface GroupBuyPostHidden {
+  reasonCode: string;
+  reasonLabel: string;
+  reasonDetail: string | null;
+  hiddenAt: string;
+  hiddenByName: string | null;
+  revisionNo: number | null;
+}
+
+/** `AdminPostHandled` — 마지막 처리 */
+export interface PostHandled {
+  result: "REPORTS_CLOSED" | "SUSPENDED" | "RESTORED" | "DELETED";
+  label: string;
+  at: string;
 }
 
 /** `AdminPostMonitoringDto.ListItem` */
 export interface AdminPostListItem {
-  groupBuy?: Pick<GroupBuyPostInfo, "title">;
   postId: number;
   postNo: string;
+  kind: PostKind;
+  groupBuy: GroupBuyPostRef | null;
+  handled: PostHandled | null;
   monitoringStatus: PostMonitoringStatus;
   monitoringStatusLabel: string;
   status: PostStatus;
@@ -129,6 +188,8 @@ export interface AdminPostListItem {
   appealDeadline: string | null;
   /** 이의 신청 심사 중 — 심사 기한 */
   reviewDueAt: string | null;
+  /** 신고 접수 — 검토 기한 */
+  reportDueAt: string | null;
   deletedAt: string | null;
   deleteReason: PostDeleteReason | null;
   /** 영구 삭제 — 파기 예정 */
@@ -313,9 +374,11 @@ export interface AdminPostPolicy {
 
 /** `AdminPostMonitoringDto.DetailResponse` */
 export interface AdminPostDetail {
-  groupBuy?: GroupBuyPostInfo;
   postId: number;
   postNo: string;
+  kind: PostKind;
+  groupBuy: GroupBuyPostInfo | null;
+  handled: PostHandled | null;
   monitoringStatus: PostMonitoringStatus;
   monitoringStatusLabel: string;
   status: PostStatus;

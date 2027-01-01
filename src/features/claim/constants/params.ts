@@ -51,6 +51,17 @@ export const CLAIM_SORT_OPTIONS: Array<{ value: ClaimSort; label: string }> = [
   { value: "REQUESTED_DESC", label: "최근 신청한 순" },
   { value: "ELAPSED_ASC", label: "오래된 순" },
 ];
+/** 단계에 기한이 있는 칸 — 기한으로도 줄 세운다 */
+export const CLAIM_DUE_TABS: ReadonlyArray<ClaimListTab> = [
+  "COLLECT_WAIT",
+  "INSPECTION",
+  "RESHIP",
+  "REJECT_HOLD",
+];
+export const CLAIM_DUE_SORT: { value: ClaimSort; label: string } = {
+  value: "DUE_ASC",
+  label: "기한 가까운 순",
+};
 
 /**
  * 검수 기한이 지나면 — 반품은 시스템이 승인해 바로 환불하고(서버 배치, 매시 10분),
@@ -61,12 +72,11 @@ export const INSPECT_NEXT_LABEL: Record<ClaimType, string> = {
   EXCHANGE: "자동 알림 3회 뒤 운영자 환불",
 };
 
-/** 늦어진 신청이 따로 있는 칸 — 예외 관리의 유형 이름 */
-export const CLAIM_ISSUE_KIND = {
-  COLLECTING: "COLLECTION_UNSCANNED",
-  INSPECTION: "INSPECT_OVERDUE",
-  RESHIP: "RESHIP_DELAYED",
-} as const;
+/** 기한이 지난 신청만 볼 수 있는 칸 */
+export const CLAIM_OVERDUE_LABEL: Partial<Record<ClaimListTab, string>> = {
+  INSPECTION: "검수 기한 지남",
+  RESHIP: "재발송 기한 지남",
+};
 
 /** 서버가 한 번에 볼 수 있는 가장 긴 신청일 범위 */
 export const CLAIM_MAX_DAYS = 365;

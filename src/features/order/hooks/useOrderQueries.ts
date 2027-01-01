@@ -32,6 +32,15 @@ export function useGetOrderSummary(query: AdminOrderSummaryQuery) {
   });
 }
 
+/** 공구별 발송 현황 */
+export function useGetGroupBuyShipping() {
+  return useQuery({
+    queryKey: [ORDER_QUERY_KEYS.SHIPPING_PROGRESS],
+    queryFn: orderService.getGroupBuyShipping,
+    retry: false,
+  });
+}
+
 /** 검색 — 기간과 조건을 쓰지 않고 전체에서 찾는다 */
 export function useGetOrderSearch(keyword: string, page: number, size: number) {
   return useQuery({

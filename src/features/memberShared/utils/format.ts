@@ -1,5 +1,8 @@
 import { parseServerDateTime } from "@/common/utils/formatDate";
-import type { SanctionTerm } from "@/features/memberShared/types";
+import type {
+  MemberRetention,
+  SanctionTerm,
+} from "@/features/memberShared/types";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 
@@ -95,4 +98,22 @@ export function displayUrl(url: string): string {
 /** 외부 링크로 열 수 있는 주소 — 프로토콜이 없으면 붙인다 */
 export function externalHref(url: string): string {
   return /^https?:\/\//.test(url) ? url : `https://${url}`;
+}
+
+/** 탈퇴한 회원의 「사업자 · 정산 정보」 자리 */
+export function withdrawnBusinessNote(
+  retention: MemberRetention | null
+): string {
+  return retention?.keepUntil
+    ? `${inputDateLabel(retention.keepUntil)}까지 따로 보관한 뒤 파기합니다. 이 화면에서는 볼 수 없습니다.`
+    : "파기했습니다. 이 화면에서는 볼 수 없습니다.";
+}
+
+/** 탈퇴한 회원의 「거래 기록」 줄 */
+export function withdrawnRecordsText(
+  retention: MemberRetention | null
+): string {
+  return retention?.keepUntil
+    ? `${inputDateLabel(retention.keepUntil)}까지 따로 보관`
+    : "주문 · 정산 · 계약 기록은 남아 있음";
 }

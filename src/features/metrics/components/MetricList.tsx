@@ -1,31 +1,29 @@
 import { FOCUS_RING_INSET } from "@/common/components/Panel/panelStyle";
-import {
-  METRICS,
-  METRIC_GROUPS,
-  METRIC_IDS,
-} from "@/features/metrics/constants/metrics";
-import type { MetricId } from "@/features/metrics/constants/metrics";
-import { formatValue, getDelta } from "@/features/metrics/utils/metricValues";
-import type { MetricValues } from "@/features/metrics/utils/metricValues";
+import { METRICS, METRIC_GROUPS } from "@/features/metrics/constants/metrics";
+import type { Metric, MetricKey } from "@/features/metrics/types";
+import { formatDelta, formatFigure } from "@/features/metrics/utils/figures";
 import { useRef } from "react";
 
 /** 왼쪽 숫자 18개 — 위 · 아래 화살표로 옮긴다 */
 export default function MetricList(props: {
-  selected: MetricId;
-  values: MetricValues | null;
-  previousValues: MetricValues | null;
+  selected: MetricKey;
+  /** 불러오기 전이면 없다 */
+  metrics: Array<Metric> | undefined;
+  /** 견줄 앞 기간이 있는지 */
+  isCompared: boolean;
   hasFailed: boolean;
-  onSelect: (id: MetricId) => void;
+  onSelect: (key: MetricKey) => void;
 }) {
-  const { selected, values, previousValues, hasFailed, onSelect } = props;
+  const { selected, metrics, isCompared, hasFailed, onSelect } = props;
   const listRef = useRef<HTMLDivElement>(null);
 
-  const move = (id: MetricId, step: number) => {
-    const next = METRIC_IDS[METRIC_IDS.indexOf(id) + step];
+  const move = (key: MetricKey, step: number) => {
+    const index = METRICS.findIndex((metric) => metric.key === key);
+    const next = METRICS[index + step];
     if (!next) return;
-    onSelect(next);
+    onSelect(next.key);
     listRef.current
-      ?.querySelector<HTMLElement>(`[data-metric="${next}"]`)
+      ?.querySelector<HTMLElement>(`[data-metric="${next.key}"]`)
       ?.focus();
   };
 
@@ -43,27 +41,25 @@ export default function MetricList(props: {
           >
             {group.label}
           </h2>
-          {group.ids.map((id) => {
-            const isSelected = id === selected;
-            const delta = values
-              ? getDelta(id, values[id], previousValues?.[id] ?? null)
-              : null;
+          {group.metrics.map(({ key, label }) => {
+            const isSelected = key === selected;
+            const metric = metrics?.find((item) => item.key === key);
             return (
               <button
-                key={id}
+                key={key}
                 type="button"
-                data-metric={id}
+                data-metric={key}
                 aria-pressed={isSelected}
                 className={`grid h-9 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_80px] items-center px-5 text-left text-[14px] text-sz-n-900 tabular-nums ${FOCUS_RING_INSET} ${
                   isSelected ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
                 }`}
-                onClick={() => onSelect(id)}
+                onClick={() => onSelect(key)}
                 onKeyDown={(event) => {
                   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
                     return;
                   }
                   event.preventDefault();
-                  move(id, event.key === "ArrowDown" ? 1 : -1);
+                  move(key, event.key === "ArrowDown" ? 1 : -1);
                 }}
               >
                 <span
@@ -71,10 +67,12 @@ export default function MetricList(props: {
                     isSelected ? "font-semibold text-sz-accent-600" : ""
                   }
                 >
-                  {METRICS[id].name}
+                  {label}
                 </span>
-                {values ? (
-                  <b className="font-semibold">{formatValue(id, values[id])}</b>
+                {metric ? (
+                  <b className="font-semibold">
+                    {formatFigure(metric, metric.current)}
+                  </b>
                 ) : hasFailed ? (
                   <span className="text-sz-n-600">–</span>
                 ) : (
@@ -82,10 +80,15 @@ export default function MetricList(props: {
                 )}
                 <small
                   className={`text-right text-[12px] whitespace-nowrap ${
-                    delta?.isBad ? "text-sz-danger-text" : "text-sz-n-600"
+                    isCompared && metric?.deltaKind === "BAD"
+                      ? "text-sz-danger-text"
+                      : "text-sz-n-600"
                   }`}
                 >
-                  {delta?.short}
+                  {isCompared &&
+                    metric &&
+                    formatDelta(metric, metric.delta, metric.deltaPercent)
+                      .short}
                 </small>
               </button>
             );

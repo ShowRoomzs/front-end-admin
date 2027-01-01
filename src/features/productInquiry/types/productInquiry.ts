@@ -14,7 +14,13 @@ export type ProductInquiryExposureStatus =
 
 /** 목록 탭 — 두 축을 운영자 관점 한 줄로 합친 값 */
 export type ProductInquiryStatusFilter =
-  "ALL" | "WAITING" | "ANSWERED" | "DELETE_REQUESTED" | "DELETED";
+  | "ALL"
+  | "WAITING"
+  /** 답변 대기 가운데 답변 기한이 지난 것 */
+  | "ANSWER_OVERDUE"
+  | "ANSWERED"
+  | "DELETE_REQUESTED"
+  | "DELETED";
 
 /**
  * 문의 유형 코드.
@@ -45,6 +51,10 @@ export interface ProductInquiryListItem {
   exposureStatus: ProductInquiryExposureStatus;
   /** 두 축을 합친 표시 문구 — 배지 텍스트는 이 값을 그대로 쓴다 */
   statusLabel: string;
+  /** 삭제 요청 검토 기한 — 검토 대기가 아니면 null */
+  dueAt: string | null;
+  /** 브랜드의 답변 기한 — 답변 대기가 아니거나 삭제 요청 검토 중이면 null */
+  answerDueAt: string | null;
 }
 
 export interface ProductInquiryStatusCounts {
@@ -86,6 +96,8 @@ export interface ProductInquiryDeleteRequest {
   detail: string | null;
   requesterBrandName: string;
   requestedAt: string;
+  /** 검토 기한 — 검토 대기가 아니면 null */
+  dueAt: string | null;
   /** 운영자 검토 대기 중 */
   underReview: boolean;
   /** 반려됨 — 문의는 게시 유지, 상태는 요청 직전으로 복귀했다 */
@@ -148,6 +160,8 @@ export interface ProductInquiryDetail {
   content: string;
   /** 최대 3장 */
   imageUrls: Array<string> | null;
+  /** 브랜드의 답변 기한 — 목록과 같은 값 */
+  answerDueAt: string | null;
   /** 미답변이면 null — 그때는 브랜드 답변 카드가 비어 있다 */
   answerContent: string | null;
   answeredAt: string | null;

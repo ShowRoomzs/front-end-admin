@@ -15,17 +15,14 @@ import {
 import { PANEL_BTN_PRIMARY } from "@/common/components/Panel/panelStyle";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { ClaimNow } from "@/features/claim/components/detail/ClaimNow";
+import { ADMIN_CLAIM_QUERY_KEYS } from "@/features/claim/constants/queryKeys";
 import type { ClaimDetail } from "@/features/claim/types";
 import type { Verdict } from "@/features/claim/components/detail/ClaimMain";
-import {
-  canKeepRejection,
-  claimHistory,
-  claimTaskKind,
-} from "@/features/claim/utils/view";
-import { MemoPending } from "@/features/order/components/shared/detailParts";
+import { claimHistory, claimTaskKind } from "@/features/claim/utils/view";
 import { settlementPath } from "@/features/order/constants/params";
 import type { AdminOrderDetail } from "@/features/order/types";
 import { formatMonthDay, formatWon } from "@/features/order/utils/format";
+import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
 import { cn } from "@/lib/utils";
 
 export const REASON_MAX = 500;
@@ -59,7 +56,6 @@ export function ClaimSide(props: {
   const { claim, dispute, settlement } = detail;
   const kind = claimTaskKind(detail);
   const isAccepted = verdict === "ACCEPT";
-  const canKeep = canKeepRejection(detail);
   const confirm = claim.purchaseConfirm;
   const settlementId = order?.groups.find(
     (group) => group.deliveryGroupId === detail.deliveryGroupId
@@ -87,7 +83,6 @@ export function ClaimSide(props: {
               </button>
               <button
                 type="button"
-                disabled={!canKeep}
                 aria-pressed={verdict === "KEEP"}
                 onClick={() => onChangeVerdict("KEEP")}
                 className={cn(
@@ -95,7 +90,7 @@ export function ClaimSide(props: {
                   verdict === "KEEP" ? CHOICE_ON : CHOICE_OFF
                 )}
               >
-                {canKeep ? "반려 유지" : "반려 유지 · 준비 중"}
+                반려 유지
               </button>
             </div>
             <DialogLabel
@@ -139,7 +134,11 @@ export function ClaimSide(props: {
           </PanelSection>
         )}
 
-        <MemoPending />
+        <RecordMemoSection
+          type="CLAIM"
+          targetIds={[claim.summary.claimId]}
+          listKeys={[ADMIN_CLAIM_QUERY_KEYS.LIST]}
+        />
 
         <PanelSection title="정산">
           <KvList labelWidth={116}>

@@ -13,7 +13,6 @@ import {
 } from "@/common/components/Panel/PanelToolbar";
 import { LINK_CLASS, PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
-import { useBusinessHolidays, useFormatDue } from "@/common/hooks/useDue";
 import { useListUrlState } from "@/common/hooks/useListUrlState";
 import toast from "@/common/lib/toast";
 import { ResultBar } from "@/features/settlement/components/list/Cells";
@@ -22,7 +21,7 @@ import {
   paidColumns,
   REFUND_COLUMNS,
   searchColumns,
-  todoColumns,
+  TODO_COLUMNS,
 } from "@/features/settlement/components/list/columns";
 import {
   PAGE_SIZE,
@@ -34,21 +33,18 @@ import {
 import {
   useSettlementBoard,
   useSettlementSearch,
-  useTodoDetails,
 } from "@/features/settlement/hooks/useSettlementBoard";
 import type { SettlementListItem } from "@/features/settlement/types";
 import {
   buildPaid,
   buildPayables,
   buildRefunds,
-  buildTodos,
-  claimKey,
   isClaimable,
   paidMonth,
   payableGroupSum,
-  todoAmount,
+  todoKey,
+  todoKeyOf,
   type SettlementBoard,
-  type SettlementTodo,
 } from "@/features/settlement/utils/board";
 import { won } from "@/features/settlement/utils/format";
 import { useCallback, useMemo } from "react";
@@ -56,6 +52,7 @@ import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const EMPTY_BOARD: SettlementBoard = {
+  todos: [],
   settlements: [],
   evidence: [],
   clawbacks: [],
@@ -71,18 +68,9 @@ const EMPTY_TEXT: Record<SettlementView, string> = {
   REFUND: "지급 뒤 환불이 없습니다",
 };
 
-/** 금액순은 줄마다 상세를 불러야 한다(목록에 금액이 없음 · AI-26) — 할 일이 이보다 많으면 고를 수 없다 */
-const AMOUNT_SORT_LIMIT = 60;
-
-const sortOptions = (todoCount: number) => [
+const SORT_OPTIONS = [
   { value: "DUE", label: "기한 가까운 순" },
-  todoCount > AMOUNT_SORT_LIMIT
-    ? {
-        value: "AMOUNT",
-        label: `금액 큰 순 · ${AMOUNT_SORT_LIMIT}건까지`,
-        disabled: true,
-      }
-    : { value: "AMOUNT", label: "금액 큰 순" },
+  { value: "AMOUNT", label: "금액 큰 순" },
 ];
 
 /** 이름만 있는 필터 선택지 — 가나다순 */
@@ -118,23 +106,20 @@ export default function SettlementManagement() {
 
   const query = useSettlementBoard();
   const search = useSettlementSearch({ keyword, marketId, creatorId });
-  const formatDue = useFormatDue();
-  const holidays = useBusinessHolidays();
   const board = query.data ?? EMPTY_BOARD;
 
   const all = useMemo(
     () => ({
-      todos: buildTodos(board, holidays),
       payables: buildPayables(board),
       paid: buildPaid(board),
       refunds: buildRefunds(board),
     }),
-    [board, holidays]
+    [board]
   );
 
   // 브랜드로 좁히면 위의 숫자도 함께 바뀐다
   const inBrand = (name: string | null) => !brand || name === brand;
-  const brandTodos = all.todos.filter((todo) => inBrand(todo.brandName));
+  const brandTodos = board.todos.filter((todo) => inBrand(todo.brandName));
   const payables = all.payables.filter(({ row }) => inBrand(row.brandName));
   const refunds = all.refunds.filter((row) => inBrand(row.brandName));
   const overdue = new Map(
@@ -151,30 +136,16 @@ export default function SettlementManagement() {
   );
   const paid = isReceiptOnly ? receiptRows : paidInBrand;
 
-  // 금액순은 줄마다 금액을 알아야 해서 전부, 기한순은 보이는 쪽만 상세를 읽는다
   const pageSlice = <T,>(rows: Array<T>) =>
     rows.slice((params.page - 1) * PAGE_SIZE, params.page * PAGE_SIZE);
-  const isTodoOpen = view === "TODO" && !isSearching;
-  const byAmount =
-    params.sort === "AMOUNT" && brandTodos.length <= AMOUNT_SORT_LIMIT;
-  const details = useTodoDetails(
-    isTodoOpen
-      ? (byAmount ? brandTodos : pageSlice(brandTodos)).map(
-          (todo) => todo.settlementId
-        )
-      : []
-  );
-  const amountOf = (todo: SettlementTodo) =>
-    Math.abs(todoAmount(todo, details.get(todo.settlementId)) ?? 0);
-  const todos = byAmount
-    ? [...brandTodos].sort((a, b) => amountOf(b) - amountOf(a))
-    : brandTodos;
+  const todos =
+    params.sort === "AMOUNT"
+      ? [...brandTodos].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
+      : brandTodos;
 
   const isTodoUrgent = brandTodos.some(
-    (todo) =>
-      todo.kind === "RESEND" ||
-      (todo.dueAt !== null &&
-        formatDue(todo.dueAt, todo.dueUnit).tone === "over")
+    ({ kind, overdue }) =>
+      overdue || kind === "PAYOUT_RESEND" || kind === "PAYOUT_MANUAL"
   );
   const isReady = query.isSuccess;
   const tabs = [
@@ -243,13 +214,13 @@ export default function SettlementManagement() {
       return (
         <>
           <PanelTable
-            columns={todoColumns(details)}
+            columns={TODO_COLUMNS}
             rows={rows}
             rowKey={(todo) => rows.indexOf(todo)}
             selectedKey={null}
             opensDetail
             onSelect={(index) =>
-              openDetail(rows[index].settlementId, rows[index].key)
+              openDetail(rows[index].settlementId, todoKey(rows[index]))
             }
             placeholder={placeholder}
             scrollKey={scrollKey}
@@ -331,7 +302,7 @@ export default function SettlementManagement() {
             openDetail(
               rows[index].originSettlementId,
               isClaimable(rows[index])
-                ? claimKey(rows[index].clawbackNumber)
+                ? todoKeyOf.clawback(rows[index].clawbackNumber)
                 : undefined
             )
           }
@@ -355,17 +326,7 @@ export default function SettlementManagement() {
     if (search.isError) return <LoadError onRetry={() => search.refetch()} />;
     if (!search.data || search.isPlaceholderData)
       return <PanelEmpty>불러오는 중…</PanelEmpty>;
-    // 차감번호 · 환불한 주문으로 찾은 것은 그 환불이 난 정산을 보인다
-    const found = new Map(
-      search.data.settlements.map((row) => [row.settlementId, row])
-    );
-    const origins = new Set(
-      search.data.clawbacks.map((row) => row.originSettlementId)
-    );
-    board.settlements
-      .filter((row) => origins.has(row.settlementId))
-      .forEach((row) => found.set(row.settlementId, row));
-    const rows = [...found.values()];
+    const rows = search.data;
     const partyName = marketId ? rows[0]?.brandName : rows[0]?.showroomName;
     const clearLabel = isParty ? "조건 지우기" : "검색 지우기";
     if (rows.length === 0) {
@@ -383,7 +344,7 @@ export default function SettlementManagement() {
           }
         >
           {!isParty &&
-            "정산번호, 공구 · 브랜드 · 인플루언서 이름, 차감번호로 찾습니다"}
+            "정산번호, 공구 · 브랜드 · 인플루언서 이름, 주문번호, 차감번호로 찾습니다"}
         </PanelEmpty>
       );
     }
@@ -419,7 +380,7 @@ export default function SettlementManagement() {
       ariaLabel="브랜드"
       value={brand}
       options={nameOptions("브랜드 전체", [
-        ...all.todos.map((todo) => todo.brandName),
+        ...board.todos.map((todo) => todo.brandName),
         ...board.settlements.map((row) => row.brandName),
         ...all.refunds.map((row) => row.brandName),
       ])}
@@ -434,7 +395,7 @@ export default function SettlementManagement() {
         <PanelSearch
           key={keyword}
           keyword={keyword}
-          placeholder="정산번호 · 공구 · 브랜드 · 인플루언서 · 차감번호"
+          placeholder="정산번호 · 공구 · 브랜드 · 인플루언서 · 주문번호 · 차감번호"
           ariaLabel="정산 검색"
           onSearch={handleSearch}
         />
@@ -514,7 +475,7 @@ export default function SettlementManagement() {
                   <PanelSelect
                     ariaLabel="정렬"
                     value={params.sort}
-                    options={sortOptions(brandTodos.length)}
+                    options={SORT_OPTIONS}
                     onChange={(value) => setParams({ sort: value })}
                   />
                 )}

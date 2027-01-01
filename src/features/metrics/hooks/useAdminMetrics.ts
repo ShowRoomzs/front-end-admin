@@ -3,16 +3,20 @@ import {
   METRICS_STALE_TIME,
 } from "@/features/metrics/constants/queryKeys";
 import { adminMetricsService } from "@/features/metrics/services/adminMetricsService";
-import type { MetricsRange } from "@/features/metrics/services/adminMetricsService";
-import type { MetricsTab } from "@/features/metrics/types";
-import { useQuery } from "@tanstack/react-query";
+import type {
+  ChartParams,
+  TableParams,
+} from "@/features/metrics/services/adminMetricsService";
+import type { MetricKey, MetricsPeriodParams } from "@/features/metrics/types";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-/** 화살표를 빠르게 눌러 지나가는 기간까지 서버에 계산시키지 않는다 */
-const SETTLE_MS = 350;
+/** 화살표를 빠르게 눌러 지나가는 기간 · 숫자까지 서버에 계산시키지 않는다 */
+const PERIOD_SETTLE_MS = 350;
+const DETAIL_SETTLE_MS = 150;
 
-function settle(signal: AbortSignal) {
+function settle(signal: AbortSignal, delay: number) {
   return new Promise<void>((resolve, reject) => {
-    const timer = window.setTimeout(resolve, SETTLE_MS);
+    const timer = window.setTimeout(resolve, delay);
     signal.addEventListener("abort", () => {
       window.clearTimeout(timer);
       reject(signal.reason);
@@ -30,29 +34,38 @@ const COMMON_OPTIONS = {
   refetchOnReconnect: false,
 } as const;
 
-export function useMetricsRange(range: MetricsRange | null) {
+export function useMetricsSummary(params: MetricsPeriodParams) {
   return useQuery({
-    queryKey: [METRICS_QUERY_KEYS.RANGE, range],
+    queryKey: [METRICS_QUERY_KEYS.SUMMARY, params],
     queryFn: async ({ signal }) => {
-      await settle(signal);
-      return adminMetricsService.getRange(range!, signal);
+      await settle(signal, PERIOD_SETTLE_MS);
+      return adminMetricsService.getSummary(params, signal);
     },
-    enabled: range !== null,
     ...COMMON_OPTIONS,
   });
 }
 
-export function useMetricsBreakdown(
-  range: MetricsRange | null,
-  tab: MetricsTab | null
-) {
+/** 막대 단위를 바꾸는 동안은 앞의 그래프를 둔다 — 숫자 · 기간이 바뀌면 부르는 쪽이 새로 그린다 */
+export function useMetricsChart(key: MetricKey, params: ChartParams) {
   return useQuery({
-    queryKey: [METRICS_QUERY_KEYS.BREAKDOWN, range, tab],
+    queryKey: [METRICS_QUERY_KEYS.CHART, key, params],
     queryFn: async ({ signal }) => {
-      await settle(signal);
-      return adminMetricsService.getBreakdown(range!, tab!, signal);
+      await settle(signal, DETAIL_SETTLE_MS);
+      return adminMetricsService.getChart(key, params, signal);
     },
-    enabled: range !== null && tab !== null,
+    placeholderData: keepPreviousData,
+    ...COMMON_OPTIONS,
+  });
+}
+
+export function useMetricsTable(key: MetricKey, params: TableParams) {
+  return useQuery({
+    queryKey: [METRICS_QUERY_KEYS.TABLE, key, params],
+    queryFn: async ({ signal }) => {
+      await settle(signal, DETAIL_SETTLE_MS);
+      return adminMetricsService.getTable(key, params, signal);
+    },
+    placeholderData: keepPreviousData,
     ...COMMON_OPTIONS,
   });
 }

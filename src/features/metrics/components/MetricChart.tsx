@@ -1,44 +1,46 @@
-import { METRICS } from "@/features/metrics/constants/metrics";
-import type { MetricId } from "@/features/metrics/constants/metrics";
-import { niceMax } from "@/features/metrics/utils/chartSeries";
 import type {
-  ChartSeries,
-  DayRange,
-} from "@/features/metrics/utils/chartSeries";
+  Metric,
+  MetricFigure,
+  MetricsChart,
+  MetricsPoint,
+} from "@/features/metrics/types";
 import {
+  comparePoint,
   formatCount,
-  getDelta,
+  formatFigure,
   round1,
-} from "@/features/metrics/utils/metricValues";
-import type { MetricValue } from "@/features/metrics/utils/metricValues";
-import { dateOf, formatMd, weekdayOf } from "@/features/metrics/utils/period";
+} from "@/features/metrics/utils/figures";
+import { parseDay, weekdayOf } from "@/features/metrics/utils/period";
 import { useState } from "react";
 
 const WIDTH = 728;
 const HEIGHT = 236;
 const LEFT = 50;
-const BOTTOM = 26;
 const TOP = 22;
-const PLOT = HEIGHT - BOTTOM - TOP;
 
-function toMetric(value: number): MetricValue {
-  return { value, part: null, whole: null, text: null };
+/** 눈금 맨 위 값 — 위로 둥근 수 */
+function niceMax(max: number) {
+  if (max <= 0) return 4;
+  const power = 10 ** Math.floor(Math.log10(max));
+  const step = [1, 2, 3, 4, 5, 6, 8, 10].find(
+    (item) => item * power >= max - 1e-9
+  );
+  return Math.max(2, (step ?? 10) * power);
 }
 
-function axisText(id: MetricId, value: number) {
-  if (id !== "gmv") return formatCount(value);
-  if (value >= 1e8) return `${round1(value / 1e8)}억`;
-  return value ? `${formatCount(value / 1e4)}만` : "0";
+function axisText({ valueType }: Metric, value: number) {
+  if (valueType === "AMOUNT") {
+    if (value >= 1e8) return `${round1(value / 1e8)}억`;
+    return value ? `${formatCount(value / 1e4)}만` : "0";
+  }
+  const text = value % 1 ? value.toFixed(1) : formatCount(value);
+  return valueType === "RATE" ? `${text}%` : text;
 }
 
-function barText(id: MetricId, value: number) {
-  return id === "gmv"
-    ? `${formatCount(value / 1e4)}만`
-    : `${formatCount(value)}${METRICS[id].unit}`;
-}
-
-function monthName(day: number) {
-  return `${dateOf(day).getUTCMonth() + 1}월`;
+function barText(metric: Metric, figure: MetricFigure) {
+  return metric.valueType === "AMOUNT" && figure.value !== null
+    ? `${formatCount(figure.value / 1e4)}만`
+    : formatFigure(metric, figure);
 }
 
 function linePath(
@@ -48,88 +50,109 @@ function linePath(
 ) {
   return values
     .map((value, index) =>
-      value == null ? "" : `${x(index).toFixed(1)} ${y(value).toFixed(1)}`
+      value === null ? "" : `${x(index).toFixed(1)} ${y(value).toFixed(1)}`
     )
     .filter(Boolean)
     .map((point, index) => `${index ? "L" : "M"}${point}`)
     .join("");
 }
 
+const firstDate = (point: MetricsPoint) =>
+  point.from.slice(5).replace("-", ".");
+
 /** 막대 = 고른 기간 · 회색 선 = 앞 기간 · 누적은 선 두 개 */
 export default function MetricChart(props: {
-  id: MetricId;
-  series: ChartSeries;
-  yesterday: number;
-  selectedBar: number | null;
-  onSelectBar: (index: number | null) => void;
+  metric: Metric;
+  chart: MetricsChart;
+  /** 고른 막대의 첫날 */
+  selected: string | null;
+  onSelect: (point: MetricsPoint | null) => void;
 }) {
-  const { id, series, yesterday, selectedBar, onSelectBar } = props;
-  const { unit, bars, values, previousBars, previousValues } = series;
+  const { metric, chart, selected, onSelect } = props;
+  const { unit, points, previousPoints } = chart;
   const [hovered, setHovered] = useState<number | null>(null);
 
-  const count =
-    unit === "c" || unit === "d"
-      ? Math.max(bars.length, previousBars.length)
-      : bars.length;
-  const top = niceMax(
-    Math.max(0, ...values.map(Number), ...previousValues.map(Number))
-  );
+  const isRate = metric.valueType === "RATE";
+  const isLine = unit === "CUMULATIVE";
+  const isDaily = unit === "DAY" || isLine;
+  const bottom = isRate && !isDaily ? 42 : 26;
+  const plot = HEIGHT - bottom - TOP;
+  const valueOf = (point: MetricsPoint | null) => point?.figure?.value ?? null;
+  const values = points.map(valueOf);
+  const previousValues = previousPoints.map(valueOf);
+
+  const count = isDaily
+    ? Math.max(points.length, previousPoints.length)
+    : points.length;
+  const max = Math.max(0, ...values.map(Number), ...previousValues.map(Number));
+  const top = isRate && max > 60 ? 100 : niceMax(max);
   const step = (WIDTH - LEFT) / count;
-  const barWidth = Math.min(unit === "d" ? 22 : 52, step * 0.6);
+  const barWidth = Math.min(unit === "DAY" ? 22 : 52, step * 0.6);
   const x = (index: number) => LEFT + step * (index + 0.5);
-  const y = (value: number) => TOP + PLOT * (1 - value / top);
-  const tickCount = top < 3 ? top : 2;
+  const y = (value: number) => TOP + plot * (1 - value / top);
+  const isWhole = metric.valueType === "COUNT" || metric.valueType === "AMOUNT";
+  const tickCount = top < 3 && isWhole ? top : 2;
   const labelEvery =
     count <= 10 ? 1 : count <= 16 ? 2 : count <= 32 ? 5 : count <= 62 ? 7 : 14;
   const hasFewBars = count <= 8;
-  // 아직 오지 않은 칸(null)은 늘 뒤에 몰려 있다
-  const lastIndex = values.filter((value) => value != null).length - 1;
+  const lastIndex = values.reduce<number>(
+    (last, value, index) => (value === null ? last : index),
+    -1
+  );
 
-  const axisLabel = (bar: DayRange) => {
-    if (unit === "m") return monthName(bar.from);
-    if (unit === "w" && hasFewBars && bar.to > bar.from) {
-      const end = formatMd(bar.to);
-      const isSameMonth = monthName(bar.from) === monthName(bar.to);
-      return `${formatMd(bar.from)} ~ ${isSameMonth ? end.slice(3) : end}`;
+  const pointName = (point: MetricsPoint) => {
+    if (unit === "DAY") {
+      const weekday = weekdayOf(parseDay(point.from) ?? 0);
+      return `${firstDate(point)} ${weekday}`;
     }
-    return formatMd(bar.from);
+    if (isLine) return `${firstDate(point)}까지`;
+    return point.label;
   };
-
-  const rangeName = (bar: DayRange) => {
-    if (unit === "m") return monthName(bar.from);
-    if (unit === "w") return `${formatMd(bar.from)} ~ ${formatMd(bar.to)}`;
-    return `${formatMd(bar.from)}${unit === "d" ? ` ${weekdayOf(bar.from)}` : "까지"}`;
-  };
+  const figureText = (figure: MetricFigure) =>
+    `${formatFigure(metric, figure)}${
+      isRate && figure.denominator
+        ? ` · ${formatCount(figure.numerator ?? 0)}/${formatCount(figure.denominator)}`
+        : ""
+    }`;
 
   const tooltip = (() => {
     if (hovered === null) return null;
-    const value = values[hovered] ?? null;
-    const before = previousValues[hovered] ?? null;
-    if (value == null && before == null) return null;
+    const point = points[hovered]?.figure ? points[hovered] : null;
+    const before =
+      valueOf(previousPoints[hovered] ?? null) === null
+        ? null
+        : previousPoints[hovered];
+    if (!point && !before) return null;
     const height = Math.min(
-      value == null ? HEIGHT : y(value),
-      before == null ? HEIGHT : y(before)
+      ...[valueOf(point), valueOf(before)].map((value) =>
+        value === null ? HEIGHT : y(value)
+      )
     );
-    const isFinished = value != null && bars[hovered].to <= yesterday;
-    const delta =
-      isFinished && before != null
-        ? getDelta(id, toMetric(value), toMetric(before)).full
-        : "";
     return {
       left: Math.max(100, Math.min(WIDTH - 90, x(hovered))),
-      top: height - (hasFewBars && unit !== "d" ? 26 : 10),
-      value,
+      top: height - (hasFewBars && unit !== "DAY" ? 26 : 10),
+      point,
       before,
-      delta,
+      delta:
+        point?.figure && before?.figure && !point.partial
+          ? comparePoint(metric, point.figure, before.figure)
+          : "",
     };
   })();
+
+  const barClass = (point: MetricsPoint) => {
+    if (selected === point.from) return "fill-sz-accent-600";
+    if (selected !== null) return "fill-[#B9C5F2] group-hover:fill-[#8FA3EC]";
+    if (!point.inPeriod) return "fill-[#B9C5F2] group-hover:fill-sz-accent-600";
+    return `${point.partial && unit !== "RECENT_WEEKS" ? "fill-[#8FA3EC]" : "fill-sz-accent-500"} group-hover:fill-sz-accent-600`;
+  };
 
   return (
     <div className="relative mt-1.5 shrink-0">
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`${METRICS[id].name} 그래프`}
+        aria-label={`${metric.label} 그래프`}
         className="block h-auto w-full overflow-visible"
         onMouseLeave={() => setHovered(null)}
       >
@@ -150,7 +173,7 @@ export default function MetricChart(props: {
                 textAnchor="end"
                 className="fill-sz-n-600 text-[11px] tabular-nums"
               >
-                {axisText(id, value)}
+                {axisText(metric, value)}
               </text>
             </g>
           );
@@ -158,24 +181,14 @@ export default function MetricChart(props: {
         <line
           x1={LEFT}
           x2={WIDTH}
-          y1={TOP + PLOT}
-          y2={TOP + PLOT}
+          y1={TOP + plot}
+          y2={TOP + plot}
           className="stroke-sz-n-400"
         />
         {Array.from({ length: count }, (_, index) => {
-          const bar = bars[index];
+          const point = points[index];
           const value = values[index] ?? null;
-          const isClickable = value != null && unit !== "c";
-          const isPartial =
-            bar !== undefined &&
-            bar.to > yesterday &&
-            bar.from <= yesterday &&
-            bar.to > bar.from;
-          let fill = "fill-sz-accent-500";
-          if (selectedBar !== null && selectedBar !== index) {
-            fill = "fill-[#B9C5F2]";
-          } else if (selectedBar === index) fill = "fill-sz-accent-600";
-          else if (isPartial) fill = "fill-[#8FA3EC]";
+          const isClickable = Boolean(point?.figure) && !isLine;
           return (
             <g
               key={index}
@@ -183,7 +196,7 @@ export default function MetricChart(props: {
               className={isClickable ? "group cursor-pointer" : ""}
               onMouseEnter={() => setHovered(index)}
               onClick={() =>
-                isClickable && onSelectBar(selectedBar === index ? null : index)
+                isClickable && onSelect(selected === point.from ? null : point)
               }
             >
               <rect
@@ -193,24 +206,37 @@ export default function MetricChart(props: {
                 height={HEIGHT}
                 fill="transparent"
               />
-              {unit !== "c" && value != null && value > 0 && (
+              {!isLine && value !== null && value > 0 && (
                 <rect
                   x={x(index) - barWidth / 2}
                   y={y(value)}
                   width={barWidth}
-                  height={TOP + PLOT - y(value)}
+                  height={TOP + plot - y(value)}
                   rx={2}
-                  className={fill}
+                  className={barClass(point)}
                 />
               )}
-              {bar && index % labelEvery === 0 && (
+              {point && index % labelEvery === 0 && (
                 <text
                   x={x(index)}
-                  y={TOP + PLOT + 18}
+                  y={TOP + plot + 18}
                   textAnchor="middle"
                   className="fill-sz-n-600 text-[11px] tabular-nums"
                 >
-                  {axisLabel(bar)}
+                  {hasFewBars || unit === "MONTH"
+                    ? point.label
+                    : firstDate(point)}
+                </text>
+              )}
+              {isRate && hasFewBars && Boolean(point?.figure?.denominator) && (
+                <text
+                  x={x(index)}
+                  y={TOP + plot + 34}
+                  textAnchor="middle"
+                  className="fill-sz-n-600 text-[11px] tabular-nums"
+                >
+                  {formatCount(point.figure?.numerator ?? 0)}/
+                  {formatCount(point.figure?.denominator ?? 0)}
                 </text>
               )}
             </g>
@@ -223,10 +249,10 @@ export default function MetricChart(props: {
             strokeLinejoin="round"
           />
           {count <= 14 &&
-            unit !== "c" &&
+            !isLine &&
             previousValues.map(
               (value, index) =>
-                value != null && (
+                value !== null && (
                   <circle
                     key={index}
                     cx={x(index)}
@@ -237,33 +263,34 @@ export default function MetricChart(props: {
                 )
             )}
           {hasFewBars &&
-            (unit === "w" || unit === "m") &&
-            values.map((value, index) => {
-              if (value == null) return null;
-              const before = previousValues[index];
+            !isDaily &&
+            points.map((point, index) => {
+              const value = values[index];
+              if (!point.figure || value === null) return null;
+              const before = previousValues[index] ?? null;
               // 앞 기간 점과 겹치면 막대 안에 적는다
               const isInside =
-                before != null &&
+                before !== null &&
                 y(before) < y(value) + 6 &&
                 y(before) > y(value) - 26 &&
-                TOP + PLOT - y(value) > 26;
+                TOP + plot - y(value) > 26;
+              let tone =
+                "fill-sz-n-900 stroke-white stroke-[4px] [paint-order:stroke]";
+              if (isInside)
+                tone = point.partial ? "fill-sz-n-900" : "fill-white";
               return (
                 <text
                   key={index}
                   x={x(index)}
                   y={y(value) + (isInside ? 18 : -8)}
                   textAnchor="middle"
-                  className={`text-[12px] font-semibold tabular-nums ${
-                    isInside
-                      ? "fill-white"
-                      : "fill-sz-n-900 stroke-white stroke-[4px] [paint-order:stroke]"
-                  }`}
+                  className={`text-[12px] font-semibold tabular-nums ${tone}`}
                 >
-                  {barText(id, value)}
+                  {barText(metric, point.figure)}
                 </text>
               );
             })}
-          {unit === "c" && lastIndex >= 0 && (
+          {isLine && points[lastIndex]?.figure && (
             <>
               <path
                 d={linePath(values, x, y)}
@@ -282,13 +309,13 @@ export default function MetricChart(props: {
                 textAnchor="middle"
                 className="fill-sz-n-900 stroke-white stroke-[4px] text-[12px] font-semibold tabular-nums [paint-order:stroke]"
               >
-                {barText(id, values[lastIndex] ?? 0)}
+                {barText(metric, points[lastIndex].figure)}
               </text>
             </>
           )}
         </g>
       </svg>
-      {tooltip && hovered !== null && (
+      {tooltip && (
         <div
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-[6px] bg-sz-n-900 px-[11px] py-[7px] text-[12px] leading-[19px] whitespace-nowrap text-white tabular-nums"
           style={{
@@ -296,25 +323,23 @@ export default function MetricChart(props: {
             top: `${(tooltip.top / HEIGHT) * 100}%`,
           }}
         >
-          {tooltip.value != null && (
+          {tooltip.point?.figure && (
             <div className="flex justify-between gap-3.5">
-              <span>{rangeName(bars[hovered])}</span>
+              <span>{pointName(tooltip.point)}</span>
               <b className="font-semibold">
-                {formatCount(tooltip.value)}
-                {METRICS[id].unit}
+                {figureText(tooltip.point.figure)}
               </b>
             </div>
           )}
-          {tooltip.before != null && (
+          {tooltip.before?.figure && (
             <div className="flex justify-between gap-3.5 text-[#C7C9D1]">
-              <span>{rangeName(previousBars[hovered])}</span>
-              <span>
-                {formatCount(tooltip.before)}
-                {METRICS[id].unit}
-              </span>
+              <span>{pointName(tooltip.before)}</span>
+              <span>{figureText(tooltip.before.figure)}</span>
             </div>
           )}
-          {tooltip.delta && <div className="text-right">{tooltip.delta}</div>}
+          {tooltip.delta && (
+            <div className="text-right font-semibold">{tooltip.delta}</div>
+          )}
         </div>
       )}
     </div>

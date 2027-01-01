@@ -14,21 +14,11 @@ import type { ReactNode } from "react";
 
 const FIXED_NOTE = "등록한 본문은 고칠 수 없습니다.";
 
-/**
- * 등록하면 알림이 어디로 가는지 — 서버는 아직 소비자에게만 보낸다(AJ-7).
- * 가지 않는 알림을 간다고 적지 않는다.
- */
+/** 등록하면 알림이 어디로 가는지 */
 function noticeText(target: TermsTarget, isRevision: boolean) {
-  if (!isRevision) {
-    return `시행일부터 가입 화면에 보입니다. 첫 버전이라 알림은 가지 않습니다. ${FIXED_NOTE}`;
-  }
-  if (target === "USER") {
-    return `소비자 앱에 알림이 바로 갑니다. ${FIXED_NOTE}`;
-  }
-  if (target === "ALL") {
-    return `소비자 앱에 알림이 바로 갑니다. 파트너센터와 쇼룸 스튜디오 알림은 준비 중입니다. ${FIXED_NOTE}`;
-  }
-  return `${TERMS_TARGET_APP[target]} 알림은 준비 중이라 가지 않습니다. ${FIXED_NOTE}`;
+  return isRevision
+    ? `${TERMS_TARGET_APP[target]}에 알림이 바로 갑니다. ${FIXED_NOTE}`
+    : `시행일부터 가입 화면에 보입니다. 첫 버전이라 알림은 가지 않습니다. ${FIXED_NOTE}`;
 }
 
 const Note = (props: { children: ReactNode }) => (
@@ -84,7 +74,7 @@ export function DiscardDraftDialog(props: {
   );
 }
 
-/** 서버에 없는 처리(AJ-9) — 개발 서버에서만 열린다 */
+/** 시행 예정 버전의 등록 취소 */
 export function CancelRegistrationDialog(props: {
   name: string;
   target: TermsTarget;

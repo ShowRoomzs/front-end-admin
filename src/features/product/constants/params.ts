@@ -43,7 +43,7 @@ export const HIDE_DETAIL_MAX_LENGTH = 500;
 export const PRODUCT_LIST_DEFAULTS: AdminProductParams = {
   displayStatus: "",
   groupBuyStatus: "",
-  sortType: "CREATED_AT",
+  sortType: "REVIEW_FIRST",
   keyword: "",
   page: 1,
   size: 20,
@@ -59,10 +59,10 @@ export const PRODUCT_GROUP_BUY_OPTIONS: Array<
   { value: "NOT_CONNECTED", label: "공구 연결 없음" },
 ];
 
-/** 시안의 기본값 「처리할 일 먼저」는 서버 정렬이 생기면(AF-56) 맨 앞에 넣고 기본값으로 바꾼다 */
 export const PRODUCT_SORT_OPTIONS: Array<
   PanelSelectOption<ProductListSortType>
 > = [
+  { value: "REVIEW_FIRST", label: "처리할 일 먼저" },
   { value: "STOCK_ASC", label: "재고 적은 순" },
   { value: "MODIFIED_AT", label: "최근 수정 순" },
   { value: "CREATED_AT", label: "최근 등록 순" },

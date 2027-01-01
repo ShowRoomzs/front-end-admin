@@ -1,4 +1,5 @@
 import type { BaseParams } from "@/common/types";
+import type { PageResponse } from "@/common/types/page";
 
 /*
   어드민 계약 관리(§28) 타입 — 백엔드 `api/admin/contract/dto/AdminContractDto.java`와 1:1.
@@ -30,33 +31,25 @@ export type ContractStatusTone =
   | "SUCCESS"
   | "DANGER";
 
-/** 목록 탭 6종 — 작성중·검토 반려는 탭이 없다(전체 탭에 배지로만 남는다) */
-export type AdminContractTab =
-  | "ALL"
-  | "REVIEW_PENDING"
-  | "SIGNING"
-  | "CONCLUSION_PENDING"
+/** 첫 화면의 묶음 — 처리할 일 · 기다리는 중 · 계약 성립 · 종료 */
+export type AdminContractBoardGroup =
+  | "TODO"
+  | "WAITING"
   | "CONCLUDED"
   | "CLOSED";
 
-/**
- * 조치 큐 — 선택하면 탭·정렬보다 우선한다. 서버는 5종을 센다.
- * `RESEND`는 rev.8 ②로 화면에서 뺐다(재발송 요청은 20a 운영팀 채널 카드) — 응답 호환으로만 남긴다.
- */
-export type AdminContractQueue =
+/** 줄의 종류 — 처리할 일 4가지와 기다리는 중 3가지 */
+export type AdminContractBoardKind =
   | "REVIEW"
-  | "CONCLUSION"
-  /** 서명 확인 — 지금 서버 */
-  | "EXPIRY"
-  /** 서명 확인 — 다음 서버가 `EXPIRY` 대신 쓰는 이름(AG-16) */
   | "SIGNATURE"
-  | "RESEND"
-  | "TERMINATION";
+  | "CONCLUSION"
+  | "TERMINATION"
+  | "SIGNING"
+  | "PAUSED"
+  | "REVIEW_REJECTED";
 
-export type AdminContractSort =
-  | "REVIEW_REQUESTED_ASC"
-  | "CREATED_DESC"
-  | "START_AT_ASC";
+/** 계약 성립 · 종료의 순서 — 처리할 일 · 기다리는 중은 늘 기한순이다 */
+export type AdminContractSort = "RECENT_DESC" | "START_AT_ASC";
 
 /** 원고료(고정 지급) 지급 시점 — 화면 글자는 서버 `triggerLabel`을 쓴다 */
 export type FixedFeeTrigger =
@@ -158,40 +151,51 @@ export interface SanctionHoldView {
 /** 직권 취소 요청이 들어온 경로 — 서버 `ContractCancelRequestChannel`. 운영자가 취소 모달에서 고른다 */
 export type ContractCancelRequestChannel = "THREAD" | "PHONE" | "EMAIL" | "ETC";
 
-export interface AdminContractListParams extends BaseParams {
-  tab: AdminContractTab;
-  /** 빈 문자열이면 큐 미선택 */
-  queue: AdminContractQueue | "";
+export interface AdminContractBoardParams extends BaseParams {
+  group: AdminContractBoardGroup;
   keyword: string;
   sort: AdminContractSort;
 }
 
-export interface AdminContractListItem {
+export interface AdminContractBoardRow {
   contractId: number;
   contractNumber: string | null;
   title: string | null;
+  marketId: number;
   brandName: string;
+  creatorId: number | null;
   creatorName: string | null;
-  itemCount: number;
+  status: ContractStatus;
+  /** 계약 성립 · 종료는 null */
+  kind: AdminContractBoardKind | null;
+  kindLabel: string | null;
+  /** 기다리는 중만 — 「서명 1 / 2」 「벨라코스 이용 정지 해제」 */
+  waitingFor: string | null;
+  /** 멈춘 계약 · 반려는 null */
+  dueAt: string | null;
+  overdue: boolean;
+  signedCount: number;
+  documentCount: number;
+  checkCount: number;
+  suspendedParty: SanctionHoldView["party"];
   startAt: string | null;
   endAt: string | null;
-  reviewRequestedAt: string | null;
-  status: ContractStatus;
-  statusLabel: string;
-  statusTone: ContractStatusTone;
-  /** 정지 보류(1017 설계서 8-4) — 당사자 정지면 검토 · 체결을 진행하지 않는다 */
-  sanctionHold: SanctionHoldView | null;
+  /** 계약 성립만 */
+  groupBuyStatus: string | null;
+  groupBuyStatusLabel: string | null;
+  establishedAt: string | null;
+  /** 종료만 */
+  closeReason: ContractStatus | null;
+  closeReasonLabel: string | null;
+  closedAt: string | null;
 }
 
-/** 검색과 무관한 큐·탭 카운트 */
-export interface AdminContractSummary {
-  queues: Partial<Record<AdminContractQueue, number>>;
-  tabCounts: Partial<Record<AdminContractTab, number>>;
-  /**
-   * 조치 큐 합계(재발송 요청 `RESEND` 제외 · rev.8 ② · 백엔드 58 계획 5-33) = GNB 「계약 관리」 배지.
-   * 화면은 `utils/summary.ts`의 `contractActionRequiredCount`로 읽는다.
-   */
-  actionRequiredCount: number;
+/** 첫 화면(`GET /board`) — 숫자 4개는 검색어를 반영한다 */
+export interface AdminContractBoard {
+  group: AdminContractBoardGroup;
+  counts: { todo: number; waiting: number; concluded: number; closed: number };
+  overdueCount: number;
+  rows: PageResponse<AdminContractBoardRow>;
 }
 
 export interface AdminContractInfo {

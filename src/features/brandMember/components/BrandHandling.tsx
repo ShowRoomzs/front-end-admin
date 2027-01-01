@@ -1,4 +1,9 @@
-import { WITHDRAWN_RECORDS_TEXT } from "@/features/memberShared/constants/withdrawalCopy";
+import {
+  eventDate,
+  eventDateTime,
+  wallMonthDay,
+  withdrawnRecordsText,
+} from "@/features/memberShared/utils/format";
 import {
   KvList,
   KvRow,
@@ -14,11 +19,6 @@ import {
   WithdrawalSection,
 } from "@/features/memberShared/components/panel/MemberSections";
 import { threadPath } from "@/features/memberShared/constants/params";
-import {
-  eventDate,
-  eventDateTime,
-  wallMonthDay,
-} from "@/features/memberShared/utils/format";
 
 /** 오른쪽 칸 맨 위 — 탈퇴 신청 · 이용 정지 · 탈퇴한 브랜드. 활성이면 아무것도 없다 */
 export function BrandHandling(props: {
@@ -46,7 +46,9 @@ export function BrandHandling(props: {
           </KvRow>
           {isFull && <KvRow label="사유">{reason || "적지 않음"}</KvRow>}
           <KvRow label="담당자 정보">탈퇴할 때 파기</KvRow>
-          <KvRow label="거래 기록">{WITHDRAWN_RECORDS_TEXT}</KvRow>
+          <KvRow label="거래 기록">
+            {withdrawnRecordsText(detail.retention)}
+          </KvRow>
         </KvList>
         <SideNote>다시 입점하려면 새로 신청해야 합니다.</SideNote>
       </PanelSection>

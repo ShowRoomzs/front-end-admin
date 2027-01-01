@@ -4,7 +4,7 @@ import {
   PeriodList,
   RangeCalendar,
 } from "@/features/metrics/components/PeriodPopovers";
-import { PERIOD_UNITS, getFirstDay } from "@/features/metrics/utils/period";
+import { PERIOD_UNITS } from "@/features/metrics/utils/period";
 import type { Period, PeriodUnit } from "@/features/metrics/utils/period";
 import { useEffect, useState } from "react";
 
@@ -13,11 +13,13 @@ export default function PeriodBar(props: {
   period: Period;
   note: string;
   yesterday: number;
+  /** 서비스를 연 날 */
+  firstDay: number;
   /** 단위를 바꾸거나 다른 기간으로 — day가 든 기간을 연다 */
   onChange: (unit: Exclude<PeriodUnit, "c">, day: number) => void;
   onApplyCustom: (from: number, to: number) => void;
 }) {
-  const { period, note, yesterday, onChange, onApplyCustom } = props;
+  const { period, note, yesterday, firstDay, onChange, onApplyCustom } = props;
   const { unit } = period;
   const [popover, setPopover] = useState<"list" | "calendar" | null>(null);
 
@@ -43,6 +45,7 @@ export default function PeriodBar(props: {
       from={period.start}
       to={period.lastDay}
       yesterday={yesterday}
+      firstDay={firstDay}
       onCancel={() => setPopover(null)}
       onApply={(from, to) => {
         setPopover(null);
@@ -61,7 +64,7 @@ export default function PeriodBar(props: {
           type="button"
           aria-label="이전 기간"
           className={ARROW_CLASS}
-          disabled={period.start <= getFirstDay(yesterday)}
+          disabled={period.start <= firstDay}
           onClick={() => onChange(unit, period.start - 1)}
         >
           ‹
@@ -97,6 +100,7 @@ export default function PeriodBar(props: {
           <PeriodList
             unit={unit}
             yesterday={yesterday}
+            firstDay={firstDay}
             selectedStart={period.start}
             onSelect={(day) => {
               setPopover(null);

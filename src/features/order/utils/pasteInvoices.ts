@@ -1,4 +1,4 @@
-import type { ExceptionItem } from "@/features/order/exceptionTypes";
+import type { OrderTodo } from "@/features/order/types";
 
 const digits = (value: string) => value.replace(/\D/g, "");
 const isPhone = (value: string) => /^01\d{8,9}$/.test(value);
@@ -13,11 +13,11 @@ function findInvoice(rest: string) {
 }
 
 /** 붙여 넣은 글에서 주문번호가 있는 줄을 찾아 하위주문마다 송장번호를 뽑는다 */
-export function parseInvoices(text: string, tasks: Array<ExceptionItem>) {
+export function parseInvoices(text: string, tasks: Array<OrderTodo>) {
   const lines = text.split(/\r?\n/);
   const found = new Map<number, string>();
-  tasks.forEach(({ deliveryGroupId, targetNumber }) => {
-    const escaped = targetNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  tasks.forEach(({ deliveryGroupId, orderNumber }) => {
+    const escaped = orderNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const pattern = new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, "i");
     lines.forEach((line) => {
       if (!pattern.test(line)) return;

@@ -1,18 +1,17 @@
+import { DueText } from "@/common/components/Panel/DueText";
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
 import { formatShortDateTime, formatWon } from "@/features/order/utils/format";
-import type { RefundItem, RefundListTab } from "@/features/refund/types";
-import {
-  refundStateLabel,
-  refundTaskLabel,
-} from "@/features/refund/utils/view";
+import { LastMemo } from "@/features/recordMemo/components/LastMemo";
+import type { RefundItem, RefundView } from "@/features/refund/types";
+import { refundStateLabel } from "@/features/refund/utils/view";
 
 type RefundColumn = PanelColumn<RefundItem>;
 
 const number: RefundColumn = {
   key: "number",
   header: "환불번호",
-  width: 140,
-  render: ({ refundNo }) => <b className="font-semibold">{refundNo}</b>,
+  width: 100,
+  render: ({ refundNo }) => refundNo,
 };
 const brand: RefundColumn = {
   key: "brand",
@@ -55,18 +54,24 @@ const order: RefundColumn = {
   width: 170,
   render: ({ orderNumber }) => orderNumber,
 };
-const createdAt: RefundColumn = {
-  key: "createdAt",
-  header: "환불 요청",
-  width: 120,
-  render: (item) => formatShortDateTime(item.createdAt),
+const consumer: RefundColumn = {
+  key: "consumer",
+  header: "소비자",
+  width: 90,
+  render: ({ consumerName }) => consumerName,
 };
-const executedAt: RefundColumn = {
-  key: "executedAt",
+const processedAt: RefundColumn = {
+  key: "processedAt",
   header: "처리한 때",
   width: 120,
   render: (item) =>
-    item.executedAt ? formatShortDateTime(item.executedAt) : "",
+    item.processedAt ? formatShortDateTime(item.processedAt) : "",
+};
+const processedBy: RefundColumn = {
+  key: "processedBy",
+  header: "처리한 사람",
+  width: 100,
+  render: ({ processedByName }) => processedByName,
 };
 const state: RefundColumn = {
   key: "state",
@@ -75,36 +80,56 @@ const state: RefundColumn = {
   render: (item) => refundStateLabel(item),
 };
 
-/** 칸마다 다른 열 — 소비자 · 기한 · 처리한 사람 · 마지막 메모는 서버가 주면 붙인다(AH-30) */
-export const REFUND_COLUMNS: Record<
-  Exclude<RefundListTab, "VOID">,
-  Array<RefundColumn>
-> = {
-  TASK: [
+const DONE: Array<RefundColumn> = [
+  number,
+  consumer,
+  brand,
+  reason,
+  payment,
+  amount,
+  processedAt,
+  processedBy,
+  order,
+];
+
+/** 칸마다 다른 열 */
+export const REFUND_COLUMNS: Record<RefundView, Array<RefundColumn>> = {
+  TODO: [
     {
       key: "task",
       header: "할 일",
-      width: 130,
-      render: (item) => (
-        <b className="font-semibold">{refundTaskLabel(item)}</b>
+      width: 120,
+      render: ({ todoKindLabel }) => (
+        <b className="font-semibold">{todoKindLabel}</b>
       ),
     },
-    { ...number, render: ({ refundNo }) => refundNo },
+    number,
+    consumer,
     brand,
-    reason,
+    { ...reason, width: 150 },
     payment,
     amount,
-    createdAt,
-    order,
+    {
+      key: "due",
+      header: "기한",
+      width: 110,
+      render: ({ dueAt }) => <DueText dueAt={dueAt} unit="business" />,
+    },
+    {
+      key: "memo",
+      header: "마지막 메모",
+      render: ({ lastMemo }) => <LastMemo memo={lastMemo} />,
+    },
   ],
   WAITING: [
     {
       ...state,
       width: 150,
-      render: ({ status }) =>
-        status === "EXECUTING" ? "PG 결과 확인 중" : "계좌 등록 기다림",
+      render: ({ todoKind }) =>
+        todoKind === "PG_CHECKING" ? "PG 결과 확인 중" : "계좌 등록 기다림",
     },
     number,
+    consumer,
     brand,
     reason,
     payment,
@@ -113,12 +138,13 @@ export const REFUND_COLUMNS: Record<
       key: "next",
       header: "다음에 일어날 일",
       width: 260,
-      render: ({ status }) =>
-        status === "EXECUTING"
+      render: ({ todoKind }) =>
+        todoKind === "PG_CHECKING"
           ? "결과가 오면 완료나 실패로 바뀜"
           : "소비자가 계좌를 등록하면 처리할 일로",
     },
   ],
-  DONE: [number, brand, reason, payment, amount, executedAt, order],
-  ALL: [state, number, brand, reason, payment, amount, executedAt, order],
+  DONE,
+  REJECTED: DONE,
+  ALL: [{ ...state, width: 110 }, ...DONE],
 };

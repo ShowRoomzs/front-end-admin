@@ -102,7 +102,7 @@ function conditionText(conditions: Array<WithdrawalCondition>) {
 /** 탈퇴 신청 칸 — 상세에서는 「지금」. 승인 · 반려는 맨 아래 버튼 줄(`MemberActions`)에서 한다 */
 export function WithdrawalSection(props: {
   requestedAt: string;
-  dueAt: string | null | undefined;
+  dueAt: string;
   reason: string | null;
   conditions: Array<WithdrawalCondition>;
   /** 더할 `KvRow`(현금영수증) */

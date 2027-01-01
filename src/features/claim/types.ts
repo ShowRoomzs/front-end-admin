@@ -1,4 +1,5 @@
 import type { BaseParams } from "@/common/types";
+import type { RecordMemo } from "@/features/recordMemo/types";
 
 /*
   어드민 반품·교환(06b) — 백엔드 `AdminTransactionDto`(06b 부분)와 그 안에 감싼
@@ -20,7 +21,11 @@ export type ClaimTab =
   | "DONE";
 
 /** `ClaimSort` — 없으면 탭 기본 정렬(작업 탭은 단계 진입 오래된순 · 전체·완료는 최신순) */
-export type ClaimSort = "REQUESTED_DESC" | "ELAPSED_ASC";
+export type ClaimSort =
+  | "REQUESTED_DESC"
+  | "REQUESTED_ASC"
+  | "ELAPSED_ASC"
+  | "DUE_ASC";
 
 export type ClaimType = "RETURN" | "EXCHANGE";
 
@@ -153,11 +158,8 @@ export interface SellerClaimDispute {
   acceptedAt: string | null;
   /** 재발송비 결제 기한 · 고지 · 보관 기한이 멈췄다 — 그동안 기한 값은 멈추기 전 값이다 */
   deadlinePaused: boolean;
-  /**
-   * 운영자가 판정한 시각(AH-25) — 판정 전 null. 반려 유지 판정이 있는 서버는 늘 준다. 응답에 없으면
-   * 판정 API가 없고, 받아들여도 소비자 문의에 답변하지 않는 서버다
-   */
-  decidedAt?: string | null;
+  /** 운영자가 판정한 시각 — 판정 전 null */
+  decidedAt: string | null;
 }
 
 export interface SellerClaimListItem {
@@ -230,6 +232,37 @@ export interface ClaimListItem {
   disputedAt: string | null;
   /** 「경과」 — 현재 단계 진입부터의 영업일(기산일 불산입 · 주말·공휴일 제외) */
   elapsedBusinessDays: number;
+  /**
+   * 그 단계의 기한 — 회수 송장 · 검수 · 재발송 · 재발송비 결제 또는 보관. 회수 중 · 완료와 이의로 멈춘 건은 null
+   */
+  stageDueAt: string | null;
+  stageOverdue: boolean;
+  /** 재발송비를 냈는가 — 낼 돈이 없으면 null */
+  feePaid: boolean | null;
+  lastMemo: RecordMemo | null;
+}
+
+/** `AdminClaimTodo` — 처리할 일 한 줄 */
+export interface ClaimTask {
+  /** 반려 이의 · 배송비 이의 · 교환 검수 무응답 · 탈퇴 브랜드 검수 */
+  kind:
+    | "REJECT_DISPUTE"
+    | "FREIGHT_DISPUTE"
+    | "EXCHANGE_UNANSWERED"
+    | "WITHDRAWN_INSPECTION";
+  kindLabel: string;
+  claimId: number;
+  claimNumber: string;
+  type: ClaimType;
+  orderNumber: string;
+  consumerName: string;
+  marketId: number;
+  brandName: string;
+  productLabel: string;
+  requestedAt: string;
+  dueAt: string;
+  overdue: boolean;
+  lastMemo: RecordMemo | null;
 }
 
 // ── 요약 ──────────────────────────────────────────────
@@ -242,13 +275,15 @@ export interface ClaimKpi {
   overdue: number;
 }
 
-/** `AdminTransactionDto.ClaimSummary` — 검색 조건·기간과 무관한 전체 기준 */
+/** `AdminTransactionDto.ClaimSummary` — 보낸 조건 안에서 센다 */
 export interface ClaimSummary {
   kpi: ClaimKpi;
   tabCounts: Record<ClaimTab, number>;
   typeCounts: Record<ClaimType, number>;
   /** 반려 이의 미처리 — 사이드바 「반품·교환」 배지 */
   disputeCount: number;
+  /** 처리할 일 건수 — 조건과 상관없다 */
+  todoCount: number;
 }
 
 // ── 상세(SellerClaimDetailResponse + 어드민 열) ───────
@@ -444,6 +479,9 @@ export interface ClaimDispute {
   createdAt: string;
   answered: boolean;
   answeredAt: string | null;
+  /** 판정 기한 — 이의를 낸 날 + 3영업일 */
+  dueAt: string;
+  overdue: boolean;
 }
 
 /**
@@ -515,9 +553,9 @@ export interface ClaimDetail {
    * 통과분 상품 금액(어-14 · 5d6789ec) — 같은 요청(회수 묶음)에서 반려되지 않은 항목의 단가 × 수량 합.
    * 반품만 · 검수 전이면 null
    */
-  passedGoodsAmount?: number | null;
+  passedGoodsAmount: number | null;
   /** 요청 단위 환불 집행 시각(어-14) — 검수 통과 환불이 집행된 시각 · 집행 전 · 환불 없음이면 null */
-  refundExecutedAt?: string | null;
+  refundExecutedAt: string | null;
 }
 
 /** `AdminClaimDisputePreview` — B2 인용 전 운임 환급 예정액 */
@@ -548,7 +586,7 @@ export interface ClaimDisputeKeepRequest {
 
 /** `DisputeAcceptResponse` — 두 조치가 같은 응답을 쓴다 */
 export interface ClaimActionResponse {
-  refundTaskId: number;
+  refundTaskId: number | null;
   /** 환불 관리 검색어 「RFD-918」 */
   refundNo: string;
   amount: number;
@@ -596,6 +634,12 @@ export interface ClaimListState {
   page: number;
   size: number;
 }
+
+/** `GET /admin/claims/summary` 조건 */
+export type ClaimSummaryQuery = Pick<
+  ClaimListQuery,
+  "marketId" | "types" | "reason" | "from"
+>;
 
 /** 서버로 보내는 목록 조건(`GET /admin/claims`) */
 export interface ClaimListQuery {

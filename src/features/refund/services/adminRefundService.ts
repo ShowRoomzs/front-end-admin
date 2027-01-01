@@ -5,10 +5,13 @@ import type {
   RefundDetail,
   RefundExecuteResponse,
   RefundItem,
+  RefundAccountReason,
+  RefundFilterQuery,
   RefundListQuery,
   RefundManualCompleteRequest,
   RefundSummary,
   RefundTransferCompleteRequest,
+  RefundUserQuery,
   RefundVoidRequest,
 } from "@/features/refund/types";
 
@@ -16,17 +19,18 @@ const BASE = "/admin/refunds";
 
 /** 어드민 환불 API — 백엔드 `AdminRefundController`와 1:1 */
 export const adminRefundService = {
-  getList: async (params: RefundListQuery) => {
+  getList: async (params: RefundListQuery | RefundUserQuery) => {
     const { data } = await apiInstance.get<PageResponse<RefundItem>>(BASE, {
       params: paramsToSearchParams(params),
-      // 화면이 실패를 본문에 그리고, 왼쪽 메뉴 숫자로 어느 화면에서든 부른다
+      // 화면이 실패를 본문에 그린다
       suppressErrorToast: true,
     });
     return data;
   },
 
-  getSummary: async () => {
+  getSummary: async (params: RefundFilterQuery = {}) => {
     const { data } = await apiInstance.get<RefundSummary>(`${BASE}/summary`, {
+      params: paramsToSearchParams(params),
       // 왼쪽 메뉴 숫자라 어느 화면에서든 부른다
       suppressErrorToast: true,
     });
@@ -61,6 +65,15 @@ export const adminRefundService = {
     const { data } = await apiInstance.post<RefundItem>(
       `${BASE}/${refundTaskId}/transfer-complete`,
       body
+    );
+    return data;
+  },
+
+  /** 계좌 다시 요청 — 소비자가 새 계좌를 등록할 때까지 「기다리는 중」이 된다 */
+  requestAccount: async (refundTaskId: number, reason: RefundAccountReason) => {
+    const { data } = await apiInstance.post<RefundDetail>(
+      `${BASE}/${refundTaskId}/account-request`,
+      { reason }
     );
     return data;
   },

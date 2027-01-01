@@ -1,9 +1,7 @@
 import toast from "@/common/lib/toast";
-import { getApiError } from "@/common/utils/apiError";
 import { ADMIN_CLAIM_QUERY_KEYS } from "@/features/claim/constants/queryKeys";
 import { adminClaimService } from "@/features/claim/services/adminClaimService";
 import { INQUIRY_DETAIL_QUERY_KEY } from "@/features/inquiry/constants/queryKey";
-import { inquiryService } from "@/features/inquiry/services/inquiryService";
 import { ORDER_QUERY_KEYS } from "@/features/order/constants/queryKeys";
 import { formatWon } from "@/features/order/utils/format";
 import { REFUND_QUERY_KEYS } from "@/features/refund/constants/queryKeys";
@@ -14,7 +12,6 @@ const STALE_KEYS = [
   ...Object.values(ADMIN_CLAIM_QUERY_KEYS),
   ...Object.values(REFUND_QUERY_KEYS),
   ORDER_QUERY_KEYS.TASKS,
-  ORDER_QUERY_KEYS.ISSUES,
   ORDER_QUERY_KEYS.DETAIL,
   INQUIRY_DETAIL_QUERY_KEY,
 ];
@@ -37,37 +34,12 @@ function useSettle() {
 export function useAcceptDispute() {
   const settle = useSettle();
   return useMutation({
-    mutationFn: async (v: {
-      claimId: number;
-      reason: string;
-      /** 여기서 답변할 이의 문의 — 이미 답변했거나 서버가 받아들이며 함께 답변하면 null */
-      inquiryId: number | null;
-    }) => {
-      const result = await adminClaimService.acceptDispute(v.claimId, {
-        detail: v.reason,
-      });
-      let isAnswered = true;
-      if (v.inquiryId !== null) {
-        try {
-          await inquiryService.registerAnswer(v.inquiryId, {
-            content: v.reason,
-          });
-        } catch (error) {
-          // 그 사이 답변이 등록된 문의면 할 일이 없다
-          isAnswered = getApiError(error).code === "INQUIRY_ALREADY_ANSWERED";
-        }
-      }
-      return { ...result, isAnswered };
-    },
-    onSuccess: ({ amount, isAnswered }) => {
+    mutationFn: (v: { claimId: number; reason: string }) =>
+      adminClaimService.acceptDispute(v.claimId, { detail: v.reason }),
+    onSuccess: ({ amount }) => {
       toast.success(
         `이의를 받아들였습니다. ${formatWon(amount)}이 환불 대기로 넘어갔습니다.`
       );
-      if (!isAnswered) {
-        toast.error(
-          "소비자 문의에 답변을 등록하지 못했습니다. 1:1 문의에서 답변해 주세요."
-        );
-      }
     },
     onSettled: settle,
   });

@@ -13,7 +13,6 @@ import {
   CHANGE_REQUEST_LIST_QUERY_KEY,
   CHANGE_REQUEST_SUMMARY_QUERY_KEY,
 } from "@/features/changeRequest/constants/queryKey";
-import { useGetOtherPendingRequests } from "@/features/changeRequest/hooks/useGetOtherPendingRequests";
 import {
   changeRequestService,
   type ChangeRequestDetailInfo,
@@ -24,10 +23,7 @@ import {
   getChecks,
   needsHometax,
 } from "@/features/changeRequest/utils/guide";
-import {
-  getTypeLabel,
-  resolveRequester,
-} from "@/features/changeRequest/utils/requester";
+import { getTypeLabel } from "@/features/changeRequest/utils/requester";
 import {
   getBusinessNumber,
   getChangedValues,
@@ -97,7 +93,7 @@ export default function ChangeRequestReview(props: {
   const { detail, deadline, tab, pendingIds, removePending, navigation } =
     props;
   const [dialog, setDialog] = useState<"approve" | "reject" | null>(null);
-  const others = useGetOtherPendingRequests(detail);
+  const others = detail.otherPendingRequests;
 
   const { isSubmitting, process } = useReviewProcess({
     id: detail.requestId,
@@ -126,7 +122,7 @@ export default function ChangeRequestReview(props: {
 
   const { status } = detail;
   const isPending = status === "PENDING";
-  const requester = resolveRequester(detail);
+  const requester = detail.requester;
   const isCreator = requester.type === "CREATOR";
   const typeLabel = getTypeLabel(detail.type);
   const businessNumber = getBusinessNumber(detail);
@@ -206,16 +202,17 @@ export default function ChangeRequestReview(props: {
                 ))}
               </ol>
               {/* 서류가 없는 요청은 서류 자리에 같은 버튼이 있다 */}
-              {needsHometax(detail) && detail.evidence?.fileUrl && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {businessNumber && (
-                    <ReviewCopyButton value={businessNumber}>
-                      사업자등록번호 복사
-                    </ReviewCopyButton>
-                  )}
-                  <HometaxLink className={PANEL_BTN_SM} />
-                </div>
-              )}
+              {needsHometax(detail) &&
+                detail.evidences.some((file) => file.fileUrl) && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {businessNumber && (
+                      <ReviewCopyButton value={businessNumber}>
+                        사업자등록번호 복사
+                      </ReviewCopyButton>
+                    )}
+                    <HometaxLink className={PANEL_BTN_SM} />
+                  </div>
+                )}
             </PanelSection>
           )}
 

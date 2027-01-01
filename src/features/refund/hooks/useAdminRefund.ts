@@ -7,11 +7,13 @@ import { formatWon } from "@/features/order/utils/format";
 import { REFUND_QUERY_KEYS } from "@/features/refund/constants/queryKeys";
 import { adminRefundService } from "@/features/refund/services/adminRefundService";
 import type {
+  RefundAccountReason,
+  RefundFilterQuery,
   RefundListQuery,
   RefundManualCompleteRequest,
   RefundTransferCompleteRequest,
 } from "@/features/refund/types";
-import { searchRefunds } from "@/features/refund/utils/searchRefunds";
+import { fetchConsumerRefunds } from "@/features/refund/utils/consumerRefunds";
 import { SETTLEMENT_QUERY_KEYS } from "@/features/settlement/constants/params";
 import {
   keepPreviousData,
@@ -29,11 +31,21 @@ export function useGetRefundList(query: RefundListQuery, enabled = true) {
   });
 }
 
-export function useGetRefundSearch(keyword: string) {
+/** 묶음별 건수 — 목록과 같은 조건으로 센다 */
+export function useGetRefundSummary(query: RefundFilterQuery) {
   return useQuery({
-    queryKey: [REFUND_QUERY_KEYS.LIST, "search", keyword],
-    queryFn: () => searchRefunds(keyword),
-    enabled: keyword !== "",
+    queryKey: [REFUND_QUERY_KEYS.SUMMARY, query],
+    queryFn: () => adminRefundService.getSummary(query),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** 소비자 상세에서 넘어왔을 때 — 그 소비자의 환불 전부 */
+export function useGetConsumerRefunds(userId: string) {
+  return useQuery({
+    queryKey: [REFUND_QUERY_KEYS.LIST, "consumer", userId],
+    queryFn: () => fetchConsumerRefunds(Number(userId)),
+    enabled: userId !== "",
   });
 }
 
@@ -67,7 +79,7 @@ export function useBanks(enabled: boolean) {
 /** 환불이 바뀌면 주문 · 반품·교환 · 정산 상세도 바뀐다 */
 const STALE_KEYS = [
   REFUND_QUERY_KEYS.LIST,
-  REFUND_QUERY_KEYS.ACTIVE,
+  REFUND_QUERY_KEYS.SUMMARY,
   REFUND_QUERY_KEYS.DETAIL,
   ORDER_QUERY_KEYS.LIST,
   ORDER_QUERY_KEYS.DETAIL,
@@ -138,6 +150,19 @@ export function useCompleteTransfer() {
       toast.success(
         `${refundNo}${objectParticle(refundNo)} 송금 완료로 적었습니다.`
       );
+    },
+    onSettled: settle,
+  });
+}
+
+/** 계좌 다시 요청 — 소비자에게 알림이 간다 */
+export function useRequestAccount() {
+  const settle = useSettle();
+  return useMutation({
+    mutationFn: (v: Target & { reason: RefundAccountReason }) =>
+      adminRefundService.requestAccount(v.refundTaskId, v.reason),
+    onSuccess: (_, { refundNo }) => {
+      toast.success(`${refundNo} 소비자에게 환불계좌를 다시 요청했습니다.`);
     },
     onSettled: settle,
   });

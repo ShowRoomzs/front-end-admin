@@ -19,7 +19,6 @@ import {
   useConsumerDetailMutations,
   useConsumerHistories,
   useConsumerMemos,
-  useConsumerOpenClaims,
 } from "@/features/consumer/hooks/useConsumerDetail";
 import type {
   ConsumerDetail as ConsumerDetailData,
@@ -48,7 +47,7 @@ function ConsumerSide(props: {
   const isWithdrawn = detail.status === "WITHDRAWN";
   const memos = useConsumerMemos(detail);
   const histories = useConsumerHistories(detail);
-  const tasks = consumerTasks(detail, useConsumerOpenClaims(detail));
+  const tasks = consumerTasks(detail);
   const { createMemo } = useConsumerDetailMutations(detail.userId);
 
   return (

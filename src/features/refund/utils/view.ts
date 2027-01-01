@@ -4,12 +4,6 @@ import type { RefundDetail, RefundItem } from "@/features/refund/types";
 
 type RefundState = Pick<RefundItem, "status" | "method">;
 
-/** 할 일 — 처리할 일 표의 첫 열 */
-export function refundTaskLabel(item: RefundState) {
-  if (item.method === "BANK_TRANSFER") return "계좌로 보내기";
-  return item.status === "FAILED" ? "다시 보내기" : "환불하기";
-}
-
 /** 지금 상태 — 「환불 대기」 · 「송금 완료」 */
 export function refundStateLabel({ status, method }: RefundState) {
   const isTransfer = method === "BANK_TRANSFER";
@@ -27,12 +21,9 @@ export function refundStateLabel({ status, method }: RefundState) {
   }
 }
 
-/** 소비자의 계좌를 아직 모른다 */
+/** 소비자가 계좌를 아직 등록하지 않았다 — 송금 기한은 계좌를 받아야 생긴다 */
 export const isAccountWaiting = ({ transfer, status }: RefundDetail) =>
-  status === "PENDING" &&
-  transfer !== null &&
-  !transfer.suggestedAccount &&
-  transfer.linkedInquiryId === null;
+  status === "PENDING" && transfer !== null && transfer.transferDueAt === null;
 
 /** 제목 줄 오른쪽 단계 */
 export function refundSteps(detail: RefundDetail) {

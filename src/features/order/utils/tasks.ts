@@ -1,47 +1,29 @@
-import type { ExceptionItem } from "@/features/order/exceptionTypes";
 import {
   ORDER_BULK_PATH,
   orderDetailPath,
 } from "@/features/order/constants/params";
-import type { TaskOrder } from "@/features/order/hooks/useOrderTasks";
+import type { OrderTodo } from "@/features/order/types";
 
 export interface OrderTaskRow {
   /** 줄을 가리키는 값 — 첫 하위주문 ID */
   key: number;
-  tasks: Array<ExceptionItem>;
-  /** 첫 주문 — 아직 못 받았거나 조건에 맞지 않으면 없다 */
-  first: TaskOrder | undefined;
-  groupBuyTitle: string | null;
+  tasks: Array<OrderTodo>;
 }
 
-export const isShipTask = (task: ExceptionItem) => task.kind === "SHIP_OVERDUE";
+export const isShipTask = (task: OrderTodo) => task.kind === "SHIP_OVERDUE";
 
-export const taskLabel = (task: ExceptionItem) =>
-  isShipTask(task) ? "발송 기한 지남" : "취소 요청 미응답";
-
-/** 같은 브랜드 · 같은 공구 · 같은 기한의 늦은 주문은 한 줄로 묶는다. 돈이 나가는 취소 요청은 묶지 않는다 */
-export function groupTasks(
-  tasks: Array<ExceptionItem>,
-  orders: Map<number, TaskOrder> | undefined
-): Array<OrderTaskRow> {
+/** 같은 공구 · 같은 기한의 늦은 주문은 한 줄로 묶는다. 돈이 나가는 일은 묶지 않는다 */
+export function groupTasks(tasks: Array<OrderTodo>): Array<OrderTaskRow> {
   const rows = new Map<string, OrderTaskRow>();
   tasks.forEach((task) => {
-    const first = orders?.get(task.deliveryGroupId);
-    const groupBuyTitle = first?.group.groupBuyTitle ?? null;
     const key =
-      isShipTask(task) && groupBuyTitle
-        ? [task.marketId, groupBuyTitle, task.dueAt].join("|")
+      isShipTask(task) && task.groupBuyId !== null
+        ? [task.groupBuyId, task.dueAt].join("|")
         : `${task.kind}-${task.deliveryGroupId}`;
     const row = rows.get(key);
-    if (row) row.tasks.push(task);
-    else {
-      rows.set(key, {
-        key: task.deliveryGroupId,
-        tasks: [task],
-        first,
-        groupBuyTitle,
-      });
-    }
+    if (!row) rows.set(key, { key: task.deliveryGroupId, tasks: [task] });
+    // 송장이 여러 장이면 송장마다 오지만 처리는 주문 상세 한 곳에서 한다
+    else if (isShipTask(task)) row.tasks.push(task);
   });
   return [...rows.values()];
 }
@@ -51,9 +33,8 @@ export function taskRowPath(row: OrderTaskRow) {
   const [task] = row.tasks;
   if (row.tasks.length === 1) return orderDetailPath(task.orderId);
   const search = new URLSearchParams({
-    marketId: String(task.marketId),
-    title: row.groupBuyTitle ?? "",
-    dueAt: task.dueAt ?? "",
+    groupBuyId: String(task.groupBuyId),
+    dueAt: task.dueAt,
   });
   return `${ORDER_BULK_PATH}?${search}`;
 }

@@ -20,8 +20,8 @@ import {
   StepTrail,
 } from "@/common/components/Panel/StatusBlocks";
 import toast from "@/common/lib/toast";
-import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
 import { useGetInfluencerMemberDetail } from "@/features/influencerMember/hooks/useInfluencerMember";
+import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
 import {
   AdjustmentSection,
   AmountSections,
@@ -44,22 +44,25 @@ import {
 import {
   AccountDialog,
   ApproveDialog,
-  PlannedDialog,
+  ReceiptDialog,
+  RecordDialog,
   RegisterDialog,
   RejectDialog,
   ResendDialog,
   type BrandInvoiceErrors,
-  type PlannedKind,
+  type RecordKind,
 } from "@/features/settlement/components/dialogs/SettlementDialogs";
 import {
-  ACCOUNT_VIEW_MS,
   SETTLEMENT_LIST_PATH,
+  SETTLEMENT_QUERY_KEYS,
 } from "@/features/settlement/constants/params";
 import {
+  useAccountUnmask,
   useGetAdminSettlementDetail,
   useGetSettlementRefunds,
   useIssueBrandInvoice,
   useRedistribute,
+  useSettlementAction,
   useVerifyTaxInvoice,
 } from "@/features/settlement/hooks/useAdminSettlement";
 import { useNextTodo } from "@/features/settlement/hooks/useSettlementBoard";
@@ -74,14 +77,17 @@ import {
   readApiError,
   saveBlob,
 } from "@/features/settlement/utils/apiError";
-import { isRetryOver } from "@/features/settlement/utils/board";
+import {
+  isRetryOver,
+  todoKey as todoKeyOf,
+} from "@/features/settlement/utils/board";
 import { won } from "@/features/settlement/utils/format";
 import {
   detailTasks,
   TASK_TEXT,
   type DetailTask,
 } from "@/features/settlement/utils/tasks";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import {
   useLocation,
@@ -102,7 +108,13 @@ const NO_ERRORS: BrandInvoiceErrors = { file: null, approvalNumber: null };
 const NO_REFUNDS: Array<ClawbackListItem> = [];
 
 type DialogState =
-  "RESEND" | "APPROVE" | "REJECT" | "REGISTER" | "ACCOUNT" | PlannedKind;
+  | "RESEND"
+  | "APPROVE"
+  | "REJECT"
+  | "REGISTER"
+  | "ACCOUNT"
+  | "RECEIPT"
+  | RecordKind;
 
 /** 정산 확인 › (조정 협의) › 지급 예정(지급 실패) › 지급 완료 */
 function stepsOf(detail: SettlementDetail) {
@@ -223,11 +235,13 @@ function DetailContent(props: {
   const [resendError, setResendError] = useState<string | null>(null);
   const [invoiceErrors, setInvoiceErrors] = useState(NO_ERRORS);
   const [isDownloading, setIsDownloading] = useState(false);
-  const { isRevealed, reveal, hide } = useRevealedAccount();
+  const account = useAccountUnmask(detail);
+  const isRevealed = account.isOpen;
 
   const redistribute = useRedistribute(settlementId);
   const verify = useVerifyTaxInvoice(settlementId);
   const issue = useIssueBrandInvoice(settlementId);
+  const action = useSettlementAction(settlementId);
 
   const tasks = detailTasks(detail, refunds);
   const todoKey = searchParams.get("todo");
@@ -251,7 +265,7 @@ function DetailContent(props: {
       setViewingId(null);
       navigate(
         next
-          ? `${SETTLEMENT_LIST_PATH}/${next.settlementId}?todo=${encodeURIComponent(next.key)}`
+          ? `${SETTLEMENT_LIST_PATH}/${next.settlementId}?todo=${encodeURIComponent(todoKeyOf(next))}`
           : `${SETTLEMENT_LIST_PATH}${listSearch}`,
         { state: { listSearch }, replace: true }
       );
@@ -305,6 +319,19 @@ function DetailContent(props: {
       }
     );
 
+  const submitAction = (
+    run: () => Promise<void>,
+    doneText: string,
+    doneKey: string
+  ) =>
+    action.mutate(run, {
+      onSuccess: () => {
+        toast.success(doneText);
+        void openNext(doneKey);
+      },
+      onError: handleFailure,
+    });
+
   const openViewer = (document: TaxDocument) =>
     setViewingId(document.documentId);
   const creatorTaxText =
@@ -357,8 +384,11 @@ function DetailContent(props: {
                 <PayoutSection
                   detail={detail}
                   isRevealed={isRevealed}
-                  onToggleAccount={() =>
-                    isRevealed ? hide() : setDialog("ACCOUNT")
+                  onToggleAccount={
+                    account.canOpen
+                      ? () =>
+                          isRevealed ? account.close() : setDialog("ACCOUNT")
+                      : undefined
                   }
                 />
                 <EvidenceSection detail={detail} onView={openViewer} />
@@ -391,11 +421,9 @@ function DetailContent(props: {
                     <OperatorAction
                       key={other.key}
                       label={
-                        other.kind === "CLAIM"
-                          ? "반환 청구"
-                          : other.kind === "RESEND" && isRetryOver(detail)
-                            ? "지급 완료 처리"
-                            : TASK_TEXT[other.kind]
+                        other.kind === "RESEND" && isRetryOver(detail)
+                          ? "지급 완료 처리"
+                          : TASK_TEXT[other.kind]
                       }
                       note={<TaskNote task={other} />}
                       onClick={() => {
@@ -409,11 +437,15 @@ function DetailContent(props: {
                   ))}
               </PanelSection>
             )}
-            <PanelSection title="운영자 메모" note="준비 중" />
+            <RecordMemoSection
+              type="SETTLEMENT"
+              targetIds={[settlementId]}
+              listKeys={[SETTLEMENT_QUERY_KEYS.LIST]}
+            />
             <RefundSection
               detail={detail}
               refunds={
-                task?.kind === "CLAIM"
+                task?.kind === "CLAIM" || task?.kind === "DEPOSIT"
                   ? refunds.filter((row) => row !== task.clawback)
                   : refunds
               }
@@ -440,11 +472,11 @@ function DetailContent(props: {
 
       {dialog === "ACCOUNT" && (
         <AccountDialog
+          isSubmitting={account.isOpening}
           onClose={closeDialog}
-          onSubmit={() => {
-            reveal();
-            closeDialog();
-          }}
+          onSubmit={(reason) =>
+            account.open(reason, { onSuccess: closeDialog })
+          }
         />
       )}
       {dialog === "RESEND" && detail.rail.failedPayout && task && (
@@ -530,26 +562,78 @@ function DetailContent(props: {
             }}
           />
         )}
-      {task &&
-        (dialog === "RECEIPT" ||
-          dialog === "PAY_DONE" ||
-          dialog === "CLAIM") && (
-          <PlannedDialog
-            kind={dialog}
-            detail={detail}
-            amount={
-              task.kind === "CLAIM"
-                ? task.clawback.brandAmount
-                : task.kind === "RESEND"
-                  ? (detail.rail.failedPayout?.amount ?? 0)
-                  : task.document.totalAmount
-            }
-            payeeName={
-              detail.rail.failedPayout?.payee === "BRAND"
-                ? overview.brandName
-                : overview.showroomName
-            }
+      {dialog === "RECEIPT" && task?.kind === "RECEIPT" && (
+        <ReceiptDialog
+          detail={detail}
+          amount={task.document.totalAmount}
+          isSubmitting={action.isPending}
+          onClose={closeDialog}
+          onSubmit={(message) =>
+            submitAction(
+              () =>
+                adminSettlementService.requestReceipt(
+                  settlementId,
+                  task.document.documentId,
+                  message
+                ),
+              "현금영수증을 요청했습니다.",
+              task.key
+            )
+          }
+        />
+      )}
+      {dialog === "PAY_DONE" && detail.rail.failedPayout && task && (
+        <RecordDialog
+          kind="PAY_DONE"
+          amount={detail.rail.failedPayout.amount}
+          partyName={
+            detail.rail.failedPayout.payee === "BRAND"
+              ? overview.brandName
+              : overview.showroomName
+          }
+          isSubmitting={action.isPending}
+          onClose={closeDialog}
+          onSubmit={(remittedOn, reference) =>
+            submitAction(
+              () =>
+                adminSettlementService.completePayout(
+                  settlementId,
+                  detail.rail.failedPayout!.payoutId,
+                  { remittedOn, reference }
+                ),
+              "지급 완료로 처리했습니다.",
+              task.key
+            )
+          }
+        />
+      )}
+      {(task?.kind === "CLAIM" || task?.kind === "DEPOSIT") &&
+        dialog === task.kind && (
+          <RecordDialog
+            kind={task.kind}
+            amount={task.clawback.brandAmount}
+            partyName={overview.brandName}
+            isSubmitting={action.isPending}
             onClose={closeDialog}
+            onSubmit={(date, method) => {
+              const { clawbackNumber } = task.clawback;
+              submitAction(
+                () =>
+                  task.kind === "CLAIM"
+                    ? adminSettlementService.claimClawback(clawbackNumber, {
+                        claimedOn: date,
+                        method,
+                      })
+                    : adminSettlementService.recoverClawback(
+                        clawbackNumber,
+                        date
+                      ),
+                task.kind === "CLAIM"
+                  ? "청구 완료로 처리했습니다."
+                  : "입금 완료로 처리했습니다.",
+                task.key
+              );
+            }}
           />
         )}
     </>
@@ -559,11 +643,12 @@ function DetailContent(props: {
 function TaskNote(props: { task: DetailTask }) {
   const { task } = props;
   if (task.kind === "RESEND") return <>지급 실패</>;
-  if (task.kind === "CLAIM") return <>{won(task.clawback.brandAmount)}</>;
+  if (task.kind === "CLAIM" || task.kind === "DEPOSIT")
+    return <>{won(task.clawback.brandAmount)}</>;
   return <DueText dueAt={task.document.dueDate} />;
 }
 
-/** 오른쪽 맨 아래 버튼 — 서버가 아직 받지 않는 처리는 배포본에서 막고 「준비 중」으로 적는다 */
+/** 오른쪽 맨 아래 버튼 */
 function TaskActions(props: {
   detail: SettlementDetail;
   task: DetailTask;
@@ -584,15 +669,12 @@ function TaskActions(props: {
       {label}
     </button>
   );
-  const planned = (label: string, dialog: PlannedKind) => (
-    <PanelActions note="준비 중">
-      {button(label, dialog, !DEV_MOCK_ENABLED)}
-    </PanelActions>
-  );
-
   switch (task.kind) {
     case "RESEND":
-      if (isRetryOver(detail)) return planned("지급 완료 처리", "PAY_DONE");
+      if (isRetryOver(detail))
+        return (
+          <PanelActions>{button("지급 완료 처리", "PAY_DONE")}</PanelActions>
+        );
       return (
         <PanelActions>
           {button(
@@ -616,30 +698,16 @@ function TaskActions(props: {
         </PanelActions>
       );
     case "RECEIPT":
-      return planned("현금영수증 요청", "RECEIPT");
+      return (
+        <PanelActions>{button("현금영수증 요청", "RECEIPT")}</PanelActions>
+      );
     case "CLAIM":
-      return planned("청구 완료 처리", "CLAIM");
+      return <PanelActions>{button("청구 완료 처리", "CLAIM")}</PanelActions>;
+    case "DEPOSIT":
+      return <PanelActions>{button("입금 완료 처리", "DEPOSIT")}</PanelActions>;
     default:
       return (
         <PanelActions>{button(TASK_TEXT[task.kind], "REGISTER")}</PanelActions>
       );
   }
-}
-
-/** 계좌번호를 10분 동안만 모두 보인다 */
-function useRevealedAccount() {
-  const [isRevealed, setIsRevealed] = useState(false);
-  useEffect(() => {
-    if (!isRevealed) return;
-    const timer = window.setTimeout(
-      () => setIsRevealed(false),
-      ACCOUNT_VIEW_MS
-    );
-    return () => window.clearTimeout(timer);
-  }, [isRevealed]);
-  return {
-    isRevealed,
-    reveal: () => setIsRevealed(true),
-    hide: () => setIsRevealed(false),
-  };
 }

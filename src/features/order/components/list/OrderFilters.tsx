@@ -81,9 +81,11 @@ function ConditionPopover(props: {
     paymentMethod: state.paymentMethod,
     only: state.only,
   });
+  const isTask = state.tab === "TASK";
   const { data: creators } = useGetOrderCreatorOptions(true);
   const { data: counted, isFetching } = useGetOrderList(
-    toListQuery({ ...state, ...draft, page: 1, size: 1 })
+    toListQuery({ ...state, ...draft, page: 1, size: 1 }),
+    !isTask
   );
   const only = TAB_ONLY_OPTIONS[state.tab];
   const change = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
@@ -99,14 +101,6 @@ function ConditionPopover(props: {
             onChange={(value) => change({ only: value })}
           />
         )}
-        {state.tab === "CANCEL" && (
-          <div>
-            <p className="mb-1.5 text-[12px] font-medium text-sz-n-600">
-              취소 종류
-            </p>
-            <p className="text-[13px] text-sz-n-500">준비 중입니다</p>
-          </div>
-        )}
         <div>
           <p className="mb-1.5 text-[12px] font-medium text-sz-n-600">
             인플루언서
@@ -119,12 +113,14 @@ function ConditionPopover(props: {
             onChange={(creatorId) => change({ creatorId })}
           />
         </div>
-        <ChoiceRow
-          label="결제수단"
-          value={draft.paymentMethod}
-          options={ORDER_PAYMENT_METHODS}
-          onChange={(paymentMethod) => change({ paymentMethod })}
-        />
+        {!isTask && (
+          <ChoiceRow
+            label="결제수단"
+            value={draft.paymentMethod}
+            options={ORDER_PAYMENT_METHODS}
+            onChange={(paymentMethod) => change({ paymentMethod })}
+          />
+        )}
       </div>
       <div className="flex justify-end gap-2 border-t border-sz-n-200 px-4 py-3">
         <button
@@ -139,8 +135,7 @@ function ConditionPopover(props: {
           className={cn(PANEL_BTN_PRIMARY, "min-w-[132px]")}
           onClick={() => onApply(draft)}
         >
-          {/* 발송 기한 지남은 서버가 세어 주지 않는다 */}
-          {isFetching || !counted || draft.only === "SHIP_OVERDUE"
+          {isTask || isFetching || !counted
             ? "주문 보기"
             : `주문 ${counted.pageInfo.totalResults.toLocaleString()}건 보기`}
         </button>

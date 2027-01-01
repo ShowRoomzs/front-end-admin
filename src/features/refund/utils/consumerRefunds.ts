@@ -1,17 +1,14 @@
 import { REFUND_ALL_DAYS } from "@/features/refund/constants/params";
 import { adminRefundService } from "@/features/refund/services/adminRefundService";
 
-const TABS = ["FAILED", "PENDING", "DONE"] as const;
-
-/** 처리한 것과 처리하지 않은 것을 한 번에 찾는다 — 번호가 똑같아야 찾으므로 한 쪽이면 충분하다 */
-export async function searchRefunds(keyword: string) {
+/** 한 소비자의 환불은 많지 않아 상태마다 한 쪽이면 충분하다. 할 일이 먼저 온다 */
+export async function fetchConsumerRefunds(userId: number) {
   const pages = await Promise.all(
-    TABS.map((tab) =>
+    (["FAILED", "PENDING", "DONE"] as const).map((tab) =>
       adminRefundService.getList({
         tab,
-        keyword: /^(rfd|ord)-/i.test(keyword) ? keyword.toUpperCase() : keyword,
+        userId,
         days: tab === "DONE" ? REFUND_ALL_DAYS : undefined,
-        sort: "LATEST",
         page: 1,
         size: 100,
       })

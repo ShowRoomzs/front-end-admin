@@ -8,7 +8,6 @@ import type {
   ConsumerStat,
 } from "@/features/consumer/types/consumerDetail";
 import {
-  claimPath,
   consumerListPath,
   inquiryCounts,
   inquiryStatus,
@@ -23,6 +22,7 @@ import {
   type StatColumn,
 } from "@/features/memberShared/components/panel/StatTable";
 import { eventDate, won } from "@/features/memberShared/utils/format";
+import { claimPath } from "@/features/memberShared/utils/related";
 import { useState } from "react";
 
 const ORDER_COLUMNS: Array<StatColumn<ConsumerRecentOrder>> = [

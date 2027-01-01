@@ -1,3 +1,4 @@
+import { productPath } from "@/features/product/constants/params";
 import type {
   AdminHomeScheduleItem,
   AdminHomeTarget,
@@ -20,24 +21,27 @@ const QUEUE_PATH: Record<string, string> = {
   CLAWBACK_UNRECOVERABLE: "/settlement/group-buy?tab=CLAWBACK",
   TAX_INVOICE_ISSUE: "/settlement/group-buy?tab=EVIDENCE",
   TAX_INVOICE_VERIFY: "/settlement/group-buy?tab=EVIDENCE",
+  CREDIT_INVOICE_ISSUE: "/settlement/group-buy",
+  CLAWBACK_DEPOSIT: "/settlement/group-buy",
+  CASH_RECEIPT_REQUEST: "/settlement/group-buy",
   INQUIRY: "/support/inquiry?status=WAITING",
-  // 상품 문의 삭제 요청은 할 일에서 빠졌다(사이드바 하위 숫자만 · 백엔드 58 5-33)
-  // 공구 목록은 큐 필터가 없다 — 조치 필요 탭이 네 큐(오픈 승인 · 중단 · 조기 마감 · 소명)를 모은다
+  PRODUCT_INQUIRY_DELETE: "/support/product-inquiry",
+  // 공구 목록은 큐 필터가 없다 — 조치 필요 탭이 다섯 큐(오픈 승인 · 중단 · 조기 마감 · 소명 · 게시물 수정)를 모은다
   OPEN_REVIEW: "/group-buy?tab=ACTION_REQUIRED",
   SUSPEND_REQUEST: "/group-buy?tab=ACTION_REQUIRED",
   EARLY_CLOSE_REQUEST: "/group-buy?tab=ACTION_REQUIRED",
   APPEAL_REVIEW: "/group-buy?tab=ACTION_REQUIRED",
+  POST_FIX_REVIEW: "/group-buy?tab=ACTION_REQUIRED",
+  PRODUCT_REVIEW: "/product/list?displayStatus=PENDING_REVIEW",
   BRAND_APPLICATION: "/market/registration?status=PENDING",
   CREATOR_APPLICATION: "/showroom/registration?status=PENDING",
   CHANGE_REQUEST: "/market/change-requests?status=PENDING",
   // 브랜드 · 인플루언서 탈퇴를 한 줄로 센다 — 브랜드 회원 목록 「탈퇴 승인 대기」 탭(서버 AdminMemberListTab)으로 보낸다
   WITHDRAWAL: "/market/list?tab=WITHDRAWAL_PENDING",
-  PROCESSING_DELAY: "/order/list",
-  DELIVERY_EXCEPTION: "/order/list?tab=ISSUE",
-  // 다음 서버는 위 둘 대신 아래 둘을 준다(AH-18)
   ORDER_PROCESSING_DELAY: "/order/list",
   EXCHANGE_INSPECTION_OVERDUE: "/order/claim",
   CLAIM_DISPUTE: "/order/claim",
+  WITHDRAWN_BRAND_INSPECTION: "/order/claim",
   POST_REPORT: "/monitoring/posts?tab=REPORTED",
 };
 
@@ -51,6 +55,7 @@ const MENU_PATH: Record<string, string> = {
   SETTLEMENTS: "/settlement/group-buy",
   CS: "/support/inquiry",
   POSTS: "/monitoring/posts",
+  PRODUCTS: "/product/list",
 };
 
 const CONTRACT_QUEUE_PREFIX = "CONTRACT_";
@@ -79,6 +84,18 @@ function targetPath({ type, id }: AdminHomeTarget): string | null {
       return `/market/registration/${id}`;
     case "CREATOR_APPLICATION":
       return `/showroom/registration/${id}`;
+    case "CONTRACT":
+      return `/contract/${id}`;
+    case "CHANGE_REQUEST":
+      return `/market/change-requests/${id}`;
+    case "BRAND":
+      return `/market/list/${id}`;
+    case "CREATOR":
+      return `/showroom/list/${id}`;
+    case "PRODUCT":
+      return productPath(id);
+    case "CLAIM":
+      return `/order/claim/${id}`;
     default:
       return null;
   }
@@ -93,9 +110,7 @@ export function todoRowPath(row: AdminHomeTodoRow): string {
 export function schedulePath(item: AdminHomeScheduleItem): string {
   const path = targetPath(item.target);
   if (path) return path;
-  if (item.kind === "CONTRACT_SIGN_DUE") {
-    return item.target.id == null ? "/contract" : `/contract/${item.target.id}`;
-  }
+  if (item.kind === "CONTRACT_SIGN_DUE") return "/contract";
   if (item.kind === "TAX_INVOICE_DUE") {
     return "/settlement/group-buy?tab=EVIDENCE";
   }

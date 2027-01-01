@@ -104,11 +104,11 @@ export function InfluencerActionModals(props: {
       isSubmitting={approve.isPending}
       onClose={onClose}
       requestedAt={review.requestedAt}
-      dueAt={review.dueDate}
+      dueAt={review.dueAt}
       conditions={creatorConditions(review)}
       notice={
-        review.pendingCashReceipt && (
-          <CashReceiptNotice receipt={review.pendingCashReceipt} />
+        review.cashReceipts.count > 0 && (
+          <CashReceiptNotice receipt={review.cashReceipts} />
         )
       }
       warning={INFLUENCER_APPROVE_WARNING}

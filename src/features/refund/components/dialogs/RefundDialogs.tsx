@@ -1,11 +1,14 @@
 import {
   ActionDialog,
   DialogLabel,
+  DialogSelect,
   DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
 import { DialogLead } from "@/features/order/components/shared/detailParts";
 import { MODAL_INPUT } from "@/features/order/components/shared/filterStyle";
 import { objectParticle } from "@/common/utils/particle";
+import { ACCOUNT_REASON_OPTIONS } from "@/features/refund/constants/params";
+import type { RefundAccountReason } from "@/features/refund/types";
 import { useState } from "react";
 
 const VOID_MAX = 300;
@@ -67,6 +70,44 @@ export function VoidDialog(
         onChange={setReason}
         maxLength={VOID_MAX}
       />
+    </ActionDialog>
+  );
+}
+
+/** 계좌 다시 요청(M6) */
+export function AccountRequestDialog(
+  props: DialogProps & { onConfirm: (reason: RefundAccountReason) => void }
+) {
+  const { refundNo, isSubmitting, onConfirm } = props;
+  const [value, setValue] = useState("");
+  const reason = ACCOUNT_REASON_OPTIONS.find((item) => item.value === value);
+  return (
+    <ActionDialog
+      title="계좌 다시 요청"
+      confirmLabel="다시 요청"
+      canConfirm={!!reason}
+      isSubmitting={isSubmitting}
+      onClose={guardClose(props)}
+      onConfirm={() => reason && onConfirm(reason.value)}
+    >
+      <DialogLead>
+        <b>{refundNo}</b> 소비자에게 환불계좌를 다시 등록해 달라고 알립니다.
+      </DialogLead>
+      <DialogLabel htmlFor="account-reason" required>
+        사유
+      </DialogLabel>
+      <DialogSelect
+        id="account-reason"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+      >
+        <option value="">선택</option>
+        {ACCOUNT_REASON_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </DialogSelect>
     </ActionDialog>
   );
 }

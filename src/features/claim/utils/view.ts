@@ -46,11 +46,6 @@ export function claimSteps(detail: ClaimDetail) {
 
 export type ClaimTaskKind = "DISPUTE" | "UNANSWERED";
 
-/** 반려 유지 판정이 있고, 판정하면 소비자 문의에 답변까지 하는 서버인가(AH-25) */
-export const canKeepRejection = ({ claim }: ClaimDetail) =>
-  claim.summary.dispute != null &&
-  claim.summary.dispute.decidedAt !== undefined;
-
 /** 운영자가 지금 할 수 있는 처리 — 서버가 허용한 것만 */
 export function claimTaskKind(detail: ClaimDetail): ClaimTaskKind | null {
   // 반려를 유지한 뒤에도 `canAcceptDispute`는 참이다 — 판정은 한 번뿐이라 다시 받지 않는다

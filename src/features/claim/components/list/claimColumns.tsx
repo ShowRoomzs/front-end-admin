@@ -1,16 +1,18 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
-import { TEXT_OVER, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
+import { TEXT_QUIET } from "@/common/components/Panel/panelStyle";
 import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
-import type { ClaimTask } from "@/features/claim/hooks/useClaimTasks";
-import type { ClaimListItem, ClaimListState } from "@/features/claim/types";
-import { collectDueAt } from "@/features/claim/utils/due";
-import type { ClaimIssue } from "@/features/order/exceptionTypes";
+import type {
+  ClaimListItem,
+  ClaimListState,
+  ClaimTask,
+} from "@/features/claim/types";
 import {
   formatMonthDay,
   formatShortDateTime,
   formatWon,
 } from "@/features/order/utils/format";
+import { LastMemo } from "@/features/recordMemo/components/LastMemo";
 
 type ClaimColumn = PanelColumn<ClaimListItem>;
 
@@ -61,13 +63,6 @@ const requestedAt: ClaimColumn = {
 const invoiceText = (carrier: string | null, trackingNumber: string | null) =>
   [carrier, trackingNumber].filter(Boolean).join(" ");
 
-/** 검수 기한이 지나면 — 서버 목록에 환불 예정 금액이 없어 반품의 금액은 상세에만 적는다 */
-function inspectNext(claim: ClaimListItem["claim"], issue?: ClaimIssue) {
-  return issue?.actOnBehalfAvailable
-    ? "운영자 환불 가능"
-    : INSPECT_NEXT_LABEL[claim.type];
-}
-
 function checkText({ claim, disputeOpen }: ClaimListItem) {
   return [
     disputeOpen && "소비자 이의",
@@ -93,10 +88,7 @@ const check: ClaimColumn = {
 };
 
 /** 칸마다 다른 열(시안 A2 ~ A2-g) */
-export function claimColumns(
-  state: ClaimListState,
-  issues: Map<number, ClaimIssue> | null | undefined
-): Array<ClaimColumn> {
+export function claimColumns(state: ClaimListState): Array<ClaimColumn> {
   const base = [number, type, consumer, brand, product];
   const all = [
     ...base,
@@ -123,9 +115,7 @@ export function claimColumns(
           key: "due",
           header: "회수 송장 기한",
           width: 120,
-          render: ({ claim }) => (
-            <DueText dueAt={collectDueAt(claim.requestedAt)} />
-          ),
+          render: ({ stageDueAt }) => <DueText dueAt={stageDueAt} />,
         },
       ];
     case "COLLECTING":
@@ -154,17 +144,7 @@ export function claimColumns(
                 .filter(Boolean)
                 .join(" · ");
             }
-            const issue = issues?.get(claim.claimId);
-            return issue ? (
-              <span
-                className={TEXT_OVER}
-                title={issue.handlerLabel ?? undefined}
-              >
-                기록 없음 · {issue.elapsedLabel}
-              </span>
-            ) : (
-              <span className={TEXT_QUIET}>아직 없음</span>
-            );
+            return <span className={TEXT_QUIET}>아직 없음</span>;
           },
         },
       ];
@@ -184,18 +164,14 @@ export function claimColumns(
           key: "due",
           header: "검수 기한",
           width: 120,
-          render: ({ claim }) =>
-            claim.inspectDueAt ? (
-              <DueText dueAt={claim.inspectDueAt} unit="business" />
-            ) : (
-              "—"
-            ),
+          render: ({ stageDueAt }) =>
+            stageDueAt ? <DueText dueAt={stageDueAt} unit="business" /> : "—",
         },
         {
           key: "next",
           header: "기한이 지나면",
           width: 210,
-          render: ({ claim }) => inspectNext(claim, issues?.get(claim.claimId)),
+          render: ({ claim }) => INSPECT_NEXT_LABEL[claim.type],
         },
       ];
     case "RESHIP":
@@ -211,13 +187,8 @@ export function claimColumns(
           key: "due",
           header: "재발송 기한",
           width: 120,
-          // 서버는 기한이 지난 건만 기한을 준다(AH-28)
-          render: ({ claim }) => (
-            <DueText
-              dueAt={issues?.get(claim.claimId)?.dueAt}
-              unit="business"
-            />
-          ),
+          render: ({ stageDueAt }) =>
+            stageDueAt ? <DueText dueAt={stageDueAt} unit="business" /> : "—",
         },
         {
           key: "invoice",
@@ -253,6 +224,19 @@ export function claimColumns(
               ? `${formatWon(claim.reshipFee.amount)} · ${claim.reshipFee.statusLabel}`
               : "없음",
         },
+        {
+          key: "due",
+          header: "기한",
+          width: 110,
+          render: ({ claim, stageDueAt }) =>
+            claim.dispute?.deadlinePaused ? (
+              <span className={TEXT_QUIET}>멈춤</span>
+            ) : stageDueAt ? (
+              <DueText dueAt={stageDueAt} />
+            ) : (
+              "—"
+            ),
+        },
         check,
       ];
     case "DONE":
@@ -285,47 +269,48 @@ export function claimColumns(
   }
 }
 
-/** 처리할 일 — 마지막 메모 열은 서버에 메모가 생기면 붙인다(AH-27) */
 export const CLAIM_TASK_COLUMNS: Array<PanelColumn<ClaimTask>> = [
   {
     key: "task",
     header: "할 일",
-    width: 160,
-    render: ({ kind, item }) => (
-      <b className="font-semibold">
-        {kind === "DISPUTE"
-          ? "반려 이의"
-          : `${item.claim.typeLabel} 검수 무응답`}
-      </b>
-    ),
+    width: 146,
+    render: (task) => <b className="font-semibold">{task.kindLabel}</b>,
   },
   {
     key: "number",
     header: "접수번호",
-    width: 120,
-    render: ({ item }) => item.claim.claimNumber,
+    width: 110,
+    render: (task) => task.claimNumber,
   },
   {
     key: "consumer",
     header: "소비자",
-    width: 100,
-    render: ({ item }) => item.claim.consumerName,
+    width: 84,
+    render: (task) => task.consumerName,
   },
   {
     key: "brand",
     header: "브랜드",
-    width: 150,
-    render: ({ item }) => item.brandName ?? "—",
+    width: 120,
+    render: (task) => task.brandName,
   },
   {
     key: "product",
     header: "상품",
-    render: ({ item }) => item.claim.productLabel,
+    width: 220,
+    render: (task) => (
+      <span title={task.productLabel}>{task.productLabel}</span>
+    ),
   },
   {
     key: "due",
     header: "기한",
-    width: 130,
-    render: ({ dueAt }) => <DueText dueAt={dueAt} unit="business" />,
+    width: 110,
+    render: (task) => <DueText dueAt={task.dueAt} unit="business" />,
+  },
+  {
+    key: "memo",
+    header: "마지막 메모",
+    render: (task) => <LastMemo memo={task.lastMemo} />,
   },
 ];

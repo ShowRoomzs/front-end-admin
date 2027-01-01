@@ -37,7 +37,6 @@ import {
 } from "@/features/settlement/utils/format";
 import type { DetailTask } from "@/features/settlement/utils/tasks";
 import {
-  activeBlockReasons,
   cashReceiptOf,
   creatorInvoiceOf,
   documentStateText,
@@ -111,6 +110,15 @@ export function NowPanel(props: {
       </PanelSection>
     );
   if (task.kind === "CLAIM") return <NowClaim clawback={task.clawback} />;
+  if (task.kind === "DEPOSIT")
+    return (
+      <PanelSection title="지금">
+        <NowTitle>입금 기다리는 중</NowTitle>
+        <KvList labelWidth={116}>
+          <KvRow label="청구한 금액">{won(task.clawback.brandAmount)}</KvRow>
+        </KvList>
+      </PanelSection>
+    );
   return (
     <NowInvoice detail={detail} document={task.document} refunds={refunds} />
   );
@@ -257,11 +265,10 @@ function NowInvoice(props: {
   const { data: brand } = useGetBrandMemberDetail(detail.overview.marketId);
   const number = brand?.businessInfo.businessRegistrationNumber;
   const email = brand?.settlementInfo.taxEmail;
-  const original = detail.taxDocuments.find(
-    (doc) => doc.type === "BRAND_TAX_INVOICE"
+  const basis = document.creditBasis;
+  const refund = refunds.find(
+    ({ clawbackNumber }) => clawbackNumber === basis?.clawbackNumber
   );
-  // 어느 환불의 수정세금계산서인지 서버가 알려 주지 않는다 — 환불이 하나일 때만 적는다
-  const refund = isCredit && refunds.length === 1 ? refunds[0] : null;
   const amount = (value: number) => (isCredit ? minus(value) : won(value));
   const copyAmount = (value: number) =>
     `${isCredit ? "-" : ""}${Math.abs(value)}`;
@@ -312,13 +319,13 @@ function NowInvoice(props: {
             ...(isCredit
               ? [
                   { label: "사유", value: "공급가액 변동" },
-                  ...(refund
+                  ...(basis
                     ? [
                         {
                           label: "작성일자",
                           value: (
                             <>
-                              {ymd(refund.createdAt)}
+                              {ymd(basis.refundedOn)}
                               {small("환불한 날")}
                             </>
                           ),
@@ -337,12 +344,12 @@ function NowInvoice(props: {
               value: amount(document.vatAmount),
               copy: copyAmount(document.vatAmount),
             },
-            ...(isCredit && original?.issuedDate
+            ...(basis?.originalIssuedDate
               ? [
                   {
                     label: "비고",
-                    value: ymd(original.issuedDate),
-                    copy: ymd(original.issuedDate),
+                    value: ymd(basis.originalIssuedDate),
+                    copy: ymd(basis.originalIssuedDate),
                   },
                 ]
               : []),
@@ -456,7 +463,7 @@ function NowWaiting(props: { detail: SettlementDetail }) {
     );
   }
 
-  const reasons = activeBlockReasons(detail);
+  const reasons = rail.blockReasons;
   const isSuspended = reasons.some(
     ({ code }) => code === BRAND_SUSPENDED || code === CREATOR_SUSPENDED
   );

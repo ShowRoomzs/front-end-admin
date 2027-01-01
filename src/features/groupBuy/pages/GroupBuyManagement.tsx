@@ -22,8 +22,6 @@ import {
 import {
   GROUP_BUY_LIST_DEFAULTS,
   GROUP_BUY_LIST_PATH,
-  GROUP_BUY_SALES_SIZES,
-  GROUP_BUY_SERVER_MAX_SIZE,
   GROUP_BUY_SORT,
   type GroupBuyListTab,
 } from "@/features/groupBuy/constants/params";
@@ -33,7 +31,6 @@ import {
 } from "@/features/groupBuy/hooks/useAdminGroupBuy";
 import {
   useClosedGroupBuys,
-  useGroupBuyDetails,
   useGroupBuysBeforeStart,
   useGroupBuyTasks,
 } from "@/features/groupBuy/hooks/useGroupBuyTasks";
@@ -59,12 +56,11 @@ export default function GroupBuyManagement() {
   const navigate = useNavigate();
   const { search } = useLocation();
   const { params, setParams } = useListUrlState(GROUP_BUY_LIST_DEFAULTS);
-  const { tab, keyword, page } = params;
-  // 판매 값이 있는 두 탭은 줄마다 상세를 받으므로 50개까지만 보인다
-  const hasSales = tab === "selling" || tab === "closed";
-  const size = hasSales
-    ? Math.min(params.size, GROUP_BUY_SERVER_MAX_SIZE)
-    : params.size;
+  const { tab, keyword, page, size } = params;
+  // 판매 중만 서버가 쪽을 나눈다. 정렬은 그 탭에 있는 것만 쓴다
+  const sort = GROUP_BUY_SORT[tab].some(({ value }) => value === params.sort)
+    ? params.sort
+    : "";
 
   const summary = useGetAdminGroupBuySummary();
   const tasks = useGroupBuyTasks(keyword);
@@ -73,14 +69,18 @@ export default function GroupBuyManagement() {
     keyword,
     tab === "before" || !!keyword
   );
-  const closed = useClosedGroupBuys(keyword, tab === "closed" || !!keyword);
+  const closed = useClosedGroupBuys(
+    keyword,
+    sort === "amount",
+    tab === "closed" || !!keyword
+  );
   const selling = useGetAdminGroupBuyList(
     {
       tab: "IN_PROGRESS",
       keyword,
-      sort: "END_AT_ASC",
+      sort: sort === "amount" ? "SALES_DESC" : "END_AT_ASC",
       page: tab === "selling" ? page : 1,
-      size: Math.min(size, GROUP_BUY_SERVER_MAX_SIZE),
+      size,
     },
     tab === "selling" || !!keyword
   );
@@ -123,9 +123,6 @@ export default function GroupBuyManagement() {
       : tab === "task"
         ? NO_ITEMS
         : { before, closed }[tab].rows.slice(start, start + size);
-  const details = useGroupBuyDetails(
-    hasSales ? itemRows.map((item) => item.groupBuyId) : []
-  );
 
   const query = { task: tasks, before, selling, closed }[tab];
   const totalPages =
@@ -140,7 +137,7 @@ export default function GroupBuyManagement() {
       navigate(`${GROUP_BUY_LIST_PATH}/${groupBuyId}`, {
         state: { listSearch: search } satisfies FromListState,
       }),
-    scrollKey: [tab, keyword, page, size].join("|"),
+    scrollKey: [tab, sort, keyword, page, size].join("|"),
     placeholder: (
       <ListPlaceholder
         nounObject="공구를"
@@ -175,7 +172,7 @@ export default function GroupBuyManagement() {
         <PanelMain>
           <PanelToolbar
             value={tab}
-            onChange={(value) => setParams({ tab: value })}
+            onChange={(value) => setParams({ tab: value, sort: "" })}
             tabs={[
               { value: "task", label: "처리할 일", count: counts.task },
               { value: "before", label: "시작 전", count: counts.before },
@@ -185,30 +182,23 @@ export default function GroupBuyManagement() {
           >
             <PanelSelect
               ariaLabel="정렬"
-              value=""
+              value={sort}
               options={GROUP_BUY_SORT[tab]}
-              onChange={() => undefined}
+              onChange={(value) => setParams({ sort: value })}
             />
-            {hasSales ? (
-              <PanelSelect
-                ariaLabel="한 쪽에 보이는 개수"
-                value={size}
-                options={GROUP_BUY_SALES_SIZES}
-                onChange={(value) => setParams({ size: value })}
-              />
-            ) : (
-              <PanelSizeSelect
-                value={size}
-                onChange={(value) => setParams({ size: value })}
-              />
-            )}
+            <PanelSizeSelect
+              value={size}
+              onChange={(value) => setParams({ size: value })}
+            />
           </PanelToolbar>
           {tab === "task" ? (
             <PanelTable
               {...table}
               columns={taskColumns(keyword)}
               rows={tasks.isSuccess ? taskRows : []}
-              rowKey={(row) => row.item.groupBuyId}
+              // 한 공구에 일이 둘이면 두 줄이라 줄 번호를 키로 쓴다
+              rowKey={(row) => taskRows.indexOf(row)}
+              onSelect={(index) => table.onSelect(taskRows[index].groupBuyId)}
             />
           ) : (
             <PanelTable
@@ -217,8 +207,8 @@ export default function GroupBuyManagement() {
                 tab === "before"
                   ? beforeColumns(keyword)
                   : tab === "selling"
-                    ? sellingColumns(keyword, details.map)
-                    : closedColumns(keyword, details.map)
+                    ? sellingColumns(keyword)
+                    : closedColumns(keyword)
               }
               rows={query.isSuccess ? itemRows : NO_ITEMS}
               rowKey={(item) => item.groupBuyId}

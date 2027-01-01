@@ -244,15 +244,7 @@ export function InfluencerStats(props: {
       />
       <StatPane>
         {stat === "TASKS" && (
-          <MemberTaskPane
-            tasks={tasks}
-            counterpartTitle="인플루언서가 할 일"
-            note={
-              detail.status === "WITHDRAWN"
-                ? undefined
-                : "공구 · 게시물 · 계약에서 생기는 할 일과 기한은 준비 중입니다. 지금은 각 관리 화면에서 확인합니다."
-            }
-          />
+          <MemberTaskPane tasks={tasks} counterpartTitle="인플루언서가 할 일" />
         )}
         {stat === "GROUP_BUYS" && (
           <StatTable

@@ -6,16 +6,14 @@ import {
   DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
 import toast from "@/common/lib/toast";
-import {
-  GROUP_BUY_HIDE_REASONS,
-  NOTE_MAX_LENGTH,
-} from "@/features/post/constants/params";
+import { HIDE_REASON_OPTIONS } from "@/features/groupBuy/constants/params";
+import { adminGroupBuyService } from "@/features/groupBuy/services/adminGroupBuyService";
+import { NOTE_MAX_LENGTH } from "@/features/post/constants/params";
 import {
   usePostAction,
   useSuspensionCodes,
 } from "@/features/post/hooks/usePostQueries";
 import { adminPostService } from "@/features/post/services/adminPostService";
-import { groupBuyPostMock } from "@/features/post/services/groupBuyPostMock";
 import type { AdminPostDetail } from "@/features/post/types";
 import { notifyPostError } from "@/features/post/utils/postError";
 import { countReasons, formatClause } from "@/features/post/utils/postText";
@@ -60,7 +58,8 @@ export default function PostActionDialog(
 /** 시안 A3 · A5-b — 사유 · 운영정책 · 인플루언서에게 보낼 설명 */
 function SuspendDialog(props: DialogProps) {
   const { post, onClose, onDone } = props;
-  const isGroupBuy = post.groupBuy !== undefined;
+  const { groupBuy } = post;
+  const isGroupBuy = groupBuy !== null;
   const { reasons, clauses } = useSuspensionCodes(!isGroupBuy);
   const [picked, setPicked] = useState<{ reason?: string; clause?: string }>(
     {}
@@ -93,12 +92,21 @@ function SuspendDialog(props: DialogProps) {
 
   const handleConfirm = () =>
     submit(
-      () => {
-        if (isGroupBuy) {
-          return groupBuyPostMock.hide(post.postId, reason, detail.trim());
+      async () => {
+        if (groupBuy) {
+          const hideReason = HIDE_REASON_OPTIONS.find(
+            (item) => item.code === reason
+          );
+          if (!hideReason) return;
+          await adminGroupBuyService.hidePost(groupBuy.groupBuyId, {
+            reasonCode: hideReason.code,
+            detail: detail.trim(),
+            observedRevisionNo: groupBuy.latestRevisionNo,
+          });
+          return;
         }
-        if (!reasonItem || !clauseItem) return Promise.resolve();
-        return adminPostService.suspend(post.postId, {
+        if (!reasonItem || !clauseItem) return;
+        await adminPostService.suspend(post.postId, {
           reasonCode: reasonItem.code,
           reasonDetail: detail.trim() || undefined,
           policyClause: clauseItem.code,
@@ -129,15 +137,11 @@ function SuspendDialog(props: DialogProps) {
           onChange={(event) => setPicked({ reason: event.target.value })}
         >
           <option value="">선택</option>
-          {isGroupBuy
-            ? GROUP_BUY_HIDE_REASONS.map((label) => (
-                <option key={label}>{label}</option>
-              ))
-            : reasons.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.label}
-                </option>
-              ))}
+          {(isGroupBuy ? HIDE_REASON_OPTIONS : reasons).map((item) => (
+            <option key={item.code} value={item.code}>
+              {item.label}
+            </option>
+          ))}
         </DialogSelect>
       </div>
       {!isGroupBuy && (
@@ -187,7 +191,7 @@ function SuspendDialog(props: DialogProps) {
   );
 }
 
-/** 시안 A4. 신고한 소비자에게 알리는 말은 서버가 알림을 보낸 뒤에 넣는다(AJ-15) */
+/** 시안 A4 */
 function CloseReportsDialog(props: DialogProps) {
   const { post, onClose, onDone } = props;
   const { submit, isPending } = useSubmit(onDone);
@@ -208,6 +212,7 @@ function CloseReportsDialog(props: DialogProps) {
       <p className={TEXT}>
         게시물은 그대로 두고 신고{" "}
         {(post.reports?.pendingCount ?? 0).toLocaleString()}건을 닫습니다.
+        신고한 소비자에게 검토가 완료됐다고 알립니다.
       </p>
     </ActionDialog>
   );

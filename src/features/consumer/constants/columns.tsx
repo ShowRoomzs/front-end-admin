@@ -1,5 +1,5 @@
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
-import { TEXT_FAINT, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
+import { TEXT_QUIET } from "@/common/components/Panel/panelStyle";
 import { Highlight } from "@/features/consumer/components/Highlight";
 import type {
   ConsumerListItem,
@@ -7,6 +7,7 @@ import type {
 } from "@/features/consumer/types/consumer";
 import { consumerStatus, phoneKeyword } from "@/features/consumer/utils/view";
 import {
+  AmountCell,
   MemberStatusText,
   TaskCell,
   TaskDueCell,
@@ -61,44 +62,53 @@ export function consumerColumns(
     {
       key: "task",
       header: "처리할 일",
-      render: (row) => (
-        <TaskCell status={consumerStatus(row.status)} topTask={row.topTask} />
-      ),
+      render: (row) => <TaskCell row={row} />,
     },
     {
       key: "due",
       header: "기한",
       width: 78,
-      render: (row) => (
-        <TaskDueCell
-          status={consumerStatus(row.status)}
-          topTask={row.topTask}
-        />
-      ),
+      render: (row) => <TaskDueCell row={row} />,
     },
-    sort === "RECENT_JOINED"
-      ? {
-          key: "joinedAt",
-          header: "가입일",
-          width: 108,
-          align: "right",
-          render: (row) => eventDate(row.joinedAt),
-        }
-      : {
-          key: "orderCount",
-          header: "누적 주문",
-          width: 108,
-          align: "right",
-          render: (row) => (
-            <span
-              className={cn(
-                row.status === "WITHDRAWN" && TEXT_QUIET,
-                row.orderCount === 0 && TEXT_FAINT
-              )}
-            >
-              {row.orderCount.toLocaleString()}건
-            </span>
-          ),
-        },
+    lastColumn(sort),
   ];
+}
+
+function lastColumn(sort: ConsumerSort): PanelColumn<ConsumerListItem> {
+  const base = { key: "last", width: 108, align: "right" } as const;
+  const isQuiet = (row: ConsumerListItem) => row.status === "WITHDRAWN";
+  switch (sort) {
+    case "RECENT_JOINED":
+      return {
+        ...base,
+        header: "가입일",
+        render: (row) => eventDate(row.joinedAt),
+      };
+    case "RECENT_ORDER":
+      return {
+        ...base,
+        header: "최근 주문",
+        render: (row) => eventDate(row.lastOrderAt),
+      };
+    case "CLAIM_COUNT_DESC":
+      return {
+        ...base,
+        header: "반품·교환",
+        render: (row) => (
+          <AmountCell
+            value={row.claimOrderCount}
+            unit="건"
+            isQuiet={isQuiet(row)}
+          />
+        ),
+      };
+    default:
+      return {
+        ...base,
+        header: "누적 주문",
+        render: (row) => (
+          <AmountCell value={row.orderCount} unit="건" isQuiet={isQuiet(row)} />
+        ),
+      };
+  }
 }

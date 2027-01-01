@@ -147,7 +147,7 @@ export default function InquiryPage() {
         <PanelSearch
           key={keyword}
           keyword={keyword}
-          placeholder="소비자 이름 · 닉네임 · 문의 내용"
+          placeholder="소비자 이름 · 휴대폰 · 문의번호 · 주문번호 · 문의 내용"
           ariaLabel="1:1 문의 검색"
           onSearch={handleSearch}
         />

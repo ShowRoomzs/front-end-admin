@@ -1,9 +1,5 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type { BaseParams, PageInfo } from "@/common/types";
-import {
-  withMockReview,
-  withMockReviewDue,
-} from "@/features/product/mocks/reviewMock";
 
 /**
  * 진열 상태 — 백엔드 ProductDisplayStatus와 1:1.
@@ -23,7 +19,11 @@ export type ProductHideReasonType =
   "PRODUCT_NOTICE_ERROR" | "AD_DISPLAY_VIOLATION" | "BRAND_REQUEST" | "OTHER";
 
 /** 정렬 — 백엔드 ProductListSortType과 1:1 */
-export type ProductListSortType = "CREATED_AT" | "MODIFIED_AT" | "STOCK_ASC";
+export type ProductListSortType =
+  | "REVIEW_FIRST"
+  | "CREATED_AT"
+  | "MODIFIED_AT"
+  | "STOCK_ASC";
 
 /**
  * 목록 탭(시안 04 rev.11) — 「미진열」은 운영팀이 내린 것(HIDDEN)과 브랜드가 내려 달라고 한 것(HIDE_REQUEST)을 함께 본다.
@@ -33,7 +33,7 @@ export type ProductListTab = "" | "PENDING_REVIEW" | "HIDDEN" | "DISPLAY";
 export interface AdminProductParams extends BaseParams {
   displayStatus: ProductListTab;
   groupBuyStatus: ProductGroupBuyStatus | "";
-  /** 상품명 · 상품번호 · 브랜드명 부분 일치(브랜드상품코드는 AF-56 대기) */
+  /** 상품명 · 상품번호 · 브랜드명 부분 일치 · 브랜드상품코드 */
   keyword: string;
   sortType: ProductListSortType;
 }
@@ -74,8 +74,8 @@ export interface AdminProductListItem {
   stock: number | null;
   /** 브랜드가 삭제한 시각(12-22) — 값이 있으면 「삭제됨」이고 진열 상태를 바꿀 수 없다 */
   deletedAt: string | null;
-  /** 재검토 기한 — 서버가 아직 내리지 않는다(AF-56). 없으면 화면이 「준비 중」으로 적는다 */
-  reviewDueAt?: string | null;
+  /** 재검토 기한 — 재검토 대기만 */
+  reviewDueAt: string | null;
 }
 
 export interface AdminProductListResponse {
@@ -85,17 +85,16 @@ export interface AdminProductListResponse {
   groupBuyStatusCounts: GroupBuyStatusCounts;
 }
 
-/** 브랜드가 고친 이미지 한 장 — 뺀 것 REMOVED · 넣은 것 ADDED */
-export interface ProductChangeImage {
-  url: string;
-  mark: "REMOVED" | "ADDED" | null;
-}
-
-/** 미진열한 때와 지금이 달라진 칸 하나(AF-55) — 글이면 text, 이미지면 images */
+/** 미진열한 때와 지금이 달라진 칸 하나 — 칸에 따라 before · after, rows, images 중 필요한 것만 온다 */
 export interface ProductChange {
+  /** NAME · OPTIONS · DESCRIPTION(값이 HTML) … */
+  field: string;
   label: string;
-  before: { text?: string; images?: Array<ProductChangeImage> };
-  after: { text?: string; images?: Array<ProductChangeImage> };
+  before: string | null;
+  after: string | null;
+  /** 옵션 · 고시의 달라진 줄. 없던 줄은 before, 지운 줄은 after가 null */
+  rows: Array<{ label: string; before: string | null; after: string | null }>;
+  images: Array<{ type: "REMOVED" | "ADDED"; url: string }>;
 }
 
 export type ProductProcessingHistoryType =
@@ -103,6 +102,8 @@ export type ProductProcessingHistoryType =
   | "PRODUCT_INFO_UPDATED"
   | "STOCK_UPDATED"
   | "HIDDEN"
+  /** 재검토 뒤 미진열 유지 */
+  | "HIDE_KEPT"
   | "REDISPLAYED"
   | "HIDE_REQUESTED"
   | "PENDING_REVIEW"
@@ -133,7 +134,7 @@ export interface ProductHistoryItem {
   createdAt: string;
 }
 
-/** 최근 미진열 정보 — displayStatus=HIDDEN일 때만 내려온다 */
+/** 최근 미진열 정보 — 미진열 · 미진열(요청) · 재검토 대기일 때 내려온다 */
 export interface LatestHideInfo {
   hideReasonType: ProductHideReasonType;
   hideReasonDescription: string;
@@ -219,10 +220,10 @@ export interface AdminProductDetail {
   optionGroups: Array<ProductOptionGroupInfo> | null;
   variants: Array<ProductVariantInfo> | null;
   processingHistory: Array<ProductHistoryItem> | null;
-  /** 재검토 기한(AG-2) — 서버가 아직 내리지 않는다 */
-  reviewDueAt?: string | null;
-  /** 브랜드가 고친 내용(AF-55) — 서버가 아직 내리지 않는다 */
-  changes?: Array<ProductChange>;
+  /** 재검토 기한 — 재검토 대기만 */
+  reviewDueAt: string | null;
+  /** 브랜드가 고친 내용 — 미진열할 때 저장해 둔 정보가 없으면 null */
+  changes: Array<ProductChange> | null;
 }
 
 /** 진열 상태 변경 요청 — HIDDEN일 때 hideReasonType 필수 */
@@ -230,6 +231,11 @@ export interface UpdateDisplayStatusData {
   displayStatus: Extract<ProductDisplayStatus, "DISPLAY" | "HIDDEN">;
   hideReasonType?: ProductHideReasonType;
   hideDetail?: string;
+}
+
+export interface KeepHiddenData {
+  hideReasonType: Exclude<ProductHideReasonType, "BRAND_REQUEST">;
+  hideDetail: string;
 }
 
 /** 서버 조회 조건 — 진열 상태는 한 번에 하나만 받는다 */
@@ -246,7 +252,7 @@ async function fetchList(params: ServerListParams) {
     "/admin/products",
     { params, suppressErrorToast: true }
   );
-  return withMockReviewDue(data);
+  return data;
 }
 
 /** 서버 정렬과 같은 순서 — 같은 값이면 나중에 등록한 상품이 먼저다 */
@@ -309,7 +315,7 @@ export const productService = {
     const { data } = await apiInstance.get<AdminProductDetail>(
       `/admin/products/${productId}`
     );
-    return withMockReview(data);
+    return data;
   },
   /** 미진열 처리(HIDDEN) / 다시 진열(DISPLAY) — 삭제된 상품이면 409 PRODUCT_ALREADY_DELETED */
   updateDisplayStatus: async (
@@ -322,5 +328,9 @@ export const productService = {
     );
 
     return response;
+  },
+  /** 재검토 대기 → 미진열 유지. 브랜드 요청(BRAND_REQUEST)은 사유로 받지 않는다 */
+  keepHidden: async (productId: number, data: KeepHiddenData) => {
+    await apiInstance.post(`/admin/products/${productId}/keep-hidden`, data);
   },
 };

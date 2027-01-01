@@ -1,13 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance";
-import {
-  ApiNotReadyError,
-  DEV_MOCK_ENABLED,
-  mockDelay,
-} from "@/common/utils/devMock";
 import type {
   TermsContentPreviewResponse,
   TermsDocumentDetail,
-  TermsDocumentRegisterRequest,
   TermsListResponse,
   TermsVersionDetail,
   TermsVersionRegisterRequest,
@@ -53,10 +47,6 @@ export const termsService = {
       );
     return response;
   },
-  registerDocument: async (data: TermsDocumentRegisterRequest) => {
-    const response = await apiInstance.post(BASE_PATH, data);
-    return response.data;
-  },
   registerVersion: async (
     documentId: number,
     data: TermsVersionRegisterRequest
@@ -67,9 +57,10 @@ export const termsService = {
     );
     return response.data;
   },
-  /** 시행 예정 버전의 등록 취소 — 서버에 아직 없다(AJ-9). 개발 서버에서만 창을 확인한다 */
-  cancelVersion: async (): Promise<void> => {
-    if (!DEV_MOCK_ENABLED) throw new ApiNotReadyError("약관 등록 취소");
-    await mockDelay(null);
+  /** 시행 예정 버전의 등록 취소 — 시행일이 되면 서버가 거절한다(409) */
+  cancelVersion: async (documentId: number, versionId: number) => {
+    await apiInstance.post(
+      `${BASE_PATH}/${documentId}/versions/${versionId}/cancel`
+    );
   },
 };

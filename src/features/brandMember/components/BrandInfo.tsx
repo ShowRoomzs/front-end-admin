@@ -1,22 +1,22 @@
-import { WITHDRAWN_BUSINESS_NOTE } from "@/features/memberShared/constants/withdrawalCopy";
+import {
+  displayUrl,
+  eventMonthDay,
+  externalHref,
+  withdrawnBusinessNote,
+  won,
+} from "@/features/memberShared/utils/format";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import {
   InfoArea,
   InfoGroup,
   InfoRow,
 } from "@/common/components/Panel/DetailBlocks";
-import { LINK_CLASS, TEXT_FAINT } from "@/common/components/Panel/panelStyle";
-import { CHANGE_REQUEST_PATH } from "@/features/brandMember/constants/params";
+import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import type {
   AdminBrandDeliveryPolicy,
   AdminBrandDetail,
 } from "@/features/brandMember/types";
-import {
-  displayUrl,
-  eventMonthDay,
-  externalHref,
-  won,
-} from "@/features/memberShared/utils/format";
+import { CHANGE_REQUEST_PATH } from "@/features/memberShared/utils/related";
 import { Link } from "react-router-dom";
 
 function Delivery({ policy }: { policy: AdminBrandDeliveryPolicy }) {
@@ -67,7 +67,7 @@ export function BrandInfo({ detail }: { detail: AdminBrandDetail }) {
             사업자 · 정산 정보
           </h3>
           <p className="py-1 text-[13px] leading-5 text-sz-n-600">
-            {WITHDRAWN_BUSINESS_NOTE}
+            {withdrawnBusinessNote(detail.retention)}
           </p>
         </section>
         {deliveryPolicy && <Delivery policy={deliveryPolicy} />}
@@ -153,9 +153,8 @@ export function BrandInfo({ detail }: { detail: AdminBrandDetail }) {
             모두 보기 ↗
           </Link>
         </InfoRow>
-        {/* 소개는 서버가 아직 내리지 않는다(AF-33) */}
         <InfoRow label="소개" full>
-          <span className={TEXT_FAINT}>준비 중</span>
+          {basicInfo.introduction || "없음"}
         </InfoRow>
       </InfoGroup>
     </InfoArea>
