@@ -73,6 +73,8 @@ export interface AdminBrandBusinessInfo {
   businessType: string | null;
   companyName: string | null;
   representativeName: string | null;
+  /** 대표자 생년월일(`1986.03.21`) — 등록하지 않았으면 null */
+  representativeBirthday: string | null;
   businessRegistrationNumber: string | null;
   mailOrderRegNumber: string | null;
   businessAddress: string | null;

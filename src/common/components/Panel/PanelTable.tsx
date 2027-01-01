@@ -9,12 +9,24 @@ export interface PanelColumn<R> {
   header: ReactNode;
   /** px. 비우면 남는 폭을 모두 쓴다(열 하나만 비운다) */
   width?: number;
+  /** 창 폭 1280에서의 폭. 1440까지 `width`로 넓어진다 — 비운 열에 읽을 자리를 남길 때 쓴다 */
+  narrowWidth?: number;
   align?: "right";
   render: (row: R, isSelected: boolean) => ReactNode;
 }
 
 /** 폭을 비운 열의 최소 폭 — 창이 좁아 이보다 줄어들면 표만 가로로 스크롤한다 */
 const FLEX_MIN_WIDTH = 100;
+
+function columnWidth(column: {
+  width?: number;
+  narrowWidth?: number;
+}): number | string | undefined {
+  const { width, narrowWidth } = column;
+  if (!width || !narrowWidth) return width;
+  const growth = (width - narrowWidth) / (1440 - 1280);
+  return `clamp(${narrowWidth}px, ${narrowWidth}px + (100vw - 1280px) * ${growth}, ${width}px)`;
+}
 
 interface PanelTableProps<R> {
   columns: Array<PanelColumn<R>>;
@@ -92,7 +104,8 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
   }
 
   const minWidth = columns.reduce(
-    (sum, column) => sum + (column.width ?? FLEX_MIN_WIDTH),
+    (sum, column) =>
+      sum + (column.narrowWidth ?? column.width ?? FLEX_MIN_WIDTH),
     0
   );
 
@@ -104,10 +117,7 @@ export function PanelTable<R>(props: PanelTableProps<R>) {
       >
         <colgroup>
           {columns.map((column) => (
-            <col
-              key={column.key}
-              style={column.width ? { width: column.width } : undefined}
-            />
+            <col key={column.key} style={{ width: columnWidth(column) }} />
           ))}
         </colgroup>
         <thead>

@@ -1,6 +1,6 @@
 import {
   ActionDialog,
-  DialogHint,
+  DialogBox,
 } from "@/common/components/Dialog/ActionDialog";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { DueText } from "@/common/components/Panel/DueText";
@@ -13,7 +13,7 @@ import {
   PANEL_BTN,
   PANEL_BTN_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
-import { NowTitle, QuoteBox } from "@/common/components/Panel/StatusBlocks";
+import { NowTitle } from "@/common/components/Panel/StatusBlocks";
 import { DS_FOCUS } from "@/common/constants/dsStyle";
 import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
 import toast from "@/common/lib/toast";
@@ -57,17 +57,17 @@ function TaxTypeChangeModal(props: {
       <p>
         <b>{name}</b>의 과세유형을 바꿉니다.
       </p>
-      <p className="mt-2">
+      <DialogBox>
         {chosen ? TAX_TYPE_LABELS[chosen] : "—"} →{" "}
         <b>{TAX_TYPE_LABELS[found]}</b>
-      </p>
+      </DialogBox>
       <p className="mb-1 mt-4 text-[12px] font-medium leading-5 text-sz-n-600">
         인플루언서에게 가는 알림
       </p>
-      <QuoteBox>{taxTypeChangedNotice(found)}</QuoteBox>
-      <DialogHint>
+      <p className="break-keep">{taxTypeChangedNotice(found)}</p>
+      <DialogBox>
         오늘 날짜가 확인일로 남고, 앞으로 확정되는 정산부터 적용됩니다.
-      </DialogHint>
+      </DialogBox>
     </ActionDialog>
   );
 }
