@@ -1,32 +1,19 @@
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
+import { monthDayTime } from "@/features/contract/utils/datetime";
 import { formatKRW } from "@/features/contract/utils/format";
-import {
-  getDailyOrders,
-  type DailyOrders,
-} from "@/features/groupBuy/services/salesTrendService";
-import {
-  count,
-  isSelling,
-  orderCount,
-  salesAmount,
-  soldQuantity,
-  type Detail,
-} from "@/features/groupBuy/utils/view";
+import { count, type Detail } from "@/features/groupBuy/utils/view";
 import { PRODUCT_INQUIRY_PATH } from "@/features/groupBuy/constants/params";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import dayjs from "dayjs";
 import type { ReactNode } from "react";
 
-const NOT_READY = "준비 중";
+type Sales = NonNullable<Detail["sales"]>;
 
 function Figure(props: { label: string; children: string }) {
-  const isNotReady = props.children === NOT_READY;
   return (
     <div className="py-6 text-[13px] leading-5 text-sz-n-600">
       {props.label}
-      <b
-        className={`mt-0.5 block text-[24px] font-semibold leading-8 tabular-nums ${isNotReady ? "text-sz-n-500" : "text-sz-n-900"}`}
-      >
+      <b className="mt-0.5 block text-[24px] font-semibold leading-8 tabular-nums text-sz-n-900">
         {props.children}
       </b>
     </div>
@@ -58,6 +45,12 @@ function axisEvents(detail: Detail): Record<string, string> {
         activeRequest.type === "SUSPEND" ? "중단 요청" : "마감 요청",
     }),
   };
+}
+
+interface DailyOrders {
+  /** 「08.04」 */
+  date: string;
+  count: number;
 }
 
 function DailyChart(props: { days: Array<DailyOrders>; detail: Detail }) {
@@ -114,11 +107,7 @@ function DailyChart(props: { days: Array<DailyOrders>; detail: Detail }) {
 const TH = "w-[104px] pb-2 text-right text-[12px] font-normal text-sz-n-600";
 const TD = "border-t border-sz-n-100 py-2.5 text-right tabular-nums";
 
-function ProductSales({ detail }: { detail: Detail }) {
-  const { items, sales, activeRequest } = detail;
-  const basis = activeRequest?.decisionBasis;
-  const isOnlyItem = items.length === 1;
-
+function ProductSales({ products }: Pick<Sales, "products">) {
   return (
     <table className="w-full border-collapse text-[13px] leading-5 text-sz-n-900">
       <thead>
@@ -133,63 +122,51 @@ function ProductSales({ detail }: { detail: Detail }) {
         </tr>
       </thead>
       <tbody>
-        {items.map((item, index) => {
-          const sold =
-            sales &&
-            (sales.itemQuantities.find(
-              ({ productId }) => productId === item.productId
-            )?.quantity ??
-              0);
-          // 조기 마감 요청에서만 실제 재고를 더한 물량이 온다. 상품별로는 나뉘지 않아 하나일 때만 쓴다
-          const prepared =
-            (isOnlyItem ? basis?.preparedQuantity : null) ?? item.minQuantity;
-          return (
-            <tr key={item.productId ?? index}>
-              <td className="border-t border-sz-n-100 py-2.5">
-                {item.productName}
-              </td>
-              <td className={TD}>{formatKRW(item.groupBuyPrice)}</td>
-              <td className={TD}>
-                {sold === null ? NOT_READY : `${count(sold)}개`}
-              </td>
-              <td className={TD}>
-                {prepared === null ? "–" : `${count(prepared)}개`}
-                {isOnlyItem && (basis?.sellThroughRate ?? 0) >= 100 && (
-                  <small className="block text-[12px] leading-[18px] text-sz-n-600">
-                    모두 팔림
-                  </small>
-                )}
-              </td>
-              <td className={TD}>
-                {isOnlyItem && salesAmount(detail) !== null
-                  ? formatKRW(salesAmount(detail))
-                  : NOT_READY}
-              </td>
-            </tr>
-          );
-        })}
+        {products.map((product) => (
+          <tr key={product.productId}>
+            <td className="border-t border-sz-n-100 py-2.5">
+              {product.productName}
+            </td>
+            <td className={TD}>{formatKRW(product.groupBuyPrice)}</td>
+            <td className={TD}>{count(product.quantity)}개</td>
+            <td className={TD}>
+              {product.minQuantity === null
+                ? "–"
+                : `${count(product.minQuantity)}개`}
+              {product.soldOut && (
+                <small className="block text-[12px] leading-[18px] text-sz-n-600">
+                  모두 팔림
+                </small>
+              )}
+            </td>
+            <td className={TD}>{formatKRW(product.amount)}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );
 }
 
-/**
- * 상세 왼쪽 「판매 현황」. 날짜별 주문 · 오늘 주문 · 상품별 금액과 끝난 공구의 판매 수량은
- * 서버에 없어(AG-28) 「준비 중」으로 둔다.
- */
+/** 상세 왼쪽 「판매 현황」 */
 export default function SalesBoard({ detail }: { detail: Detail }) {
-  const { activeRequest, afterEnd } = detail;
-  const amount = salesAmount(detail);
-  const sold = soldQuantity(detail);
-  const orders = orderCount(detail);
-  const days = getDailyOrders(detail, orders);
-  const isOn = isSelling(detail);
+  const { activeRequest, afterEnd, sales } = detail;
+  if (!sales) {
+    return (
+      <p className="p-5 text-[13px] leading-5 text-sz-n-600">
+        판매 현황을 불러오지 못했습니다.
+      </p>
+    );
+  }
+  const days = sales.dailyOrders.map(({ date, orderCount }) => ({
+    date: dayjs(date).format("MM.DD"),
+    count: orderCount,
+  }));
   const left = afterEnd?.orderClosure?.unclosedCount;
   const basis = activeRequest?.decisionBasis;
-  const inquiries =
-    activeRequest?.type === "SUSPEND"
-      ? (basis?.inquiries?.total ?? 0)
-      : (basis?.soldOutInquiriesSinceRequest ?? 0);
+  const isSuspend = activeRequest?.type === "SUSPEND";
+  const inquiries = basis?.productInquiries;
+  const restock = basis?.soldOutInquiriesSinceRequest ?? 0;
+  const inquiryCount = isSuspend ? (inquiries?.count ?? 0) : restock;
 
   return (
     <div
@@ -198,44 +175,27 @@ export default function SalesBoard({ detail }: { detail: Detail }) {
       className="min-h-0 flex-1 overflow-y-auto bg-white px-5 pb-7 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sz-accent-500"
     >
       <div className="grid grid-cols-[1.35fr_1fr_1fr_1fr]">
-        <Figure label="판매 금액">
-          {amount === null ? NOT_READY : formatKRW(amount)}
-        </Figure>
-        <Figure label="판매 수량">
-          {sold === null ? NOT_READY : `${count(sold)}개`}
-        </Figure>
-        <Figure label="주문">
-          {orders === null ? NOT_READY : `${count(orders)}건`}
-        </Figure>
-        {isOn ? (
-          <Figure label="오늘 주문">
-            {days ? `${count(days[days.length - 1].count)}건` : NOT_READY}
-          </Figure>
+        <Figure label="판매 금액">{formatKRW(sales.amount)}</Figure>
+        <Figure label="판매 수량">{`${count(sales.quantity)}개`}</Figure>
+        <Figure label="주문">{`${count(sales.orderCount)}건`}</Figure>
+        {sales.todayOrderCount !== null ? (
+          <Figure label="오늘 주문">{`${count(sales.todayOrderCount)}건`}</Figure>
         ) : (
           <Figure label="남은 주문">
-            {left === undefined
-              ? NOT_READY
-              : left > 0
-                ? `${count(left)}건`
-                : "없음"}
+            {left === undefined ? "–" : left > 0 ? `${count(left)}건` : "없음"}
           </Figure>
         )}
       </div>
 
-      <Heading
-        note={
-          days &&
-          `하루 최대 ${count(Math.max(...days.map((day) => day.count)))}건`
-        }
-      >
-        날짜별 주문
-      </Heading>
-      {days ? (
-        <DailyChart days={days} detail={detail} />
-      ) : (
-        <p className="pb-5 text-[13px] leading-5 text-sz-n-600">
-          날짜별 주문은 준비 중입니다.
-        </p>
+      {days.length > 0 && (
+        <>
+          <Heading
+            note={`하루 최대 ${count(Math.max(...days.map((day) => day.count)))}건`}
+          >
+            날짜별 주문
+          </Heading>
+          <DailyChart days={days} detail={detail} />
+        </>
       )}
 
       <Heading
@@ -247,19 +207,31 @@ export default function SalesBoard({ detail }: { detail: Detail }) {
       >
         상품별 판매
       </Heading>
-      <ProductSales detail={detail} />
+      <ProductSales products={sales.products} />
 
-      {activeRequest && inquiries > 0 && (
+      {inquiryCount > 0 && (
         <div className="mt-5">
           <Heading
-            note={
-              <PanelLink to={PRODUCT_INQUIRY_PATH}>상품 문의 보기</PanelLink>
-            }
+            note={<PanelLink to={PRODUCT_INQUIRY_PATH}>모두 보기</PanelLink>}
           >
-            요청 뒤 들어온{" "}
-            {activeRequest.type === "SUSPEND" ? "문의" : "재입고 문의"}{" "}
-            {count(inquiries)}건
+            요청 뒤 들어온 {isSuspend ? "상품 문의" : "재입고 문의"}{" "}
+            {count(inquiryCount)}건
           </Heading>
+          {isSuspend && (
+            <ul className="text-[13px] leading-5 text-sz-n-900">
+              {inquiries?.latest.map((inquiry) => (
+                <li
+                  key={inquiry.inquiryId}
+                  className="flex justify-between gap-4 border-t border-sz-n-100 py-2.5"
+                >
+                  <span className="min-w-0 truncate">{inquiry.content}</span>
+                  <span className="shrink-0 tabular-nums text-sz-n-600">
+                    {monthDayTime(inquiry.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>

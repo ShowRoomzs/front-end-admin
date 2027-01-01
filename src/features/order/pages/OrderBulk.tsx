@@ -25,45 +25,42 @@ import {
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import { NowTitle } from "@/common/components/Panel/StatusBlocks";
 import toast from "@/common/lib/toast";
-import { formatEventTime } from "@/common/utils/dueText";
 import { CarrierOptions } from "@/features/order/components/detail/ShipmentForm";
 import { CancelDialog } from "@/features/order/components/dialogs/CancelDialog";
 import { PasteInvoiceDialog } from "@/features/order/components/dialogs/PasteInvoiceDialog";
 import {
   BrandContactRow,
   DetailPlaceholder,
-  MemoPending,
-  Note,
 } from "@/features/order/components/shared/detailParts";
 import { MODAL_INPUT } from "@/features/order/components/shared/filterStyle";
 import {
   ORDER_LIST_PATH,
   orderDetailPath,
 } from "@/features/order/constants/params";
-import type { ExceptionItem } from "@/features/order/exceptionTypes";
+import { ORDER_QUERY_KEYS } from "@/features/order/constants/queryKeys";
 import { useNextOrderTask } from "@/features/order/hooks/useNextOrderTask";
 import {
   useCancelGroup,
   useRegisterShipment,
 } from "@/features/order/hooks/useOrderMutations";
-import {
-  useOrderTasks,
-  useTaskOrders,
-  type TaskOrder,
-} from "@/features/order/hooks/useOrderTasks";
-import type { CancelCommand, DeliveryCarrier } from "@/features/order/types";
+import { useOrderTasks } from "@/features/order/hooks/useOrderTasks";
+import type {
+  CancelCommand,
+  DeliveryCarrier,
+  OrderTodo,
+} from "@/features/order/types";
 import {
   getOrderErrorCode,
   getOrderErrorMessage,
 } from "@/features/order/utils/apiError";
 import { formatWon } from "@/features/order/utils/format";
 import { isShipTask } from "@/features/order/utils/tasks";
+import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 const PASTE_NOTE = "브랜드가 보낸 송장번호로 등록";
-const NO_TASKS: Array<ExceptionItem> = [];
 /** 취소 창에 이름을 적는 주문 수 — 나머지는 건수로 */
 const PREVIEW_COUNT = 5;
 
@@ -87,34 +84,28 @@ const CHECKBOX = "block size-4 cursor-pointer accent-sz-accent-500";
 /** 여러 건 함께 처리(시안 06a C) — 같은 공구 · 같은 기한의 늦은 주문에 송장을 한꺼번에 넣는다 */
 export default function OrderBulk() {
   const [search] = useSearchParams();
-  const marketId = Number(search.get("marketId"));
-  const title = search.get("title") ?? "";
-  const dueAt = search.get("dueAt") ?? "";
+  const groupBuyId = Number(search.get("groupBuyId"));
+  const dueAt = search.get("dueAt");
 
-  const allTasks = useOrderTasks();
   // 목록 · 다음 할 일과 같은 조회를 써서 한 번만 받는다
-  const orders = useTaskOrders(allTasks.data ?? NO_TASKS);
-  const tasks = (allTasks.data ?? NO_TASKS).filter(
+  const { data, isPending, isError, refetch } = useOrderTasks();
+  const tasks = (data ?? []).filter(
     (task) =>
-      isShipTask(task) &&
-      task.marketId === marketId &&
-      task.dueAt === dueAt &&
-      orders.data?.get(task.deliveryGroupId)?.group.groupBuyTitle === title
+      isShipTask(task) && task.groupBuyId === groupBuyId && task.dueAt === dueAt
   );
+  // 다 처리하고 나면 줄이 사라지므로 이름을 남겨 둔다
+  const [title, setTitle] = useState("");
+  const nextTitle = tasks[0]?.groupBuyTitle ?? "";
+  if (nextTitle && nextTitle !== title) setTitle(nextTitle);
 
-  if (
-    allTasks.isPending ||
-    orders.isLoading ||
-    allTasks.isError ||
-    orders.isError
-  ) {
+  if (isPending || isError) {
     return (
       <DetailPlaceholder
         title={title}
         listPath={ORDER_LIST_PATH}
         backLabel="주문 목록으로"
-        isError={allTasks.isError || orders.isError}
-        onRetry={() => Promise.all([allTasks.refetch(), orders.refetch()])}
+        isError={isError}
+        onRetry={refetch}
       />
     );
   }
@@ -122,19 +113,14 @@ export default function OrderBulk() {
     <BulkPanel
       // 다음 묶음으로 넘어가면 앞에서 적던 것을 비운다
       key={search.toString()}
-      title={title}
+      title={title || "발송 기한 지난 주문"}
       tasks={tasks}
-      orders={orders.data}
     />
   );
 }
 
-function BulkPanel(props: {
-  title: string;
-  tasks: Array<ExceptionItem>;
-  orders: Map<number, TaskOrder> | undefined;
-}) {
-  const { title, tasks, orders } = props;
+function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
+  const { title, tasks } = props;
   const [carrier, setCarrier] = useState<DeliveryCarrier | "">("");
   const [numbers, setNumbers] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
@@ -160,8 +146,6 @@ function BulkPanel(props: {
   const toCancel = picked.filter((task) => !invoiceOf(task.deliveryGroupId));
   const hasProblem = toRegister.some((task) => problemOf(task.deliveryGroupId));
 
-  const amountOf = (task: ExceptionItem) =>
-    orders?.get(task.deliveryGroupId)?.group.amount ?? 0;
   const toggle = (id: number, isOn: boolean) =>
     setChecked((ids) =>
       isOn
@@ -346,17 +330,13 @@ function BulkPanel(props: {
                 <tbody>
                   {tasks.map((task) => {
                     const id = task.deliveryGroupId;
-                    const order = orders?.get(id);
                     const problem = problemOf(id);
-                    const summary = order
-                      ? `${order.group.itemSummary} · ${order.group.itemQuantity}개`
-                      : "";
                     return (
                       <tr key={id}>
                         <td className={CELL}>
                           <input
                             type="checkbox"
-                            aria-label={`${task.targetNumber} 고르기`}
+                            aria-label={`${task.orderNumber} 고르기`}
                             className={CHECKBOX}
                             disabled={isBusy}
                             checked={checked.includes(id)}
@@ -368,26 +348,29 @@ function BulkPanel(props: {
                         <td className={cn(CELL, "truncate")}>
                           <Link
                             to={orderDetailPath(task.orderId)}
-                            title={task.targetNumber}
+                            title={task.orderNumber}
                             className={cn(
                               LINK_CLASS,
                               "font-semibold !text-sz-n-900"
                             )}
                           >
-                            {task.targetNumber}
+                            {task.orderNumber}
                           </Link>
                         </td>
                         <td className={cn(CELL, "truncate")}>
-                          {order?.order.recipientName}
+                          {task.recipientName}
                         </td>
-                        <td className={cn(CELL, "truncate")} title={summary}>
-                          {summary}
+                        <td
+                          className={cn(CELL, "truncate")}
+                          title={task.itemSummary}
+                        >
+                          {task.itemSummary}
                         </td>
                         <td className={CELL}>
                           <input
                             inputMode="numeric"
                             autoComplete="off"
-                            aria-label={`${task.targetNumber} 송장번호`}
+                            aria-label={`${task.orderNumber} 송장번호`}
                             aria-invalid={!!problem}
                             placeholder="숫자만"
                             className={MODAL_INPUT}
@@ -421,16 +404,6 @@ function BulkPanel(props: {
                   <KvRow label="발송 기한">
                     <DueText dueAt={first.dueAt} unit="business" isFull />
                   </KvRow>
-                  {!!first.noticeCount && (
-                    <KvRow label="자동 알림">
-                      {first.noticeCount}회 · 답 없음
-                      {first.lastNoticeAt && (
-                        <Note>
-                          마지막 {formatEventTime(first.lastNoticeAt)}
-                        </Note>
-                      )}
-                    </KvRow>
-                  )}
                   <BrandContactRow marketId={first.marketId} />
                 </KvList>
               </PanelSection>
@@ -449,7 +422,12 @@ function BulkPanel(props: {
                   <DialogHint>브랜드에 알림이 갑니다.</DialogHint>
                 </div>
               </PanelSection>
-              <MemoPending />
+              <RecordMemoSection
+                type="ORDER"
+                targetIds={tasks.map((task) => task.deliveryGroupId)}
+                memos={tasks.flatMap((task) => task.lastMemo ?? [])}
+                listKeys={[ORDER_QUERY_KEYS.TASKS]}
+              />
             </PanelSideBody>
             <PanelActions
               note={
@@ -501,7 +479,7 @@ function BulkPanel(props: {
               고른 <b>{toCancel.length}건</b>을 취소합니다. 합계{" "}
               <b>
                 {formatWon(
-                  toCancel.reduce((sum, task) => sum + amountOf(task), 0)
+                  toCancel.reduce((sum, task) => sum + task.amount, 0)
                 )}
               </b>
               을 PG가 바로 환불하고 재고가 돌아옵니다. 되돌릴 수 없습니다.
@@ -515,11 +493,9 @@ function BulkPanel(props: {
           <ul className="mt-3 rounded-[6px] bg-sz-n-50 px-3.5 py-2.5 text-[12px] leading-6 tabular-nums">
             {toCancel.slice(0, PREVIEW_COUNT).map((task) => (
               <li key={task.deliveryGroupId} className="flex gap-4">
-                <span className="font-medium">{task.targetNumber}</span>
-                <span>
-                  {orders?.get(task.deliveryGroupId)?.order.recipientName}
-                </span>
-                <span className="ml-auto">{formatWon(amountOf(task))}</span>
+                <span className="font-medium">{task.orderNumber}</span>
+                <span>{task.recipientName}</span>
+                <span className="ml-auto">{formatWon(task.amount)}</span>
               </li>
             ))}
             {toCancel.length > PREVIEW_COUNT && (

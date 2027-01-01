@@ -32,13 +32,14 @@ export const TRACKING_CARRIERS: Array<{
   { value: "WOORI", label: "우리택배" },
 ];
 
-/** 운영자 사유 환불 — 06a가 받는 2종(`OperatorRefundReason`) */
+/** 운영자 사유 환불 — 06a가 받는 3종(`OperatorRefundReason`) */
 export const REFUND_REASONS: Array<{
   value: OperatorRefundReason;
   label: string;
 }> = [
   { value: "RECALL", label: "위해성 리콜" },
   { value: "POST_CONFIRM_DEFECT", label: "구매확정 후 하자" },
+  { value: "NOT_RECEIVED", label: "상품 미수령" },
 ];
 
 /** 대행 직권 취소 사유(`SellerCancelReason`) — DEFECT만 대행 조건 없이 열린다 */

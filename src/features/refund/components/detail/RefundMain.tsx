@@ -47,7 +47,7 @@ export function RefundMain(props: {
   );
   const isTransfer = method === "BANK_TRANSFER";
   const manual = manualRecord(detail);
-  const voided = detail.history.find((item) => item.type === "REFUND_VOIDED");
+  const { rejection } = detail;
 
   const claimItems = claim?.claim.summary.orderItems.filter(
     (item) => item.claimedQuantity > 0
@@ -141,9 +141,12 @@ export function RefundMain(props: {
           <QuoteBox>{manual.detail ?? "적은 내용이 없습니다"}</QuoteBox>
         </DetailSection>
       )}
-      {voided && (
-        <DetailSection title="거절 사유" action={formatEventTime(voided.at)}>
-          <QuoteBox>{voided.detail ?? "적은 내용이 없습니다"}</QuoteBox>
+      {rejection && (
+        <DetailSection
+          title="거절 사유"
+          action={formatEventTime(rejection.rejectedAt)}
+        >
+          <QuoteBox>{rejection.reason ?? "적은 내용이 없습니다"}</QuoteBox>
         </DetailSection>
       )}
 

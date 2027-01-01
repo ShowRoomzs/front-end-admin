@@ -1,4 +1,7 @@
-import type { SettlementStatus } from "@/features/settlement/types";
+import type {
+  AccountAccessReason,
+  SettlementStatus,
+} from "@/features/settlement/types";
 
 /** 정산 관리는 하위 메뉴 없이 공구 정산 하나다 — 원고료(고정 지급)는 브랜드가 직접 지급해 여기서 다루지 않는다 */
 export const SETTLEMENT_LIST_PATH = "/settlement/group-buy";
@@ -77,8 +80,6 @@ export const STATUS_TEXT: Record<SettlementStatus, string> = {
 /** 발행한 PDF 상한(settlement.tax-invoice-attachment-max-bytes) */
 export const BRAND_INVOICE_MAX_BYTES = 10 * 1024 * 1024;
 
-/** 폐기된 「주민등록번호 미등록」 코드(기-12) — 옛 서버가 내려 줘도 화면에 닿기 전에 거른다 */
-export const LEGACY_RESIDENT_NUMBER_MISSING = "RESIDENT_NUMBER_MISSING";
 /** 세금계산서 확인 전이라 인플루언서 지급을 기다리는 중 — 증빙 줄이 따로 말한다 */
 export const TAX_INVOICE_UNVERIFIED = "TAX_INVOICE_UNVERIFIED";
 /** 계정 정지로 지급을 멈춘 사유 코드 */
@@ -96,11 +97,12 @@ export const INVOICE_REJECT_REASONS = [
   "파일을 읽을 수 없음",
 ];
 
-/** 계좌번호를 보는 사유(시안 M9) */
-export const ACCOUNT_VIEW_REASONS = [
-  "지급 실패 확인",
-  "원천징수 확인",
-  "회원 문의 답변",
+/** 계좌번호를 보는 사유(시안 M9) — 서버에는 가장 가까운 사유로 남긴다 */
+export const ACCOUNT_VIEW_REASONS: Array<{
+  label: string;
+  value: AccountAccessReason;
+}> = [
+  { label: "지급 실패 확인", value: "SETTLEMENT_WITHHOLDING_CHECK" },
+  { label: "원천징수 확인", value: "SETTLEMENT_WITHHOLDING_CHECK" },
+  { label: "회원 문의 답변", value: "CS_RESPONSE" },
 ];
-/** 계좌번호를 모두 보여 주는 시간 */
-export const ACCOUNT_VIEW_MS = 10 * 60 * 1000;

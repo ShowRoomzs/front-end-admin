@@ -7,19 +7,16 @@ import type {
   EvidenceListItem,
   SettlementDetail,
   SettlementListItem,
+  SettlementTodo,
+  SettlementTodoKind,
 } from "@/features/settlement/types";
 import { kst, md, won } from "@/features/settlement/utils/format";
 import { isInvoiceOpen } from "@/features/settlement/utils/view";
-import {
-  getBusinessDueDate,
-  todayInKst,
-  toKstDate,
-  type DueUnit,
-} from "@/common/utils/dueText";
-import { parseServerDateTime } from "@/common/utils/formatDate";
+import { todayInKst, type DueUnit } from "@/common/utils/dueText";
 
-/** 목록 한 화면이 쓰는 값 — 서버 탭 다섯 개를 차례로 받아 모은다 */
+/** 목록 한 화면이 쓰는 값 — 차례로 받아 모은다 */
 export interface SettlementBoard {
+  todos: Array<SettlementTodo>;
   settlements: Array<SettlementListItem>;
   evidence: Array<EvidenceListItem>;
   clawbacks: Array<ClawbackListItem>;
@@ -32,191 +29,40 @@ export interface SettlementBoard {
 
 // ── 처리할 일 ────────────────────────────────────────
 
-/** 서버 배지의 넷(지급 실패 · 세금계산서 확인 · 세금계산서 등록 · 반환 청구)과 현금영수증 요청 */
-export type TodoKind =
-  | "RESEND"
-  | "VERIFY"
-  | "FEE"
-  | "CREDIT"
-  | "CLAIM"
-  | "RECEIPT";
-
-export const TODO_TEXT: Record<TodoKind, string> = {
-  RESEND: "다시 보내기",
-  VERIFY: "세금계산서 확인",
-  FEE: "수수료 세금계산서 등록",
-  CREDIT: "수정세금계산서 등록",
-  CLAIM: "반환 청구",
-  RECEIPT: "현금영수증 요청",
+export const todoKeyOf = {
+  payout: (payoutId: number | null) => `resend-${payoutId}`,
+  document: (documentId: number | null) => `doc-${documentId}`,
+  clawback: (clawbackNumber: string | null) => `claim-${clawbackNumber}`,
 };
 
-/** 다시 보내기 · 세금계산서 확인 · 반환 청구는 생긴 날부터 3영업일 안에 한다(07a) */
-const HANDLING_BUSINESS_DAYS = 3;
-
-export interface SettlementTodo {
-  /** 상세 주소 `?todo=`에도 쓴다 */
-  key: string;
-  kind: TodoKind;
-  settlementId: number;
-  settlementNumber: string;
-  groupBuyTitle: string | null;
-  brandName: string | null;
-  showroomName: string | null;
-  dueAt: string | null;
-  dueUnit: DueUnit;
-  /** 목록 응답에 금액이 있는 일(반환 청구 · 현금영수증)만 — 나머지는 상세에서 읽는다 */
-  amount: number | null;
+/** 상세 주소 `?todo=`에 쓰는 이름 */
+export function todoKey(todo: SettlementTodo): string {
+  if (todo.payoutId !== null) return todoKeyOf.payout(todo.payoutId);
+  if (todo.documentId !== null) return todoKeyOf.document(todo.documentId);
+  return todoKeyOf.clawback(todo.clawbackNumber);
 }
 
-export const resendKey = (settlementId: number) => `resend-${settlementId}`;
-export const documentKey = (documentId: number) => `doc-${documentId}`;
-export const claimKey = (clawbackNumber: string) => `claim-${clawbackNumber}`;
+const CALENDAR_TODOS: ReadonlyArray<SettlementTodoKind> = [
+  "CASH_RECEIPT_REQUEST",
+  "CLAWBACK_DEPOSIT",
+  "FEE_INVOICE_ISSUE",
+  "CREDIT_INVOICE_ISSUE",
+];
 
-function evidenceKind(row: EvidenceListItem): TodoKind | null {
-  if (row.type === "CREATOR_TAX_INVOICE" && row.status === "SUBMITTED")
-    return "VERIFY";
-  if (row.status !== "PENDING_ISSUE") return null;
-  if (row.type === "BRAND_TAX_INVOICE") return "FEE";
-  if (row.type === "BRAND_TAX_INVOICE_CREDIT") return "CREDIT";
-  return null;
+/** 서류 발행 · 제출은 달력 날짜, 운영자가 처리하는 일은 영업일로 센다 */
+export function todoDueUnit(kind: SettlementTodoKind): DueUnit {
+  return CALENDAR_TODOS.includes(kind) ? "day" : "business";
 }
 
+/** 청구 전이거나 입금을 기다리는 중 — 운영자가 처리한다 */
 export function isClaimable(row: ClawbackListItem): boolean {
-  return row.brandStatus === "UNRECOVERABLE";
-}
-
-const dueDay = (dueAt: string | null) =>
-  dueAt ? toKstDate(parseServerDateTime(dueAt)).valueOf() : Infinity;
-
-const byDue = (a: SettlementTodo, b: SettlementTodo) => {
-  const [left, right] = [dueDay(a.dueAt), dueDay(b.dueAt)];
-  return left === right ? 0 : left - right;
-};
-
-/**
- * 지급 실패 → 기한 이른 순(지난 것이 먼저) → 기한을 모르는 일.
- * 실패한 뒤 계좌가 바뀐 날 · 환불한 뒤 탈퇴한 날은 목록 응답에 없어, 실패한 날 · 환불한 날부터 센다.
- */
-export function buildTodos(
-  board: SettlementBoard,
-  holidays: ReadonlySet<string> | null
-): Array<SettlementTodo> {
-  const handlingDue = (at: string | null) =>
-    at
-      ? getBusinessDueDate(at, HANDLING_BUSINESS_DAYS, holidays).format(
-          "YYYY-MM-DD"
-        )
-      : null;
-  const byId = new Map(board.settlements.map((row) => [row.settlementId, row]));
-  const namesOf = (settlementId: number) => {
-    const row = byId.get(settlementId);
-    return {
-      groupBuyTitle: row?.groupBuyTitle ?? null,
-      brandName: row?.brandName ?? null,
-      showroomName: row?.showroomName ?? null,
-    };
-  };
-
-  const failed = board.settlements
-    .filter((row) => row.status === "PAYOUT_FAILED")
-    .sort((a, b) => (a.scheduleAt ?? "").localeCompare(b.scheduleAt ?? ""))
-    .map(
-      (row): SettlementTodo => ({
-        key: resendKey(row.settlementId),
-        kind: "RESEND",
-        settlementId: row.settlementId,
-        settlementNumber: row.settlementNumber,
-        ...namesOf(row.settlementId),
-        dueAt: handlingDue(row.scheduleAt),
-        dueUnit: "business",
-        amount: null,
-      })
-    );
-
-  const documents = board.evidence.flatMap((row): Array<SettlementTodo> => {
-    const kind = evidenceKind(row);
-    if (!kind) return [];
-    const names = namesOf(row.settlementId);
-    const isCreatorRow = kind === "VERIFY";
-    return [
-      {
-        key: documentKey(row.documentId),
-        kind,
-        settlementId: row.settlementId,
-        settlementNumber: row.settlementNumber,
-        groupBuyTitle: row.groupBuyTitle,
-        brandName:
-          names.brandName ?? (isCreatorRow ? null : row.counterpartyName),
-        showroomName:
-          names.showroomName ?? (isCreatorRow ? row.counterpartyName : null),
-        dueAt: isCreatorRow ? handlingDue(row.inputAt) : row.dueAt,
-        dueUnit: isCreatorRow ? "business" : "day",
-        amount: null,
-      },
-    ];
-  });
-
-  const claims = board.clawbacks.filter(isClaimable).map(
-    (row): SettlementTodo => ({
-      key: claimKey(row.clawbackNumber),
-      kind: "CLAIM",
-      settlementId: row.originSettlementId,
-      settlementNumber: row.originSettlementNumber ?? "—",
-      groupBuyTitle: namesOf(row.originSettlementId).groupBuyTitle,
-      brandName: row.brandName,
-      showroomName: row.showroomName,
-      dueAt: handlingDue(row.createdAt),
-      dueUnit: "business",
-      amount: row.brandAmount,
-    })
-  );
-
-  const receipts = board.overdueReceipts.map(
-    (row): SettlementTodo => ({
-      key: documentKey(row.documentId),
-      kind: "RECEIPT",
-      settlementId: row.settlementId,
-      settlementNumber: row.settlementNumber,
-      groupBuyTitle: row.groupBuyTitle,
-      brandName: row.brandName,
-      showroomName: row.showroomName,
-      dueAt: row.submitDueDate,
-      dueUnit: "day",
-      amount: row.amount,
-    })
-  );
-
-  return [...failed, ...[...documents, ...claims, ...receipts].sort(byDue)];
-}
-
-/** 처리할 일의 금액 · 다시 보낸 횟수는 목록 응답에 없어 상세에서 읽는다 */
-export function todoAmount(
-  todo: SettlementTodo,
-  detail: SettlementDetail | undefined
-): number | null {
-  if (todo.amount !== null) return todo.amount;
-  if (!detail) return null;
-  if (todo.kind === "RESEND") return detail.rail.failedPayout?.amount ?? null;
-  const doc = detail.taxDocuments.find(
-    (item) => documentKey(item.documentId) === todo.key
-  );
-  if (!doc) return null;
-  return todo.kind === "CREDIT" ? -Math.abs(doc.totalAmount) : doc.totalAmount;
+  return row.brandStatus === "UNRECOVERABLE" || row.brandStatus === "CLAIMED";
 }
 
 /** 3번 모두 실패하면 더 보낼 수 없다 — 결제대행사에 직접 요청하고 「지급 완료 처리」 */
 export function isRetryOver(detail: SettlementDetail | undefined): boolean {
   const failed = detail?.rail.failedPayout;
   return !!failed && failed.attempt >= failed.retryLimit;
-}
-
-export function todoText(
-  todo: SettlementTodo,
-  detail: SettlementDetail | undefined
-): string {
-  return todo.kind === "RESEND" && isRetryOver(detail)
-    ? "지급 완료 처리"
-    : TODO_TEXT[todo.kind];
 }
 
 // ── 지급할 정산 ──────────────────────────────────────
@@ -358,16 +204,20 @@ export const CLAWBACK_TEXT: Record<
   string
 > = {
   UNRECOVERABLE: "청구 전",
+  CLAIMED: "입금 대기",
   PENDING: "차감 대기",
   APPLIED: "차감 완료",
+  RECOVERED: "입금 완료",
 };
 
 /** 확인 기간의 환불(금액 다시 계산)은 돌려받을 돈이 아니라서 뺀다 */
 export function buildRefunds(board: SettlementBoard): Array<ClawbackListItem> {
   const order: Array<ClawbackRowStatus> = [
     "UNRECOVERABLE",
+    "CLAIMED",
     "PENDING",
     "APPLIED",
+    "RECOVERED",
   ];
   return board.clawbacks
     .filter((row) => row.brandStatus && order.includes(row.brandStatus))
@@ -385,7 +235,10 @@ export function clawbackText(row: ClawbackListItem): string {
 }
 
 export function clawbackNext(row: ClawbackListItem): string {
-  if (row.brandStatus === "UNRECOVERABLE") return "운영자가 브랜드에게 청구";
+  if (row.brandStatus === "UNRECOVERABLE")
+    return "브랜드가 탈퇴해 운영자가 청구";
+  if (row.brandStatus === "CLAIMED") return "입금되면 완료 처리";
+  if (row.brandStatus === "RECOVERED") return "";
   if (row.brandStatus === "APPLIED")
     return row.appliedSettlementNumber
       ? `${row.appliedSettlementNumber}에서 뺌`

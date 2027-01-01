@@ -6,7 +6,7 @@ import {
 } from "@/common/components/Dialog/ActionDialog";
 import { DialogRadios } from "@/common/components/Dialog/DialogRadios";
 import { PhotoStrip } from "@/common/components/Dialog/PhotoDialog";
-import { DueLabel } from "@/common/components/Panel/DueText";
+import { DueText } from "@/common/components/Panel/DueText";
 import { PanelActions } from "@/common/components/Panel/PanelSide";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
 import {
@@ -23,10 +23,7 @@ import {
   REASON_ETC,
   REJECT_REASONS,
 } from "@/features/productInquiry/constants/params";
-import {
-  useProductInquiryDecision,
-  useProductInquiryDue,
-} from "@/features/productInquiry/hooks/useProductInquiryQueries";
+import { useProductInquiryDecision } from "@/features/productInquiry/hooks/useProductInquiryQueries";
 import type { ProductInquiryDetail } from "@/features/productInquiry/types/productInquiry";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -41,7 +38,6 @@ export default function ProductInquirySide(props: {
   onDone: (inquiryId: number) => void;
 }) {
   const { inquiry, onDone } = props;
-  const describeDue = useProductInquiryDue();
   const [dialog, setDialog] = useState<"delete" | "reject" | null>(null);
   const isDeleted = inquiry.exposureStatus === "DELETED";
 
@@ -103,10 +99,10 @@ export default function ProductInquirySide(props: {
                   <>
                     아직 답변하지 않음
                     {/* 삭제 요청을 검토하는 동안에는 답변 기한을 세지 않는다 */}
-                    {inquiry.exposureStatus === "NORMAL" && (
+                    {inquiry.answerDueAt && (
                       <>
                         {" · "}
-                        <DueLabel due={describeDue(inquiry.createdAt)} />
+                        <DueText dueAt={inquiry.answerDueAt} unit="business" />
                       </>
                     )}
                   </>
@@ -181,7 +177,6 @@ function RequestLine(props: {
 function RequestBox(props: { inquiry: ProductInquiryDetail }) {
   const { inquiry } = props;
   const { deleteRequest: request, processingMeta: meta } = inquiry;
-  const describeDue = useProductInquiryDue();
   const isPending = inquiry.exposureStatus === "DELETE_REQUESTED";
   const isDeleted = inquiry.exposureStatus === "DELETED";
 
@@ -216,7 +211,7 @@ function RequestBox(props: { inquiry: ProductInquiryDetail }) {
             title={`${request.requesterBrandName}의 삭제 요청`}
             right={
               isPending ? (
-                <DueLabel due={describeDue(request.requestedAt)} />
+                <DueText dueAt={request.dueAt} unit="business" />
               ) : (
                 formatEventTime(request.requestedAt)
               )
@@ -263,14 +258,11 @@ function DecisionDialog(props: {
   const { kind, inquiry, onClose, onDone } = props;
   const isDelete = kind === "delete";
   const reasons = isDelete ? DELETE_REASONS : REJECT_REASONS;
-  // 삭제 창은 브랜드가 고른 사유를 미리 고른다(서버가 받는 값일 때만)
+  // 삭제 창은 브랜드가 고른 사유를 미리 고른다
   const [reason, setReason] = useState(
     () =>
       reasons.find(
-        (option) =>
-          isDelete &&
-          !option.isUnavailable &&
-          option.value === inquiry.deleteRequest?.reason
+        ({ value }) => isDelete && value === inquiry.deleteRequest?.reason
       )?.value ?? ""
   );
   const [detail, setDetail] = useState("");

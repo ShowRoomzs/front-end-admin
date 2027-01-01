@@ -131,17 +131,22 @@ export function OpenRejectDialog(
 }
 
 export function HidePostDialog(
-  props: GroupBuyDialogProps & { onConfirm: (body: PostHideBody) => void }
+  props: GroupBuyDialogProps & {
+    /** 고친 글을 읽고도 중지를 이어 가는 창 — 제목과 첫 문장만 다르다 */
+    isKeeping?: boolean;
+    onConfirm: (body: PostHideBody) => void;
+  }
 ) {
-  const { detail, isSubmitting, onClose, onConfirm } = props;
+  const { detail, isKeeping, isSubmitting, onClose, onConfirm } = props;
+  const title = isKeeping ? "노출 중지 유지" : "게시물 노출 중지";
   const [reason, setReason] = useState<PostHideReason | "">("");
   const [text, setText] = useState("");
   // 창을 열 때 읽던 본문의 판 — 그사이 새로 받아도 바꾸지 않는다
   const [observedRevisionNo] = useState(detail.post.latestRevisionNo);
   return (
     <ActionDialog
-      title="게시물 노출 중지"
-      confirmLabel="게시물 노출 중지"
+      title={title}
+      confirmLabel={title}
       isDanger
       canConfirm={!!reason && !!text.trim()}
       isSubmitting={isSubmitting}
@@ -156,8 +161,11 @@ export function HidePostDialog(
       }
     >
       <p>
-        <b>{detail.groupBuy.title}</b>의 게시물을 소비자 화면에서 내립니다. 이미
-        들어온 주문은 그대로 배송합니다.
+        <b>{detail.groupBuy.title}</b>의 게시물을{" "}
+        {isKeeping
+          ? "계속 소비자 화면에서 내려 둡니다."
+          : "소비자 화면에서 내립니다."}{" "}
+        이미 들어온 주문은 그대로 배송합니다.
       </p>
       <SelectField
         id="hide-reason"

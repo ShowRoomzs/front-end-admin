@@ -79,6 +79,14 @@ export const TAB_ONLY_OPTIONS: Partial<
     label: "반송",
     options: [{ value: "RETURNING", label: "반송 중만" }],
   },
+  CANCEL: {
+    label: "취소 종류",
+    options: [
+      { value: "CONSUMER", label: "소비자 취소" },
+      { value: "REQUEST_APPROVED", label: "취소 요청 승인" },
+      { value: "SELLER_DIRECT", label: "직권 취소" },
+    ],
+  },
 };
 
 export const ORDER_PAYMENT_METHODS: Array<{

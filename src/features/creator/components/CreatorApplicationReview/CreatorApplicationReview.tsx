@@ -1,5 +1,6 @@
 import { formatEventTime, type DueInfo } from "@/common/utils/dueText";
 import { formatDateOnly } from "@/common/utils/formatDate";
+import { withParticle } from "@/common/utils/particle";
 import ApplicationApprovalModal from "@/features/creator/components/ApplicationApprovalModal/ApplicationApprovalModal";
 import ApplicationRejectionModal from "@/features/creator/components/ApplicationRejectionModal/ApplicationRejectionModal";
 import {
@@ -17,7 +18,6 @@ import {
 } from "@/features/creator/services/creatorService";
 import { markDummy } from "@/features/creator/utils/dummyField";
 import { getInvitedBrandName } from "@/features/creator/utils/invitation";
-import { canReapplyNow } from "@/features/creator/utils/reapply";
 import { DueLabel } from "@/common/components/Panel/DueText";
 import { PanelMain } from "@/common/components/Panel/SplitPanel";
 import {
@@ -123,9 +123,8 @@ function RejectionSection({
             파기합니다.
           </b>{" "}
           실명 · 생년월일 · 연락처 · 팔로워 수 · 업무 이메일 · 동의 내역을
-          지우고 계정 아이디와 채널 주소만 남깁니다.
-          {canReapplyNow(detail.reapplyAvailableOn) &&
-            " 신청자는 그 전에도 새 신청서로 다시 신청할 수 있습니다."}
+          지우고 계정 아이디와 채널 주소만 남깁니다. 신청자는 그 전에도 새
+          신청서로 다시 신청할 수 있습니다.
         </>
       )
     );
@@ -250,9 +249,7 @@ export default function CreatorApplicationReview(props: {
                   channelField,
                   {
                     label: "다시 신청",
-                    value:
-                      canReapplyNow(detail.reapplyAvailableOn) &&
-                      "바로 가능 · 새 신청으로 접수",
+                    value: "바로 가능 · 새 신청으로 접수",
                   },
                 ]}
               />
@@ -281,8 +278,9 @@ export default function CreatorApplicationReview(props: {
               {isPending && invitedBrand && (
                 <PanelSection title="승인하면">
                   <p className="break-keep text-[13px] leading-5 text-sz-n-900">
-                    {invitedBrand}의 연결 요청이 바로 전달됩니다. 반려하면 그
-                    제안은 닫힙니다.
+                    {invitedBrand}
+                    {withParticle(invitedBrand)} 바로 연결되고 제안도
+                    수락됩니다. 반려하면 수락되지 않습니다.
                   </p>
                 </PanelSection>
               )}
@@ -338,7 +336,6 @@ export default function CreatorApplicationReview(props: {
         <ApplicationRejectionModal
           applicationId={detail.applicationId}
           accountId={detail.accountId}
-          hasApplicantReason={detail.applicantNotice !== undefined}
           isSubmitting={isSubmitting}
           onClose={() => setDialog(null)}
           onReject={(reasonType, reasonDetail, applicantNotice) =>

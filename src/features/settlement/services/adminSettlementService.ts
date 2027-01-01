@@ -1,8 +1,9 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
 import { fileNameFromDisposition } from "@/features/settlement/utils/apiError";
-import { LEGACY_RESIDENT_NUMBER_MISSING } from "@/features/settlement/constants/params";
+import type { PageParams, PageResponse } from "@/common/types/page";
 import type {
+  AccountAccessReason,
   BrandInvoicePayload,
   CashReceiptOverdueItem,
   ClawbackListItem,
@@ -13,6 +14,7 @@ import type {
   SettlementListParams,
   SettlementListResponse,
   SettlementSummary,
+  SettlementTodo,
   VerifyPayload,
 } from "@/features/settlement/types";
 
@@ -24,40 +26,8 @@ import type {
  * - 쓰기 3종(다시 보내기 · 확인 · 등록)은 갱신된 상세를 돌려준다. 실패 문구는 화면이 에러 코드로 직접 그리므로
  *   공용 토스트를 끈다(`suppressErrorToast`).
  * - 공구 쪽 `POST /admin/group-buys/{id}/settlement/confirm`은 폐기된 「운영자 확정」 흐름이라 쓰지 않는다.
- *
- * 전부 개발 서버에 배포됐다(백엔드 58 · 2026-11-03 확인) — DEV 목업 없이 늘 실호출한다.
  */
 const BASE = "/admin/settlements";
-
-/**
- * 기-12 — 옛 서버가 내리던 「주민번호 미등록」 가상 행을 걸러 낸다. 건수 · 지급 보류 수도 그만큼 뺀다
- * (이 페이지에서 걸러 낸 만큼만 — 증빙 탭은 기한순이라 가상 행(기한 없음)은 끝 페이지에 몰린다).
- * 지금 서버는 내리지 않으므로 아무것도 빠지지 않는다 — 옛 데이터 방어로만 둔다.
- */
-function withoutLegacyEvidence(
-  data: SettlementListResponse<EvidenceListItem>
-): SettlementListResponse<EvidenceListItem> {
-  const content = data.content.filter(
-    (row) => (row.type as string) !== LEGACY_RESIDENT_NUMBER_MISSING
-  );
-  const removed = data.content.length - content.length;
-  if (removed === 0) return data;
-  const minus = (value: number | undefined) =>
-    value === undefined ? undefined : Math.max(0, value - removed);
-  return {
-    ...data,
-    content,
-    pageInfo: {
-      ...data.pageInfo,
-      totalResults: Math.max(0, data.pageInfo.totalResults - removed),
-    },
-    toolbar: data.toolbar && {
-      ...data.toolbar,
-      count: minus(data.toolbar.count),
-      payoutBlockedCount: minus(data.toolbar.payoutBlockedCount),
-    },
-  };
-}
 
 /**
  * 고정 정렬 탭은 sort를 보내지 않는다(서버도 무시한다) — 증빙 탭은 「항목별」(EVIDENCE_TYPE)만 보낸다 ·
@@ -90,6 +60,24 @@ export const adminSettlementService = {
     return data;
   },
 
+  /** 처리할 일 — 지급 실패 → 기한이 이른 순 */
+  getTodos: async (params: PageParams) => {
+    const { data } = await apiInstance.get<PageResponse<SettlementTodo>>(
+      `${BASE}/todo`,
+      { params }
+    );
+    return data;
+  },
+
+  /** 전체 기간 검색 — 정산 · 공구 · 브랜드 · 인플루언서 · 주문 · 차감번호 */
+  search: async (params: PageParams & { q: string }) => {
+    const { data } = await apiInstance.get<PageResponse<SettlementListItem>>(
+      `${BASE}/search`,
+      { params }
+    );
+    return data;
+  },
+
   getSettlementList: async (params: SettlementListParams) => {
     const { data } = await apiInstance.get<
       SettlementListResponse<SettlementListItem>
@@ -101,7 +89,7 @@ export const adminSettlementService = {
     const { data } = await apiInstance.get<
       SettlementListResponse<EvidenceListItem>
     >(BASE, { params: listQuery({ ...params, tab: "EVIDENCE" }) });
-    return withoutLegacyEvidence(data);
+    return data;
   },
 
   /** 현금영수증 미제출(12.22 S-4 ⑦) — 검색 · 브랜드 · 인플루언서 필터를 모두 받는다 · 오래 지난 순 고정 */
@@ -165,6 +153,66 @@ export const adminSettlementService = {
       { suppressErrorToast: true }
     );
     return data;
+  },
+
+  /** 지급 완료 처리 — 결제대행사가 직접 보낸 것을 남긴다. 돈은 나가지 않는다 */
+  completePayout: async (
+    settlementId: number,
+    payoutId: number,
+    data: { remittedOn: string; reference: string }
+  ) => {
+    await apiInstance.post(
+      `${BASE}/${settlementId}/payouts/${payoutId}/manual-complete`,
+      data,
+      { suppressErrorToast: true }
+    );
+  },
+
+  /** 현금영수증 요청 — 인플루언서의 운영팀 채널로 보낸다(500자) */
+  requestReceipt: async (
+    settlementId: number,
+    documentId: number,
+    message: string
+  ) => {
+    await apiInstance.post(
+      `${BASE}/${settlementId}/tax-documents/${documentId}/cash-receipt-request`,
+      { message },
+      { suppressErrorToast: true }
+    );
+  },
+
+  /** 청구 완료 처리 */
+  claimClawback: async (
+    clawbackNumber: string,
+    data: { claimedOn: string; method: string }
+  ) => {
+    await apiInstance.post(`${BASE}/clawbacks/${clawbackNumber}/claim`, data, {
+      suppressErrorToast: true,
+    });
+  },
+
+  /** 입금 완료 처리 */
+  recoverClawback: async (clawbackNumber: string, depositedOn: string) => {
+    await apiInstance.post(
+      `${BASE}/clawbacks/${clawbackNumber}/recovered`,
+      { depositedOn },
+      { suppressErrorToast: true }
+    );
+  },
+
+  /** 계좌번호 보기 — 10분 동안. 누가 왜 봤는지 남는다 */
+  unmask: async (settlementId: number, reason: AccountAccessReason) => {
+    const { data } = await apiInstance.post<SettlementDetail>(
+      `${BASE}/${settlementId}/privacy-unmask`,
+      { reason }
+    );
+    return data;
+  },
+
+  lock: async (settlementId: number) => {
+    await apiInstance.post(`${BASE}/${settlementId}/privacy-lock`, undefined, {
+      suppressErrorToast: true,
+    });
   },
 
   /** 인플루언서 세금계산서 확인 — 승인 / 반려(사유 문장) · 승인번호는 선택(백엔드 12-20) */

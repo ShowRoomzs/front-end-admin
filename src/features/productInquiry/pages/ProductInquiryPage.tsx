@@ -1,4 +1,5 @@
 import { DueLabel } from "@/common/components/Panel/DueText";
+import { useFormatDue } from "@/common/hooks/useDue";
 import {
   PageTitleBar,
   PanelSearch,
@@ -17,7 +18,7 @@ import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import { FOCUS_RING, PANEL_BTN } from "@/common/components/Panel/panelStyle";
 import { useListUrlState } from "@/common/hooks/useListUrlState";
 import { getApiError } from "@/common/utils/apiError";
-import { formatEventTime, type DueInfo } from "@/common/utils/dueText";
+import { formatEventTime } from "@/common/utils/dueText";
 import { getNextTaskId } from "@/common/utils/nextTask";
 import ProductInquirySide from "@/features/productInquiry/components/ProductInquirySide";
 import {
@@ -27,12 +28,10 @@ import {
 } from "@/features/productInquiry/constants/params";
 import {
   useProductInquiryDetail,
-  useProductInquiryDue,
   useProductInquiryRows,
   useProductInquiryTypes,
-  type ProductInquiryRow,
 } from "@/features/productInquiry/hooks/useProductInquiryQueries";
-import { useMemo } from "react";
+import type { ProductInquiryListItem } from "@/features/productInquiry/types/productInquiry";
 import { Navigate, useParams } from "react-router-dom";
 
 const EMPTY_TEXT: Record<ProductInquiryTab, string> = {
@@ -41,75 +40,69 @@ const EMPTY_TEXT: Record<ProductInquiryTab, string> = {
   DELETED: "삭제된 문의가 없습니다",
 };
 
-function getColumns(
-  describeDue: (from: string) => DueInfo
-): Array<PanelColumn<ProductInquiryRow>> {
-  const text = "text-[13px] text-sz-n-700";
-  return [
-    {
-      key: "content",
-      header: "질문",
-      render: (row) => (
-        <span title={row.content} className="text-[14px]">
-          {row.content}
-        </span>
-      ),
-    },
-    {
-      key: "product",
-      header: "상품",
-      width: 126,
-      render: (row) => (
-        <span title={row.productName} className={text}>
-          {row.productName}
-        </span>
-      ),
-    },
-    {
-      key: "brand",
-      header: "브랜드",
-      width: 116,
-      render: (row) => (
-        <span title={row.brandName} className={text}>
-          {row.brandName}
-        </span>
-      ),
-    },
-    {
-      key: "createdAt",
-      header: "등록일",
-      width: 92,
-      render: (row) => (
-        <span className={text}>
-          {formatEventTime(row.createdAt).slice(0, -6)}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "상태",
-      width: 192,
-      render: (row) => (
-        <span className={text}>
-          <RowStatus row={row} describeDue={describeDue} />
-        </span>
-      ),
-    },
-  ];
-}
+const text = "text-[13px] text-sz-n-700";
 
-function RowStatus(props: {
-  row: ProductInquiryRow;
-  describeDue: (from: string) => DueInfo;
-}) {
-  const { row, describeDue } = props;
+const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
+  {
+    key: "content",
+    header: "질문",
+    render: (row) => (
+      <span title={row.content} className="text-[14px]">
+        {row.content}
+      </span>
+    ),
+  },
+  {
+    key: "product",
+    header: "상품",
+    width: 126,
+    render: (row) => (
+      <span title={row.productName} className={text}>
+        {row.productName}
+      </span>
+    ),
+  },
+  {
+    key: "brand",
+    header: "브랜드",
+    width: 116,
+    render: (row) => (
+      <span title={row.brandName} className={text}>
+        {row.brandName}
+      </span>
+    ),
+  },
+  {
+    key: "createdAt",
+    header: "등록일",
+    width: 92,
+    render: (row) => (
+      <span className={text}>
+        {formatEventTime(row.createdAt).slice(0, -6)}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: "상태",
+    width: 192,
+    render: (row) => (
+      <span className={text}>
+        <RowStatus row={row} />
+      </span>
+    ),
+  },
+];
+
+function RowStatus({ row }: { row: ProductInquiryListItem }) {
+  const formatDue = useFormatDue();
   if (row.exposureStatus === "DELETED") return "삭제됨";
   const isRequest = row.exposureStatus === "DELETE_REQUESTED";
   if (!isRequest && row.status === "ANSWERED") return "답변 완료";
   const label = isRequest ? "삭제 요청" : "답변 대기";
-  const from = isRequest ? row.requestedAt : row.createdAt;
-  if (!from) return label;
-  const due = describeDue(from);
+  const dueAt = isRequest ? row.dueAt : row.answerDueAt;
+  if (!dueAt) return label;
+  const due = formatDue(dueAt, "business");
   // 답변은 브랜드의 일이라 늦었을 때만 색을 넣는다
   const tone = !isRequest && due.tone === "near" ? "normal" : due.tone;
   return <DueLabel due={{ ...due, tone, text: `${label} · ${due.text}` }} />;
@@ -140,8 +133,6 @@ export default function ProductInquiryPage() {
   });
   const { rows, counts, pendingIds } = list;
   const { data: types = [] } = useProductInquiryTypes();
-  const describeDue = useProductInquiryDue();
-  const columns = useMemo(() => getColumns(describeDue), [describeDue]);
 
   const selectedId =
     selectedParam ?? (list.isLoading ? null : (rows[0]?.inquiryId ?? null));
@@ -261,7 +252,7 @@ export default function ProductInquiryPage() {
             </PanelToolbar>
           )}
           <PanelTable
-            columns={columns}
+            columns={COLUMNS}
             rows={list.isLoading ? [] : rows}
             rowKey={(row) => row.inquiryId}
             selectedKey={selectedId}

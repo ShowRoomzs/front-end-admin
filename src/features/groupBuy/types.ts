@@ -32,10 +32,7 @@ export type GroupBuyPostStatus =
   | "REJECTED"
   | "SCHEDULED"
   | "EXPOSED"
-  /** 노출 중지 — 1021 기-08에서 서버 값이 HIDDEN → EXPOSURE_SUSPENDED로 바뀌었다 */
   | "EXPOSURE_SUSPENDED"
-  /** 옛 서버 값(배포 서버가 main으로 올라가기 전까지 내려온다) — 「노출 중지」와 같이 그린다 */
-  | "HIDDEN"
   | "CLOSED";
 
 export type AdminGroupBuyTab =
@@ -51,12 +48,16 @@ export type AdminGroupBuyTab =
 export type AdminGroupBuySort =
   | "ACTION_REQUIRED_FIRST"
   | "CREATED_DESC"
-  | "END_AT_ASC";
+  | "START_AT_ASC"
+  | "END_AT_ASC"
+  | "END_AT_DESC"
+  | "SALES_DESC";
 
 export type AdminGroupBuyQueue =
   | "OPEN_REVIEW"
   | "SUSPEND_REQUEST"
   | "EARLY_CLOSE_REQUEST"
+  | "POST_FIX_REVIEW"
   | "APPEAL_REVIEW";
 
 export type GroupBuyActorType = "SELLER" | "CREATOR" | "ADMIN" | "SYSTEM";
@@ -150,6 +151,34 @@ export interface AdminGroupBuyListItem {
   statusLabel: string;
   statusTone: GroupBuyTone;
   actionRequired: boolean;
+  /** 취소 · 반품을 뺀 판매 수량 · 금액 */
+  soldQuantity: number;
+  salesAmount: number;
+  /** 계약에 적은 최소 준비 물량의 합 */
+  minQuantity: number;
+  /** 구매 확정 · 환불로 끝나지 않은 주문 수 */
+  remainingOrders: number;
+  /** 시작 전에 남은 일 — 준비 중 · 준비 완료만 */
+  beforeOpenStepLabel: string | null;
+  /** 실제로 끝난 시각. 끝나지 않았으면 null */
+  endedAt: string | null;
+}
+
+/** 처리할 일 한 줄 — 기한이 이른 순. 한 공구에 일이 둘이면 두 줄이다 */
+export interface AdminGroupBuyTodoItem {
+  groupBuyId: number;
+  groupBuyNumber: string;
+  title: string;
+  brandName: string;
+  creatorName: string;
+  kind: AdminGroupBuyQueue;
+  kindLabel: string;
+  dueAt: string | null;
+  overdue: boolean;
+  status: GroupBuyStatus;
+  startAt: string;
+  soldQuantity: number;
+  minQuantity: number;
 }
 
 export interface AdminGroupBuySummary {
@@ -311,15 +340,35 @@ export interface AdminGroupBuyDetail {
       hiddenDays: number;
       revisionNo: number | null;
       ordersSinceHidden: number | null;
+      /** 노출 중지 뒤 고친 시각 — 고치지 않았거나 유지로 끝났으면 null */
+      fixedAt: string | null;
+      /** 고친 글을 확인할 기한 */
+      dueAt: string | null;
+      overdue: boolean;
     } | null;
     closedBy: GroupBuyCloseType | null;
   };
   sales: {
-    basis: "LIVE" | "SETTLED";
+    basis: "LIVE" | "ENDED" | "SUSPENDED" | "SETTLED";
     orderCount: number;
     amount: number;
     rewardAmount: number;
-    itemQuantities: Array<{ productId: number; quantity: number }>;
+    /** 취소 · 반품을 뺀 판매 수량 */
+    quantity: number;
+    /** 판매 중일 때만 */
+    todayOrderCount: number | null;
+    /** 판매 시작일부터 오늘 또는 끝난 날까지 — 주문이 없는 날은 0 */
+    dailyOrders: Array<{ date: string; orderCount: number }>;
+    products: Array<{
+      productId: number;
+      productName: string;
+      groupBuyPrice: number | null;
+      quantity: number;
+      minQuantity: number | null;
+      amount: number;
+      remainingStock: number;
+      soldOut: boolean;
+    }>;
   } | null;
   activeRequest: {
     requestId: number;
@@ -333,6 +382,8 @@ export interface AdminGroupBuyDetail {
     statusAtRequest: GroupBuyStatus;
     requestedAt: string;
     elapsed: string;
+    dueAt: string;
+    overdue: boolean;
     decisionBasis: {
       ordersAtRequest: number | null;
       ordersNow: number | null;
@@ -345,6 +396,15 @@ export interface AdminGroupBuyDetail {
       soldOutInquiriesSinceRequest: number | null;
       originalEndAt: string | null;
       endsImmediatelyIfApproved: boolean | null;
+      /** 요청 뒤 들어온 상품 문의 */
+      productInquiries: {
+        count: number;
+        latest: Array<{
+          inquiryId: number;
+          createdAt: string;
+          content: string;
+        }>;
+      } | null;
     } | null;
   } | null;
   extension: {
@@ -491,6 +551,20 @@ export interface AdminGroupBuyDetail {
       executionNote: string | null;
     } | null;
   } | null;
+  /** 마지막 계약 해지 요청 — 운영팀이 요청 없이 해지했으면 요청 값이 null */
+  contractTermination: {
+    status: "PENDING" | "HANDLED" | "REJECTED";
+    requesterType: "SELLER" | "CREATOR" | null;
+    requesterName: string | null;
+    reasonLabel: string | null;
+    memo: string | null;
+    requestedAt: string | null;
+    /** 처리 대기만 */
+    dueAt: string | null;
+    /** 상대 동의를 확인하고 해지한 시각 */
+    consentConfirmedAt: string | null;
+    processedByName: string | null;
+  } | null;
   permissions: {
     canApproveOpen: boolean;
     canRejectOpen: boolean;
@@ -535,7 +609,6 @@ export interface ActionResponse {
   postStatusLabel: string;
   openAt: string | null;
   revisionAdvanced: boolean | null;
-  clauseCaution: string | null;
 }
 
 /** 게시물 판본(`AdminGroupBuyDto.PostRevisionItem`) — 차분은 서버가 계산하지 않는다 */
@@ -575,6 +648,13 @@ export interface PostHideBody {
   reasonCode: PostHideReason;
   detail: string;
   observedRevisionNo: number | null;
+}
+
+/** 고친 글을 읽고도 노출 중지를 이어 간다 */
+export interface PostKeepHiddenBody {
+  reasonCode: PostHideReason;
+  detail: string;
+  expectedRevisionNo: number;
 }
 
 export interface SuspensionNoticeBody {

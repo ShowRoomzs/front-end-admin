@@ -18,17 +18,12 @@ import { useGetClaimDetail } from "@/features/claim/hooks/useAdminClaimQueries";
 import { useNextClaimTask } from "@/features/claim/hooks/useNextClaimTask";
 import type { ClaimDetail as ClaimDetailData } from "@/features/claim/types";
 import { resumedDueAt } from "@/features/claim/utils/due";
-import {
-  canKeepRejection,
-  claimSteps,
-  claimTaskKind,
-} from "@/features/claim/utils/view";
+import { claimSteps, claimTaskKind } from "@/features/claim/utils/view";
 import {
   DetailPlaceholder,
   DialogLead,
   NumberMeta,
 } from "@/features/order/components/shared/detailParts";
-import { useOrderInquiries } from "@/features/order/hooks/useOrderInquiries";
 import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
 import { formatWon } from "@/features/order/utils/format";
 import { useState } from "react";
@@ -36,14 +31,9 @@ import { useParams } from "react-router-dom";
 
 function ClaimContent(props: { detail: ClaimDetailData }) {
   const { detail } = props;
-  const { dispute, disputePreview } = detail;
+  const { disputePreview } = detail;
   const { claimId, claimNumber, reshipFee, type } = detail.claim.summary;
   const { data: order } = useGetOrderDetail(detail.orderId);
-  const inquiries = useOrderInquiries(
-    (order?.inquiries ?? []).filter(
-      (item) => item.inquiryId === dispute?.inquiryId
-    )
-  );
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [reason, setReason] = useState("");
   const [isConfirming, setIsConfirming] = useState(false);
@@ -69,14 +59,7 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
       if (kind === "DISPUTE" && verdict === "KEEP") {
         await keep.mutateAsync({ claimId, claimNumber, reason: reason.trim() });
       } else if (kind === "DISPUTE") {
-        await accept.mutateAsync({
-          claimId,
-          reason: reason.trim(),
-          inquiryId:
-            dispute && !dispute.answered && !canKeepRejection(detail)
-              ? dispute.inquiryId
-              : null,
-        });
+        await accept.mutateAsync({ claimId, reason: reason.trim() });
       } else {
         await refund.mutateAsync({ claimId, reason: reason.trim() });
       }
@@ -92,12 +75,7 @@ function ClaimContent(props: { detail: ClaimDetailData }) {
     <>
       <SplitPanel layout="detail">
         <PanelMain>
-          <ClaimMain
-            detail={detail}
-            order={order}
-            inquiry={dispute ? inquiries.get(dispute.inquiryId) : undefined}
-            verdict={verdict}
-          />
+          <ClaimMain detail={detail} order={order} verdict={verdict} />
         </PanelMain>
         <ClaimSide
           detail={detail}

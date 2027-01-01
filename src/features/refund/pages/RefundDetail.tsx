@@ -19,27 +19,30 @@ import {
 import {
   DetailPlaceholder,
   DialogLead,
-  MemoPending,
   NumberMeta,
 } from "@/features/order/components/shared/detailParts";
 import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
 import type { AdminOrderDetail } from "@/features/order/types";
 import { formatWon } from "@/features/order/utils/format";
+import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
 import { RefundMain } from "@/features/refund/components/detail/RefundMain";
 import { RefundNow } from "@/features/refund/components/detail/RefundNow";
 import { RefundSettlement } from "@/features/refund/components/detail/RefundSettlement";
 import { TransferForm } from "@/features/refund/components/detail/TransferForm";
 import {
+  AccountRequestDialog,
   ManualCompleteDialog,
   VoidDialog,
 } from "@/features/refund/components/dialogs/RefundDialogs";
 import { REFUND_LIST_PATH } from "@/features/refund/constants/params";
+import { REFUND_QUERY_KEYS } from "@/features/refund/constants/queryKeys";
 import {
   useBanks,
   useCompleteTransfer,
   useExecuteRefund,
   useGetRefundDetail,
   useManualComplete,
+  useRequestAccount,
   useVoidRefund,
 } from "@/features/refund/hooks/useAdminRefund";
 import { useNextRefundTask } from "@/features/refund/hooks/useRefundTasks";
@@ -64,7 +67,7 @@ const initialTransfer = (transfer: RefundTransfer | null): TransferDraft => ({
   isSent: false,
 });
 
-type ModalKind = "execute" | "transfer" | "void" | "manual";
+type ModalKind = "execute" | "transfer" | "void" | "manual" | "account";
 
 /** 송금 완료 처리 확인(M5) */
 function TransferDialog(props: {
@@ -121,11 +124,13 @@ function RefundContent(props: {
   const completeTransfer = useCompleteTransfer();
   const voidRefund = useVoidRefund();
   const manualComplete = useManualComplete();
+  const requestAccount = useRequestAccount();
   const isPending = [
     execute,
     completeTransfer,
     voidRefund,
     manualComplete,
+    requestAccount,
   ].some((mutation) => mutation.isPending);
 
   const group = order?.groups.find(
@@ -201,14 +206,17 @@ function RefundContent(props: {
                 {transfer?.transferable && (
                   <OperatorAction
                     label="계좌 다시 요청"
-                    note="준비 중"
-                    isDisabled
-                    onClick={() => undefined}
+                    note="예금주가 소비자와 다를 때"
+                    onClick={() => setModal("account")}
                   />
                 )}
               </PanelSection>
             )}
-            <MemoPending />
+            <RecordMemoSection
+              type="REFUND"
+              targetIds={[refundTaskId]}
+              listKeys={[REFUND_QUERY_KEYS.LIST]}
+            />
             <RefundSettlement settlement={detail.settlement} group={group} />
             <HistorySection items={refundHistory(detail)} />
           </PanelSideBody>
@@ -288,6 +296,19 @@ function RefundContent(props: {
           onConfirm={(reason) =>
             run(async () => {
               await voidRefund.mutateAsync({ ...id, reason });
+              return true;
+            })
+          }
+        />
+      )}
+      {modal === "account" && (
+        <AccountRequestDialog
+          refundNo={refundNo}
+          isSubmitting={isPending}
+          onClose={close}
+          onConfirm={(reason) =>
+            run(async () => {
+              await requestAccount.mutateAsync({ ...id, reason });
               return true;
             })
           }

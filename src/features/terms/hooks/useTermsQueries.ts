@@ -7,7 +7,6 @@ import {
 import { termsService } from "@/features/terms/services/termsService";
 import type {
   TermsDocumentDetail,
-  TermsDocumentRegisterRequest,
   TermsVersionRegisterRequest,
 } from "@/features/terms/types/terms";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
@@ -65,15 +64,6 @@ export function usePreviewTermsContent() {
   return useMutation({ mutationFn: termsService.previewContent });
 }
 
-/** 아직 서버에 없는 문서의 첫 버전 — 문서를 만들면서 v1.0을 함께 등록한다 */
-export function useRegisterTermsDocument() {
-  return useMutation({
-    mutationFn: (data: TermsDocumentRegisterRequest) =>
-      termsService.registerDocument(data),
-    onSuccess: refreshTerms,
-  });
-}
-
 export function useRegisterTermsVersion() {
   return useMutation({
     mutationFn: (request: {
@@ -85,5 +75,10 @@ export function useRegisterTermsVersion() {
 }
 
 export function useCancelTermsVersion() {
-  return useMutation({ mutationFn: termsService.cancelVersion });
+  return useMutation({
+    mutationFn: (request: { documentId: number; versionId: number }) =>
+      termsService.cancelVersion(request.documentId, request.versionId),
+    // 그사이 시행돼 거절돼도 화면의 상태가 낡은 것이라 다시 받는다
+    onSettled: refreshTerms,
+  });
 }

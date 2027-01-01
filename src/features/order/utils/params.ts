@@ -14,6 +14,7 @@ import type {
   OrderListState,
   OrderListTab,
   OrderOnly,
+  OrderTodoQuery,
 } from "@/features/order/types";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -101,6 +102,12 @@ export function toFilterQuery(state: OrderListState): AdminOrderSummaryQuery {
   };
 }
 
+/** 처리할 일에 걸리는 조건 — 소비자 · 결제수단으로는 좁히지 않는다 */
+export function toTodoQuery(state: OrderListState): OrderTodoQuery {
+  const { marketId, groupBuyId, creatorId } = toFilterQuery(state);
+  return { marketId, groupBuyId, creatorId };
+}
+
 /** 상태 칸의 건수 — 고른 결제일 안에서 센다 */
 export function toSummaryQuery(state: OrderListState): AdminOrderSummaryQuery {
   return { ...toFilterQuery(state), ...periodRange(state) };
@@ -111,6 +118,13 @@ function onlyQuery(only: OrderOnly): Partial<AdminOrderListQuery> {
     case "CANCEL_REQUESTED":
       // 요청은 신규 주문에도 걸려 있을 수 있어 상태로 좁히지 않는다
       return { cancelRequested: true, status: undefined };
+    case "SHIP_OVERDUE":
+      // 신규 주문도 늦을 수 있다
+      return { shipOverdue: true, status: undefined };
+    case "CONSUMER":
+    case "REQUEST_APPROVED":
+    case "SELLER_DIRECT":
+      return { cancelType: only };
     case "RETURNING":
       return { status: "RETURNING" };
     case "PICKUP_UNCONFIRMED":

@@ -4,10 +4,7 @@ import {
   getApprovalEffect,
   getHoldSentence,
 } from "@/features/changeRequest/utils/guide";
-import {
-  getTypeLabel,
-  resolveRequester,
-} from "@/features/changeRequest/utils/requester";
+import { getTypeLabel } from "@/features/changeRequest/utils/requester";
 import {
   DialogHint,
   ActionDialog,
@@ -33,8 +30,8 @@ export default function ChangeRequestApprovalModal(props: {
       onConfirm={onApprove}
     >
       <p>
-        <b>{resolveRequester(detail).name}</b>의 {getTypeLabel(detail.type)}{" "}
-        요청을 승인하시겠습니까?
+        <b>{detail.requester.name}</b>의 {getTypeLabel(detail.type)} 요청을
+        승인하시겠습니까?
       </p>
       {hold ? (
         <div className={`${NOTICE_WARN_CLASS} mt-4 flex gap-2 font-medium`}>

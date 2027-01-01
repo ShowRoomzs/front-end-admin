@@ -1,9 +1,8 @@
-import { describeDueDate, toKstDate } from "@/common/utils/dueText";
-import { parseServerDateTime } from "@/common/utils/formatDate";
-import { handlingDue, type TaskDue } from "@/features/contract/utils/view";
+import type { DueUnit } from "@/common/utils/dueText";
 import type {
   AdminGroupBuyDetail,
   AdminGroupBuyListItem,
+  AdminGroupBuyQueue,
   GroupBuyActorType,
   GroupBuyPostStatus,
 } from "@/features/groupBuy/types";
@@ -13,13 +12,8 @@ export type Detail = AdminGroupBuyDetail;
 /** 시안 rev.7 조치명 — 「숨김」을 「노출 중지」로 통일했다(버튼 · 모달 · 배지 · 이력 · 안내문) */
 export const POST_SUSPENDED_LABEL = "노출 중지";
 
-/**
- * 노출 중지 상태인가 — 서버 main은 `EXPOSURE_SUSPENDED`, 아직 배포된 옛 서버는 `HIDDEN`을 내린다.
- * 둘 다 같은 상태로 읽어야 백엔드 배포 순서와 상관없이 화면이 깨지지 않는다.
- */
-export function isPostExposureSuspended(status: GroupBuyPostStatus): boolean {
-  return status === "EXPOSURE_SUSPENDED" || status === "HIDDEN";
-}
+export const isPostExposureSuspended = (status: GroupBuyPostStatus) =>
+  status === "EXPOSURE_SUSPENDED";
 
 export const ACTOR_LABEL: Record<GroupBuyActorType, string> = {
   SELLER: "브랜드",
@@ -32,34 +26,26 @@ export const count = (value: number) => value.toLocaleString("ko-KR");
 
 // ── 지금 할 일 ────────────────────────────────────────
 
-export type GroupBuyTask =
-  "OPEN_REVIEW" | "APPEAL_REVIEW" | "SUSPEND" | "EARLY_CLOSE" | "POST_EDITED";
-
-export const TASK_LABEL: Record<GroupBuyTask, string> = {
+export const TASK_LABEL: Record<AdminGroupBuyQueue, string> = {
   OPEN_REVIEW: "오픈 승인",
   APPEAL_REVIEW: "의견 검토",
-  SUSPEND: "중단 요청",
-  EARLY_CLOSE: "조기 마감 요청",
-  POST_EDITED: "게시물 수정 확인",
+  SUSPEND_REQUEST: "중단 요청",
+  EARLY_CLOSE_REQUEST: "조기 마감 요청",
+  POST_FIX_REVIEW: "게시물 수정 확인",
 };
-
-/** 노출을 중지한 뒤 인플루언서가 본문을 고쳤는가 */
-export function isEditedAfterHidden({ post }: Detail): boolean {
-  return (
-    !!post.hidden &&
-    !!post.lastEditedAt &&
-    post.lastEditedAt > post.hidden.hiddenAt
-  );
-}
 
 export const isSelling = ({ groupBuy }: Detail) =>
   groupBuy.status === "IN_PROGRESS" ||
   groupBuy.status === "SUSPENSION_SCHEDULED";
 
-/** 앞의 넷은 서버 할 일 판정과 같다. 게시물 수정 확인은 아직 서버 할 일에 없어(AG-7) 상세에서만 나온다 */
-export function taskOf(detail: Detail): GroupBuyTask | null {
-  const { openReview, activeRequest, adminSuspension } = detail;
-  if (activeRequest) return activeRequest.type;
+/** 서버 할 일 판정과 같다 */
+export function taskOf(detail: Detail): AdminGroupBuyQueue | null {
+  const { openReview, activeRequest, adminSuspension, post } = detail;
+  if (activeRequest) {
+    return activeRequest.type === "SUSPEND"
+      ? "SUSPEND_REQUEST"
+      : "EARLY_CLOSE_REQUEST";
+  }
   if (openReview) return "OPEN_REVIEW";
   if (
     adminSuspension &&
@@ -67,55 +53,33 @@ export function taskOf(detail: Detail): GroupBuyTask | null {
   ) {
     return "APPEAL_REVIEW";
   }
-  if (
-    isSelling(detail) &&
-    isPostExposureSuspended(detail.post.status) &&
-    isEditedAfterHidden(detail)
-  ) {
-    return "POST_EDITED";
-  }
+  if (isSelling(detail) && post.hidden?.fixedAt) return "POST_FIX_REVIEW";
   return null;
 }
 
-/** 오픈 승인은 서버가 준 기한, 의견 검토는 예고한 중단 시각, 나머지는 들어온 날 + 3영업일 */
-export function taskDue(
-  detail: Detail,
-  holidays: ReadonlySet<string> | null
-): TaskDue | null {
-  const on = (at: string, unit: "day" | "business"): TaskDue => {
-    const date = toKstDate(parseServerDateTime(at));
-    return { date, info: describeDueDate(date, unit, holidays) };
-  };
+export function taskDueAt(detail: Detail): string | null {
   switch (taskOf(detail)) {
     case "OPEN_REVIEW":
-      return detail.openReview && on(detail.openReview.dueAt, "business");
+      return detail.openReview?.dueAt ?? null;
     case "APPEAL_REVIEW":
-      return (
-        detail.adminSuspension &&
-        on(detail.adminSuspension.executeScheduledAt, "day")
-      );
-    case "SUSPEND":
-    case "EARLY_CLOSE":
-      return handlingDue(detail.activeRequest?.requestedAt ?? null, holidays);
-    case "POST_EDITED":
-      return handlingDue(detail.post.lastEditedAt, holidays);
+      return detail.adminSuspension?.executeScheduledAt ?? null;
+    case "POST_FIX_REVIEW":
+      return detail.post.hidden?.dueAt ?? null;
     default:
-      return null;
+      return detail.activeRequest?.dueAt ?? null;
   }
 }
 
+/** 의견 검토만 달력 날짜(예고한 중단 시각)이고 나머지는 영업일 기한이다 */
+export const taskDueUnit = (task: AdminGroupBuyQueue | null): DueUnit =>
+  task === "APPEAL_REVIEW" ? "day" : "business";
+
 // ── 판매 ──────────────────────────────────────────────
 
-/** 계약에 적은 최소 준비 물량의 합 */
-export const preparedQuantity = ({ items }: Detail) =>
-  items.reduce((sum, item) => sum + (item.minQuantity ?? 0), 0);
+/** 팔린 개수. 열린 적이 없으면 null */
+export const soldQuantity = ({ sales }: Detail) => sales?.quantity ?? null;
 
-/** 팔린 개수. 서버가 주지 않는 상태(종료 · 중단)면 null */
-export const soldQuantity = ({ sales }: Detail) =>
-  sales && sales.itemQuantities.reduce((sum, item) => sum + item.quantity, 0);
-
-export const salesAmount = ({ sales, afterEnd }: Detail) =>
-  sales?.amount ?? afterEnd?.settlement?.preview.provisionalSalesAmount ?? null;
+export const salesAmount = ({ sales }: Detail) => sales?.amount ?? null;
 
 export const orderCount = ({ sales, afterEnd, closure }: Detail) =>
   sales?.orderCount ??
@@ -129,24 +93,6 @@ export const hasOpened = ({ groupBuy }: Detail) =>
   (groupBuy.status !== "SUSPENDED" || groupBuy.openedAt !== null);
 
 // ── 목록 상태 ─────────────────────────────────────────
-
-/** 시작 전 목록 — 무엇이 남아서 아직 열지 못하는가 */
-export function beforeStatus(item: AdminGroupBuyListItem): string {
-  if (item.status === "READY") {
-    return item.actionRequired ? "중단 요청 검토 중" : "준비 완료";
-  }
-  switch (item.postStatus) {
-    case "NOT_WRITTEN":
-    case "WRITING":
-      return "게시물 등록 대기";
-    case "REJECTED":
-      return "게시물 다시 등록 대기";
-    case "PENDING_APPROVAL":
-      return "오픈 승인 대기";
-    default:
-      return "준비 물량 확인 대기";
-  }
-}
 
 export function sellingStatus(item: AdminGroupBuyListItem): string {
   if (item.status === "SUSPENSION_SCHEDULED") return "중단 예정";

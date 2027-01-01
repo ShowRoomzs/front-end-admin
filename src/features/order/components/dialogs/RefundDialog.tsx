@@ -32,6 +32,8 @@ export function RefundDialog(props: {
   const [reason, setReason] = useState<OperatorRefundReason | "">("");
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState("");
+  const [carrierCheck, setCarrierCheck] = useState("");
+  const isNotReceived = reason === "NOT_RECEIVED";
   const { mutateAsync, isPending } = useEnqueueRefund();
 
   const handleConfirm = async () => {
@@ -40,7 +42,12 @@ export function RefundDialog(props: {
       await mutateAsync({
         orderId: detail.orderId,
         deliveryGroupId: group.deliveryGroupId,
-        body: { reason, amount, detail: note.trim() },
+        body: {
+          reason,
+          amount,
+          detail: note.trim(),
+          carrierCheckResult: isNotReceived ? carrierCheck.trim() : undefined,
+        },
       });
       toast.success(`${formatWon(amount)}을 환불 대기에 넣었습니다.`);
       onClose();
@@ -53,7 +60,12 @@ export function RefundDialog(props: {
     <ActionDialog
       title="운영자 환불"
       confirmLabel="환불 대기에 넣기"
-      canConfirm={reason !== "" && amount > 0 && note.trim() !== ""}
+      canConfirm={
+        reason !== "" &&
+        amount > 0 &&
+        note.trim() !== "" &&
+        (!isNotReceived || carrierCheck.trim() !== "")
+      }
       isSubmitting={isPending}
       onClose={() => !isPending && onClose()}
       onConfirm={handleConfirm}
@@ -78,7 +90,6 @@ export function RefundDialog(props: {
             {item.label}
           </option>
         ))}
-        <option disabled>상품 미수령 (준비 중)</option>
       </DialogSelect>
       <DialogLabel htmlFor="refund-amount" required>
         환불 금액
@@ -96,6 +107,24 @@ export function RefundDialog(props: {
         }
       />
       <DialogHint>최대 {formatWon(limit)}</DialogHint>
+      {isNotReceived && (
+        <>
+          <DialogLabel
+            htmlFor="refund-carrier"
+            required
+            counter={`${carrierCheck.length} / ${DETAIL_MAX}`}
+          >
+            택배사 조회 결과
+          </DialogLabel>
+          <DialogTextarea
+            id="refund-carrier"
+            value={carrierCheck}
+            onChange={setCarrierCheck}
+            maxLength={DETAIL_MAX}
+            isShort
+          />
+        </>
+      )}
       <DialogLabel
         htmlFor="refund-detail"
         required

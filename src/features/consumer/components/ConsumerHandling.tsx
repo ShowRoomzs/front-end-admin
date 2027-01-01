@@ -1,3 +1,4 @@
+import { DueText } from "@/common/components/Panel/DueText";
 import {
   KvList,
   KvRow,
@@ -8,7 +9,11 @@ import { NowTitle } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime, toKstDate, todayInKst } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import type { ConsumerDetail } from "@/features/consumer/types/consumerDetail";
-import { inquiryPath, latestAppeal } from "@/features/consumer/utils/view";
+import {
+  appealDueAt,
+  inquiryPath,
+  latestAppeal,
+} from "@/features/consumer/utils/view";
 import {
   SideNote,
   Sub,
@@ -23,17 +28,23 @@ import {
 } from "@/features/memberShared/utils/format";
 import { Link } from "react-router-dom";
 
-/** 이의 신청 — 검토하고 알려야 하는 날은 서버가 아직 내리지 않는다(AF-48). 상세에서는 「지금」 칸에 적는다 */
+/** 이의 신청 — 상세에서는 「지금」 칸에 적는다 */
 function AppealText(props: { detail: ConsumerDetail; isFull: boolean }) {
   const { detail, isFull } = props;
   const appeal = latestAppeal(detail);
+  const due = appealDueAt(detail);
   if (appeal) {
     return (
       <>
         {eventMonthDay(appeal.createdAt)} 접수
         {appeal.answered
           ? " · 답변 완료"
-          : !isFull && <Sub>검토 기한 준비 중</Sub>}
+          : !isFull &&
+            due && (
+              <Sub>
+                검토 <DueText dueAt={due} />
+              </Sub>
+            )}
       </>
     );
   }
@@ -134,7 +145,7 @@ export function ConsumerHandling(props: {
         <NowTitle>이의 신청 검토</NowTitle>
         <KvList labelWidth={116}>
           <KvRow label="검토 기한">
-            <span className={TEXT_FAINT}>준비 중</span>
+            <DueText dueAt={appealDueAt(detail)} isFull />
           </KvRow>
           <KvRow label="결과 안내">
             <span className={TEXT_FAINT}>준비 중</span>

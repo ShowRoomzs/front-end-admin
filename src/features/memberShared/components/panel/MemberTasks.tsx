@@ -1,6 +1,6 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import { PanelSection } from "@/common/components/Panel/PanelSide";
-import { LINK_CLASS, TEXT_FAINT } from "@/common/components/Panel/panelStyle";
+import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import { Link } from "react-router-dom";
 
 /** 「처리할 일」 · 「브랜드가 할 일」 한 줄 */
@@ -66,13 +66,12 @@ export function MemberTaskSection(props: {
   );
 }
 
-/** 상세 「처리할 일」 자리 — 두 열. `note`는 서버가 아직 세지 못하는 할 일 안내 */
+/** 상세 「처리할 일」 자리 — 두 열 */
 export function MemberTaskPane(props: {
   tasks: MemberTasks;
   counterpartTitle: string;
-  note?: string;
 }) {
-  const { tasks, counterpartTitle, note } = props;
+  const { tasks, counterpartTitle } = props;
   // 할 일이 한쪽뿐이면 위 숫자와 같은 말이라 제목을 적지 않는다
   const hasBoth = tasks.operator.length > 0 && tasks.counterpart.length > 0;
   const columns = [
@@ -98,20 +97,11 @@ export function MemberTaskPane(props: {
           </div>
         ))}
       </div>
-      {note && (
-        <p className="mt-auto px-5 pb-3 text-[12px] leading-5 text-sz-n-600">
-          {note}
-        </p>
-      )}
     </>
   );
 }
 
-/** 승인 기한 — 「08.18까지」, 지나면 「08.12까지 · 2일 지남」, 서버가 주지 않으면 「준비 중」 */
-export function ApprovalDue(props: { dueAt: string | null | undefined }) {
-  return props.dueAt ? (
-    <DueText dueAt={props.dueAt} isFull />
-  ) : (
-    <span className={TEXT_FAINT}>준비 중</span>
-  );
+/** 승인 기한 — 「08.18까지」, 지나면 「08.12까지 · 2일 지남」 */
+export function ApprovalDue(props: { dueAt: string }) {
+  return <DueText dueAt={props.dueAt} isFull />;
 }

@@ -3,7 +3,6 @@ import { PanelEmpty } from "@/common/components/Panel/PanelTable";
 import { formatFileSize } from "@/common/utils/formatFileSize";
 import { HOMETAX_URL } from "@/features/changeRequest/constants/params";
 import type { ChangeRequestDetailInfo } from "@/features/changeRequest/services/changeRequestService";
-import { resolveRequester } from "@/features/changeRequest/utils/requester";
 import { getBusinessNumber } from "@/features/changeRequest/utils/values";
 import DocumentCanvas from "@/features/review/components/document/DocumentCanvas";
 import DocumentTabs from "@/features/review/components/document/DocumentTabs";
@@ -19,9 +18,7 @@ export default function EvidenceViewer(props: {
 }) {
   const { detail, isPaused } = props;
   const [index, setIndex] = useState(0);
-  const files = [detail.evidence, ...(detail.additionalEvidences ?? [])].filter(
-    (file) => !!file?.fileUrl
-  );
+  const files = detail.evidences.filter((file) => !!file.fileUrl);
 
   if (files.length === 0) {
     return detail.type === "CREATOR_TAX_TYPE" ? (
@@ -78,7 +75,7 @@ function HometaxCard({ detail }: { detail: ChangeRequestDetailInfo }) {
           번호로 확인합니다.
         </p>
         <p className="mt-[18px] text-[12px] text-sz-n-600">
-          {resolveRequester(detail).name}의 사업자등록번호
+          {detail.requester.name}의 사업자등록번호
         </p>
         <p className="text-[24px] leading-[34px] font-semibold text-sz-n-900 tabular-nums">
           {number ?? "—"}

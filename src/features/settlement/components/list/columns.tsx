@@ -1,92 +1,79 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
 import { TEXT_OVER, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
+import { LastMemo } from "@/features/recordMemo/components/LastMemo";
 import { Mark } from "@/features/settlement/components/list/Cells";
 import { STATUS_TEXT } from "@/features/settlement/constants/params";
 import type {
   CashReceiptOverdueItem,
   ClawbackListItem,
-  SettlementDetail,
   SettlementListItem,
+  SettlementTodo,
 } from "@/features/settlement/types";
 import {
   clawbackNext,
   clawbackText,
-  todoAmount,
-  todoText,
+  todoDueUnit,
   type PayableRow,
-  type SettlementTodo,
 } from "@/features/settlement/utils/board";
 import { kst, md, signed, won } from "@/features/settlement/utils/format";
 
 /* 표 네 개와 검색 결과의 열(시안 A1 ~ A2). 폭을 비운 열이 남는 자리를 모두 쓴다 */
 
-function amountText(value: number | null) {
-  if (value === null) return <span className="text-sz-n-500">—</span>;
-  return value < 0 ? signed(value) : won(value);
-}
-
-export function todoColumns(
-  details: Map<number, SettlementDetail>
-): Array<PanelColumn<SettlementTodo>> {
-  return [
-    {
-      key: "kind",
-      header: "할 일",
-      width: 170,
-      render: (todo) => (
-        <b className="font-semibold">
-          {todoText(todo, details.get(todo.settlementId))}
-        </b>
-      ),
-    },
-    {
-      key: "number",
-      header: "정산번호",
-      width: 130,
-      render: (todo) => todo.settlementNumber,
-    },
-    {
-      key: "title",
-      header: "공구",
-      render: (todo) => <Mark text={todo.groupBuyTitle} />,
-    },
-    {
-      key: "brand",
-      header: "브랜드",
-      width: 140,
-      render: (todo) => <Mark text={todo.brandName} />,
-    },
-    {
-      key: "creator",
-      header: "인플루언서",
-      width: 140,
-      render: (todo) => <Mark text={todo.showroomName} />,
-    },
-    {
-      key: "amount",
-      header: "금액",
-      width: 120,
-      align: "right",
-      render: (todo) =>
-        amountText(todoAmount(todo, details.get(todo.settlementId))),
-    },
-    {
-      key: "due",
-      header: <span className="pl-5">기한</span>,
-      width: 150,
-      render: (todo) => (
-        <span className="pl-5">
-          {todo.dueAt ? (
-            <DueText dueAt={todo.dueAt} unit={todo.dueUnit} />
-          ) : (
-            "—"
-          )}
-        </span>
-      ),
-    },
-  ];
-}
+export const TODO_COLUMNS: Array<PanelColumn<SettlementTodo>> = [
+  {
+    key: "kind",
+    header: "할 일",
+    width: 151,
+    render: ({ kindLabel }) => <b className="font-semibold">{kindLabel}</b>,
+  },
+  {
+    key: "number",
+    header: "정산번호",
+    width: 120,
+    render: (todo) => todo.settlementNumber,
+  },
+  {
+    key: "title",
+    header: "공구",
+    width: 149,
+    render: (todo) => <Mark text={todo.groupBuyTitle} />,
+  },
+  {
+    key: "brand",
+    header: "브랜드",
+    width: 104,
+    render: (todo) => <Mark text={todo.brandName} />,
+  },
+  {
+    key: "creator",
+    header: "인플루언서",
+    width: 110,
+    render: (todo) => <Mark text={todo.showroomName} />,
+  },
+  {
+    key: "amount",
+    header: "금액",
+    width: 102,
+    align: "right",
+    render: ({ amount }) => (amount < 0 ? signed(amount) : won(amount)),
+  },
+  {
+    key: "due",
+    header: <span className="pl-5">기한</span>,
+    width: 104,
+    render: ({ dueAt, kind }) => (
+      <span className="pl-5">
+        {dueAt ? <DueText dueAt={dueAt} unit={todoDueUnit(kind)} /> : "—"}
+      </span>
+    ),
+  },
+  {
+    key: "memo",
+    header: "마지막 메모",
+    render: ({ lastMemo }) => <LastMemo memo={lastMemo} />,
+  },
+];
 
 export const PAYABLE_COLUMNS: Array<PanelColumn<PayableRow>> = [
   {

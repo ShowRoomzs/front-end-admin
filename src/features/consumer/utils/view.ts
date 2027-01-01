@@ -1,25 +1,22 @@
 import type { HistoryEntry } from "@/common/components/Panel/HistorySection";
-import type { ClaimListItem } from "@/features/claim/types";
 import { PENDING_TARGET_PATHS } from "@/features/consumer/constants/detail";
 import type { ConsumerStatus } from "@/features/consumer/types/consumer";
 import type {
   ConsumerDetail,
   ConsumerHistoryItem,
-  ConsumerPendingChipLink,
   ConsumerRecentInquiry,
   ConsumerRecentOrder,
   PendingChipTarget,
-  UserPendingChipKey,
 } from "@/features/consumer/types/consumerDetail";
 import type {
-  MemberTask,
-  MemberTasks,
-} from "@/features/memberShared/components/panel/MemberTasks";
-import type { MemberListStatus } from "@/features/memberShared/types";
+  AdminMemberTodo,
+  MemberListStatus,
+} from "@/features/memberShared/types";
 import {
   historyActor,
   MEMBER_HISTORY_LABELS,
 } from "@/features/memberShared/utils/history";
+import { memberTasks, todoLabel } from "@/features/memberShared/utils/tasks";
 
 /** 휴면으로 바뀌는 길이 아직 없어 활성으로 본다 */
 export function consumerStatus(status: ConsumerStatus): MemberListStatus {
@@ -49,9 +46,6 @@ export const consumerListPath = (target: PendingChipTarget, userId: number) =>
 
 export const orderPath = (orderId: number) =>
   listPath("ORDERS", { orderId: String(orderId) });
-
-export const claimPath = (claimId: number) =>
-  listPath("CLAIMS", { claimId: String(claimId) });
 
 export const inquiryPath = (inquiryId: number) =>
   `${PENDING_TARGET_PATHS.INQUIRIES}/${inquiryId}`;
@@ -101,109 +95,27 @@ export const latestAppeal = (detail: ConsumerDetail) =>
 
 // ── 할 일 ─────────────────────────────────────────────────
 
-/** 브랜드가 멈춰 둔 반품·교환 — 입고된 상품을 확인하지 않았거나 새 상품을 보내지 않은 것 */
-function claimTasks(
-  userId: number,
-  openClaims: Array<ClaimListItem>
-): Array<MemberTask> {
-  const waiting = [
-    { stage: "INSPECTION", name: "검수 대기" },
-    { stage: "RESHIP", name: "재발송 대기" },
-  ];
-  return waiting.flatMap(({ stage, name }) =>
-    (["RETURN", "EXCHANGE"] as const).flatMap((type) => {
-      const claims = openClaims
-        .map((item) => item.claim)
-        .filter((claim) => claim.stage === stage && claim.type === type);
-      if (claims.length === 0) return [];
-      return {
-        key: `${type}_${stage}`,
-        label: `${claims[0].typeLabel} ${name}`,
-        to:
-          claims.length === 1
-            ? claimPath(claims[0].claimId)
-            : listPath("CLAIMS", { tab: stage, userId: String(userId) }),
-        count: claims.length,
-      };
-    })
+/** 검수 대기는 반품인지 교환인지 적는다. 재발송은 교환에만 있다 */
+function consumerTodoLabel(detail: ConsumerDetail, todo: AdminMemberTodo) {
+  if (todo.key === "RESHIP_PENDING") return "교환 재발송 대기";
+  if (todo.key !== "INSPECTION_PENDING") return todoLabel(todo);
+  const claim = detail.recentClaims.content.find(
+    (row) => row.claimId === todo.targetId
   );
+  return `${claim?.typeLabel ?? "반품·교환"} 검수 대기`;
 }
 
-/**
- * 할 일 — 서버의 진행 중 건수에서 만든다. 기한과 「발송 기한 지남」는 서버가 아직 내리지 않는다(AF-48 · 51).
- * 한 건이면 그 건으로, 여러 건이면 이 소비자로 거른 목록으로 간다.
- */
-export function consumerTasks(
-  detail: ConsumerDetail,
-  openClaims: Array<ClaimListItem> = []
-): MemberTasks {
-  const linkOf = (key: UserPendingChipKey, target: PendingChipTarget) =>
-    detail.pendingChips
-      .find((chip) => chip.key === key)
-      ?.links.find((link) => link.target === target);
-
-  const task = (
-    key: string,
-    label: string,
-    link: ConsumerPendingChipLink | undefined,
-    options: { count?: number; onlyPath?: string } = {}
-  ): Array<MemberTask> => {
-    const count = options.count ?? link?.count ?? 0;
-    if (!link || count <= 0) return [];
-    return [
-      {
-        key,
-        label,
-        to:
-          (count === 1 && options.onlyPath) ||
-          listPath(link.target, link.query),
-        count,
-      },
-    ];
-  };
-
-  const openAppeals =
-    detail.statusCard.sanction?.appealInquiries.filter((item) => !item.answered)
-      .length ?? 0;
-  const appealIds = detail.statusCard.sanction?.appealInquiries.map(
-    (item) => item.inquiryId
+/** 할 일 — 이의 신청은 이용 정지 칸에 따로 나온다 */
+export const consumerTasks = (detail: ConsumerDetail) =>
+  memberTasks(
+    detail.todos.filter((todo) => todo.key !== "SANCTION_APPEAL_REVIEW"),
+    detail.nickname,
+    (todo) => consumerTodoLabel(detail, todo)
   );
-  const waitingPath = (kind: ConsumerRecentInquiry["kind"]) => {
-    const row = detail.recentInquiries.content.find(
-      (item) =>
-        item.kind === kind &&
-        item.status === "WAITING" &&
-        !(kind === "ONE_TO_ONE" && appealIds?.includes(item.inquiryId))
-    );
-    return row && recentInquiryPath(row);
-  };
 
-  const inquiry = linkOf("OPEN_INQUIRY", "INQUIRIES");
-  return {
-    operator: [
-      // 이의 신청은 이용 정지 칸에 따로 나온다
-      ...task("INQUIRY", "1:1 문의 답변", inquiry, {
-        count: (inquiry?.count ?? 0) - openAppeals,
-        onlyPath: waitingPath("ONE_TO_ONE"),
-      }),
-      ...task("REFUND", "환불 실패 재시도", linkOf("REFUND_FAILED", "REFUNDS")),
-    ],
-    counterpart: [
-      ...task(
-        "CANCEL",
-        "취소 요청 응답 대기",
-        linkOf("CANCEL_REQUESTED", "ORDERS")
-      ),
-      ...claimTasks(detail.userId, openClaims),
-      ...task(
-        "PRODUCT_INQUIRY",
-        "상품 문의 답변 대기",
-        linkOf("OPEN_INQUIRY", "PRODUCT_INQUIRIES"),
-        { onlyPath: waitingPath("PRODUCT") }
-      ),
-    ],
-  };
-}
+/** 이의 신청을 검토할 기한 */
+export const appealDueAt = (detail: ConsumerDetail) =>
+  detail.todos.find((todo) => todo.key === "SANCTION_APPEAL_REVIEW")?.dueAt;
 
 // ── 처리 이력 ───────────────────────────────────────────────
 

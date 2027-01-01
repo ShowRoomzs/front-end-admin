@@ -1,8 +1,5 @@
 import type { HistoryEntry } from "@/common/components/Panel/HistorySection";
-import {
-  CHANGE_REQUEST_PATH,
-  INFLUENCER_MEMBER_LIST_PATH,
-} from "@/features/influencerMember/constants/params";
+import { INFLUENCER_MEMBER_LIST_PATH } from "@/features/influencerMember/constants/params";
 import type {
   AdminCreatorDetail,
   AdminCreatorHistoryItem,
@@ -18,7 +15,7 @@ import {
   historyActor,
   MEMBER_HISTORY_LABELS,
 } from "@/features/memberShared/utils/history";
-import { settlementPath } from "@/features/memberShared/utils/related";
+import { memberTasks } from "@/features/memberShared/utils/tasks";
 
 export const creatorName = (detail: AdminCreatorDetail) =>
   detail.basic.showroomName ?? detail.memberNo;
@@ -29,57 +26,12 @@ export function creatorStatus(detail: AdminCreatorDetail): MemberListStatus {
   return detail.status;
 }
 
-/** 운영팀이 과세유형을 바로 바꾸는 서버인가(AF-46) — 반려가 있는 서버는 반려 사유 칸을 늘(null로라도) 준다 */
-export const canChangeTaxType = ({ business }: AdminCreatorDetail) =>
-  business.taxTypeRejectNote === undefined;
-
 /** 사업자가 온보딩에서 고른 과세유형을 아직 확인하지 않았다 */
 export const needsTaxTypeCheck = (detail: AdminCreatorDetail) =>
   detail.status !== "WITHDRAWN" && detail.business.taxTypeStatus === "PENDING";
 
-/** 할 일 — 공구 · 게시물 · 계약에서 생기는 일과 기한은 서버가 아직 내리지 않는다(AF-39) */
-export function creatorTasks(detail: AdminCreatorDetail): MemberTasks {
-  const { rail, settlementAccount } = detail;
-  const change = settlementAccount.pendingBusinessTypeChange;
-
-  return {
-    operator: [
-      ...(rail.withdrawalReview
-        ? [
-            {
-              key: "WITHDRAWAL",
-              label: "탈퇴 승인",
-              dueAt: rail.withdrawalReview.dueDate,
-              count: 1,
-            },
-          ]
-        : []),
-      ...(change
-        ? [
-            {
-              key: "CHANGE_REQUEST",
-              label:
-                change.type === "CREATOR_TAX_TYPE"
-                  ? "과세유형 변경 요청"
-                  : "사업자 구분 변경 요청",
-              to: `${CHANGE_REQUEST_PATH}/${change.changeRequestId}`,
-              count: 1,
-            },
-          ]
-        : []),
-      ...(needsTaxTypeCheck(detail)
-        ? [{ key: "TAX_TYPE", label: "과세유형 확인", count: 1 }]
-        : []),
-    ],
-    counterpart: rail.openAdjustments.map((item) => ({
-      key: `ADJUSTMENT_${item.adjustmentId}`,
-      label: "정산 조정 협의",
-      to: settlementPath(item.settlementId),
-      dueAt: item.deadlineAt,
-      count: 1,
-    })),
-  };
-}
+export const creatorTasks = (detail: AdminCreatorDetail): MemberTasks =>
+  memberTasks(detail.rail.todos, creatorName(detail));
 
 /** 목록 요약의 할 일 — 탈퇴 승인은 바로 위 칸에서, 과세유형 확인은 상세에서 처리한다 */
 export function summaryTasks(detail: AdminCreatorDetail): MemberTasks {
@@ -87,7 +39,7 @@ export function summaryTasks(detail: AdminCreatorDetail): MemberTasks {
   return {
     ...tasks,
     operator: tasks.operator
-      .filter((task) => task.key !== "WITHDRAWAL")
+      .filter((task) => task.key !== "WITHDRAWAL_REVIEW")
       .map((task) =>
         task.to
           ? task

@@ -4,18 +4,18 @@ import {
   StatTabs,
   type StatTab,
 } from "@/common/components/Panel/DetailBlocks";
-import { TEXT_FAINT } from "@/common/components/Panel/panelStyle";
+import { DueText } from "@/common/components/Panel/DueText";
 import {
-  BRAND_CHIP_PATHS,
   INFLUENCER_DETAIL_PATH,
+  SETTLEMENT_PATH,
 } from "@/features/brandMember/constants/params";
 import { useGetBrandConnectedCreators } from "@/features/brandMember/hooks/useBrandMember";
 import type {
   AdminBrandConnectedCreator,
   AdminBrandDetail,
+  AdminBrandPreContract,
 } from "@/features/brandMember/types";
 import { brandTasks } from "@/features/brandMember/utils/view";
-import type { AdminContractListItem } from "@/features/contract/types";
 import { MemberTaskPane } from "@/features/memberShared/components/panel/MemberTasks";
 import {
   StatTable,
@@ -26,7 +26,6 @@ import {
   settlementColumns,
 } from "@/features/memberShared/constants/relatedColumns";
 import {
-  useBrandOpenContracts,
   useMemberGroupBuys,
   useMemberSettlements,
 } from "@/features/memberShared/hooks/useMemberRelated";
@@ -70,7 +69,7 @@ const CREATOR_COLUMNS: Array<StatColumn<AdminBrandConnectedCreator>> = [
   },
 ];
 
-const CONTRACT_COLUMNS: Array<StatColumn<AdminContractListItem>> = [
+const CONTRACT_COLUMNS: Array<StatColumn<AdminBrandPreContract>> = [
   {
     key: "title",
     header: "계약",
@@ -80,7 +79,7 @@ const CONTRACT_COLUMNS: Array<StatColumn<AdminContractListItem>> = [
     key: "creator",
     header: "인플루언서",
     width: 168,
-    render: (row) => row.creatorName ?? "—",
+    render: (row) => row.partnerName ?? "—",
   },
   {
     key: "status",
@@ -89,7 +88,6 @@ const CONTRACT_COLUMNS: Array<StatColumn<AdminContractListItem>> = [
     render: (row) => row.statusLabel,
   },
   {
-    // 검토 · 서명 기한은 서버가 아직 내리지 않는다(AF-33)
     key: "due",
     header: "기한",
     width: 132,
@@ -97,7 +95,7 @@ const CONTRACT_COLUMNS: Array<StatColumn<AdminContractListItem>> = [
       row.status === "REVIEW_REJECTED" ? (
         "브랜드가 고치는 중"
       ) : (
-        <span className={TEXT_FAINT}>준비 중</span>
+        <DueText dueAt={row.dueAt} />
       ),
   },
 ];
@@ -107,7 +105,7 @@ const SETTLEMENT_COLUMNS = settlementColumns("brand");
 
 /** 상세 왼쪽 위 — 숫자 5개와 그 목록(시안 15) */
 export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
-  const { marketId, brandName, operations } = detail;
+  const { marketId, brandName, operations, preContracts } = detail;
   const tasks = brandTasks(detail);
   const taskCount = countTasks(tasks);
 
@@ -122,15 +120,9 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
 
   const member = { side: "brand" as const, id: marketId, name: brandName };
   const groupBuys = useMemberGroupBuys(stat === "GROUP_BUYS" ? member : null);
-  // 계약 수는 숫자 칸에도 쓰여 처음부터 불러온다
-  const contracts = useBrandOpenContracts(brandName);
   const settlements = useMemberSettlements(stat === "UNPAID" ? member : null);
   const creators = useGetBrandConnectedCreators(marketId, stat === "CREATORS");
 
-  const contractCount =
-    contracts.data && !contracts.data.isPartial
-      ? contracts.data.items.length
-      : null;
   const byName = `?keyword=${encodeURIComponent(brandName)}`;
 
   const tabs: Array<StatTab<BrandStat>> = [
@@ -155,8 +147,8 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
     {
       value: "CONTRACTS",
       label: "성립 전 계약",
-      text: contractCount === null ? "–" : `${contractCount}건`,
-      isZero: !contractCount,
+      text: `${preContracts.length}건`,
+      isZero: preContracts.length === 0,
     },
     {
       value: "UNPAID",
@@ -171,11 +163,7 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
       <StatTabs tabs={tabs} value={stat} onChange={setStat} />
       <StatPane>
         {stat === "TASKS" && (
-          <MemberTaskPane
-            tasks={tasks}
-            counterpartTitle="브랜드가 할 일"
-            note="공구 · 계약 · 상품에서 생기는 할 일과 기한은 준비 중입니다. 지금은 각 관리 화면에서 확인합니다."
-          />
+          <MemberTaskPane tasks={tasks} counterpartTitle="브랜드가 할 일" />
         )}
         {stat === "GROUP_BUYS" && (
           <StatTable
@@ -208,8 +196,8 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
         {stat === "CONTRACTS" && (
           <StatTable
             columns={CONTRACT_COLUMNS}
-            rows={contracts.data?.items}
-            isError={contracts.isError}
+            rows={preContracts}
+            isError={false}
             rowKey={(row) => row.contractId}
             rowPath={(row) => `/contract/${row.contractId}`}
             empty="성립 전인 계약이 없습니다"
@@ -232,7 +220,7 @@ export function BrandStats({ detail }: { detail: AdminBrandDetail }) {
             links={[
               {
                 label: "정산 관리에서 모두 보기",
-                to: `${BRAND_CHIP_PATHS.SETTLEMENTS}?marketId=${marketId}`,
+                to: `${SETTLEMENT_PATH}?marketId=${marketId}`,
               },
             ]}
           />

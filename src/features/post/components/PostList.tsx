@@ -1,4 +1,4 @@
-import { DueLabel } from "@/common/components/Panel/DueText";
+import { DueText } from "@/common/components/Panel/DueText";
 import {
   SideGroup,
   SideList,
@@ -7,7 +7,6 @@ import {
 } from "@/common/components/Panel/SideList";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import { STATUS_LABEL } from "@/features/post/constants/params";
-import type { TaskRow } from "@/features/post/hooks/usePostQueries";
 import type { AdminPostListItem } from "@/features/post/types";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
@@ -59,7 +58,7 @@ function Row(props: {
             isLarge ? "line-clamp-2 break-keep" : "block truncate"
           )}
         >
-          {post.groupBuy?.title ?? post.contentPreview ?? "본문 없음"}
+          {post.groupBuy?.postTitle ?? post.contentPreview ?? "본문 없음"}
         </span>
         <span className="flex items-center gap-2 pt-0.5 text-[12px] leading-[19px] tabular-nums text-sz-n-600">
           <span className="truncate">{post.showroomName}</span>
@@ -80,15 +79,19 @@ const monthDay = (at: string | null) =>
 
 /** 시안 11 A1 왼쪽 — 처리할 게시물(기한 순)과 처리한 게시물 */
 export function PostTaskList(props: {
-  tasks: Array<TaskRow>;
+  tasks: Array<AdminPostListItem>;
+  taskCount: number;
   done: Array<AdminPostListItem>;
   selectedId: number | null;
   onSelect: (postId: number) => void;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
 }) {
-  const { tasks, done, selectedId, onSelect } = props;
+  const { tasks, taskCount, done, selectedId, onSelect, ...scroll } = props;
   return (
-    <SideList scrollKey="tasks">
-      <SideGroup title="처리할 게시물" count={tasks.length}>
+    <SideList scrollKey="tasks" {...scroll}>
+      <SideGroup title="처리할 게시물" count={taskCount}>
         {tasks.length === 0 && (
           <p className="px-5 pb-3.5 pt-1 text-[13px] leading-5 text-sz-n-600">
             처리할 게시물이 없습니다
@@ -106,7 +109,16 @@ export function PostTaskList(props: {
                 ? "이의 신청"
                 : `신고 ${post.pendingReportCount.toLocaleString()}`,
             ]}
-            right={post.due && <DueLabel due={post.due} />}
+            right={
+              <DueText
+                dueAt={
+                  post.monitoringStatus === "UNDER_REVIEW"
+                    ? post.reviewDueAt
+                    : post.reportDueAt
+                }
+                unit="business"
+              />
+            }
           />
         ))}
       </SideGroup>
@@ -119,12 +131,10 @@ export function PostTaskList(props: {
               isOn={post.postId === selectedId}
               onSelect={onSelect}
               notes={[post.groupBuy ? "공구" : null]}
-              right={[
-                STATUS_LABEL[post.monitoringStatus],
-                monthDay(post.deletedAt),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              right={
+                post.handled &&
+                `${post.handled.label} · ${monthDay(post.handled.at)}`
+              }
             />
           ))}
         </SideGroup>

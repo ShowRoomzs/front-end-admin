@@ -35,12 +35,19 @@ import {
   productService,
   type AdminProductDetail,
   type AdminProductListItem,
+  type KeepHiddenData,
   type UpdateDisplayStatusData,
 } from "@/features/product/services/productService";
 import { latestHide } from "@/features/product/utils/latestHide";
 import { useEffect, useMemo, useState } from "react";
 import toast from "@/common/lib/toast";
 import { Link, useLocation } from "react-router-dom";
+
+/** 브랜드 요청으로 내린 상품은 서버가 그 사유를 받지 않는다 */
+function keptReason(detail: AdminProductDetail) {
+  const type = latestHide(detail)?.reasonType;
+  return !type || type === "BRAND_REQUEST" ? "OTHER" : type;
+}
 
 const NO_ROWS: Array<AdminProductListItem> = [];
 
@@ -109,7 +116,7 @@ export default function ProductManagement() {
 
   const changeStatus = (
     target: AdminProductDetail,
-    data: UpdateDisplayStatusData,
+    data: UpdateDisplayStatusData | KeepHiddenData,
     message: string
   ) => {
     update.mutate(
@@ -164,7 +171,7 @@ export default function ProductManagement() {
           </button>
         }
       >
-        상품명, 브랜드명, 상품번호로 찾습니다
+        상품명, 브랜드명, 상품번호, 브랜드상품코드로 찾습니다
       </PanelEmpty>
     );
   } else if (list.isSuccess && displayStatus === "PENDING_REVIEW") {
@@ -195,7 +202,7 @@ export default function ProductManagement() {
           key={keyword}
           keyword={keyword}
           ariaLabel="상품 검색"
-          placeholder="상품명 · 브랜드명 · 상품번호"
+          placeholder="상품명 · 브랜드명 · 상품번호 · 브랜드상품코드"
           onSearch={(value) => setParams({ keyword: value, displayStatus: "" })}
         />
       </PageTitleBar>
@@ -310,9 +317,8 @@ export default function ProductManagement() {
             changeStatus(
               detail,
               {
-                displayStatus: "HIDDEN",
-                // [미진열 유지] 전용 API는 아직 없다(AG-2). 같은 처리 API가 재검토 대기에서도 미진열로 되돌리므로 앞서 고른 사유를 이어 보낸다
-                hideReasonType: latestHide(detail)?.reasonType ?? "OTHER",
+                // 창에서 사유를 다시 고르지 않는다 — 앞서 고른 사유를 잇는다
+                hideReasonType: keptReason(detail),
                 hideDetail,
               },
               "미진열로 두었습니다."

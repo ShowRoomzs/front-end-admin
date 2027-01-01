@@ -18,6 +18,7 @@ import {
   INVOICE_REJECT_REASONS,
 } from "@/features/settlement/constants/params";
 import type {
+  AccountAccessReason,
   BrandInvoicePayload,
   PayoutAccountSource,
   RedistributePayload,
@@ -232,17 +233,15 @@ export function RejectDialog(props: {
   );
 }
 
-/** 숫자 24자리(줄표는 있어도 없어도 된다). 서버가 영어 소문자를 아직 받지 않는다(AI-36) */
+/** 24자리(줄표는 있어도 없어도 된다) — 앞 8자리는 날짜, 나머지는 숫자와 영어 소문자 */
 function approvalDigits(value: string): string | null {
-  const digits = value.trim().replace(/[-\s]/g, "");
-  return /^\d{24}$/.test(digits) ? digits : null;
+  const digits = value.replace(/[\s-]/g, "").toLowerCase();
+  return /^\d{8}[0-9a-z]{16}$/.test(digits) ? digits : null;
 }
 
 function approvalError(value: string): string | null {
   if (value.trim() === "" || approvalDigits(value)) return null;
-  return /[a-z]/i.test(value)
-    ? "영어 소문자가 들어간 승인번호는 아직 등록할 수 없습니다."
-    : "승인번호는 24자리입니다.";
+  return "승인번호는 24자리입니다.";
 }
 
 export interface BrandInvoiceErrors {
@@ -391,146 +390,175 @@ export function RegisterDialog(props: {
   );
 }
 
-/** M9 계좌번호 보기 — 10분 뒤 다시 가린다. 열람 기록은 서버가 아직 받지 않는다 */
+/** M9 계좌번호 보기 — 10분 뒤 다시 가린다 */
 export function AccountDialog(props: {
+  isSubmitting: boolean;
   onClose: () => void;
-  onSubmit: () => void;
+  onSubmit: (reason: AccountAccessReason) => void;
 }) {
-  const [reason, setReason] = useState("");
+  const [label, setLabel] = useState("");
+  const reason = ACCOUNT_VIEW_REASONS.find((item) => item.label === label);
   return (
     <ActionDialog
       title="계좌번호 보기"
       confirmLabel="보기"
-      canConfirm={reason !== ""}
+      canConfirm={!!reason}
+      isSubmitting={props.isSubmitting}
       onClose={props.onClose}
-      onConfirm={props.onSubmit}
+      onConfirm={() => reason && props.onSubmit(reason.value)}
     >
-      <Lead>이 정산의 계좌번호를 10분 동안 모두 보여 줍니다.</Lead>
+      <Lead>
+        이 정산의 계좌번호를 10분 동안 모두 보여 줍니다. 누가 왜 봤는지 처리
+        이력에 남습니다.
+      </Lead>
       <DialogLabel htmlFor="account-reason" required>
         열람 사유
       </DialogLabel>
       <DialogSelect
         id="account-reason"
-        value={reason}
-        onChange={(event) => setReason(event.target.value)}
+        value={label}
+        onChange={(event) => setLabel(event.target.value)}
       >
         <option value="" disabled>
           사유 선택
         </option>
         {ACCOUNT_VIEW_REASONS.map((item) => (
-          <option key={item}>{item}</option>
+          <option key={item.label}>{item.label}</option>
         ))}
       </DialogSelect>
-      <DialogHint>
-        열람 기록을 처리 이력에 남기는 기능은 준비 중입니다
-      </DialogHint>
     </ActionDialog>
   );
 }
 
-export type PlannedKind = "RECEIPT" | "PAY_DONE" | "CLAIM";
-
-const PLANNED_TEXT: Record<PlannedKind, { title: string; confirm: string }> = {
-  RECEIPT: { title: "현금영수증 요청", confirm: "보내기" },
-  PAY_DONE: { title: "지급 완료 처리", confirm: "지급 완료 처리" },
-  CLAIM: { title: "청구 완료 처리", confirm: "청구 완료 처리" },
-};
-
-/**
- * M4 · M6 · M7 — 받는 서버가 아직 없는 세 창. 배포본에서는 여는 버튼이 「준비 중」으로 막혀 있고
- * 개발 모드에서만 열린다. 확인을 눌러도 아무것도 보내지 않는다.
- */
-export function PlannedDialog(props: {
-  kind: PlannedKind;
+/** M4 현금영수증 요청 */
+export function ReceiptDialog(props: {
   detail: SettlementDetail;
-  /** 보내거나 청구한 금액 */
   amount: number;
-  payeeName: string;
+  isSubmitting: boolean;
   onClose: () => void;
+  onSubmit: (message: string) => void;
 }) {
-  const { kind, detail, amount, payeeName, onClose } = props;
-  const { showroomName, groupBuyTitle, brandName } = detail.overview;
+  const { detail, amount, isSubmitting, onClose, onSubmit } = props;
+  const { showroomName, groupBuyTitle } = detail.overview;
   const [message, setMessage] = useState(
     `안녕하세요, ${showroomName}님. ${groupBuyTitle} 리워드 ${won(amount)}의 현금영수증이 아직 제출되지 않았습니다. 지출증빙용으로 발급해 쇼룸 스튜디오 정산 화면에 올려 주세요.`
   );
-  const [date, setDate] = useState("");
-  const [detailText, setDetailText] = useState("");
-  const text = PLANNED_TEXT[kind];
-  const canConfirm =
-    kind === "RECEIPT"
-      ? message.trim() !== ""
-      : date !== "" && detailText.trim() !== "";
-  const dateLabel = kind === "PAY_DONE" ? "보낸 날" : "청구한 날";
   return (
     <ActionDialog
-      title={text.title}
-      confirmLabel={text.confirm}
-      canConfirm={canConfirm}
+      title="현금영수증 요청"
+      confirmLabel="보내기"
+      canConfirm={message.trim() !== ""}
+      isSubmitting={isSubmitting}
       onClose={onClose}
-      onConfirm={onClose}
+      onConfirm={() => onSubmit(message.trim())}
     >
-      {kind === "RECEIPT" && (
-        <>
-          <Lead>
-            {showroomName}의 운영팀 채널로 아래 글을 보내고 알림을 보냅니다.
-          </Lead>
-          <DialogLabel htmlFor="planned-message" required>
-            보낼 글
-          </DialogLabel>
-          <DialogTextarea
-            id="planned-message"
-            value={message}
-            onChange={setMessage}
-          />
-        </>
-      )}
+      <Lead>
+        {showroomName}의 운영팀 채널로 아래 글을 보내고 알림을 보냅니다.
+      </Lead>
+      <DialogLabel htmlFor="receipt-message" required>
+        보낼 글
+      </DialogLabel>
+      <DialogTextarea
+        id="receipt-message"
+        value={message}
+        maxLength={500}
+        onChange={setMessage}
+      />
+    </ActionDialog>
+  );
+}
+
+export type RecordKind = "PAY_DONE" | "CLAIM" | "DEPOSIT";
+
+const RECORD_TEXT: Record<RecordKind, { title: string; dateLabel: string }> = {
+  PAY_DONE: { title: "지급 완료 처리", dateLabel: "보낸 날" },
+  CLAIM: { title: "청구 완료 처리", dateLabel: "청구한 날" },
+  DEPOSIT: { title: "입금 완료 처리", dateLabel: "입금된 날" },
+};
+
+/** M6 지급 완료 · M7 청구 완료 · 입금 완료 — 밖에서 끝난 일을 남긴다 */
+export function RecordDialog(props: {
+  kind: RecordKind;
+  amount: number;
+  /** 돈을 받은 쪽(지급) 또는 보낼 쪽(청구 · 입금) */
+  partyName: string;
+  isSubmitting: boolean;
+  onClose: () => void;
+  /** `note`는 참조번호(지급) · 청구한 방법(청구) */
+  onSubmit: (date: string, note: string) => void;
+}) {
+  const { kind, amount, partyName, isSubmitting, onClose, onSubmit } = props;
+  const [date, setDate] = useState("");
+  const [note, setNote] = useState("");
+  const { title, dateLabel } = RECORD_TEXT[kind];
+  const isFutureDate = date > TODAY();
+  return (
+    <ActionDialog
+      title={title}
+      confirmLabel={title}
+      canConfirm={
+        date !== "" &&
+        !isFutureDate &&
+        (kind === "DEPOSIT" || note.trim() !== "")
+      }
+      isSubmitting={isSubmitting}
+      onClose={onClose}
+      onConfirm={() => onSubmit(date, note.trim())}
+    >
       {kind === "PAY_DONE" && (
         <Lead>
-          결제대행사가 {payeeName}에게 <b>{won(amount)}</b>을 보낸 것을 확인한
+          결제대행사가 {partyName}에게 <b>{won(amount)}</b>을 보낸 것을 확인한
           뒤에 누릅니다. 여기서는 돈이 나가지 않습니다. 되돌릴 수 없습니다.
         </Lead>
       )}
       {kind === "CLAIM" && (
         <Lead>
-          {brandName}에 <b>{won(amount)}</b>을 청구한 뒤에 누릅니다. 여기서
+          {partyName}에 <b>{won(amount)}</b>을 청구한 뒤에 누릅니다. 여기서
           청구서가 나가지는 않습니다.
         </Lead>
       )}
-      {kind !== "RECEIPT" && (
-        <>
-          <DialogLabel htmlFor="planned-date" required>
-            {dateLabel}
-          </DialogLabel>
-          <DialogInput
-            id="planned-date"
-            type="date"
-            value={date}
-            onChange={setDate}
-          />
-        </>
+      {kind === "DEPOSIT" && (
+        <Lead>
+          {partyName}가 보낸 <b>{won(amount)}</b>을 은행에서 확인한 뒤에
+          누릅니다. 되돌릴 수 없습니다.
+        </Lead>
+      )}
+      <DialogLabel htmlFor="record-date" required>
+        {dateLabel}
+      </DialogLabel>
+      <DialogInput
+        id="record-date"
+        type="date"
+        value={date}
+        isInvalid={isFutureDate}
+        onChange={setDate}
+      />
+      {isFutureDate && (
+        <DialogHint isInvalid>오늘까지의 날짜를 입력해 주세요</DialogHint>
       )}
       {kind === "PAY_DONE" && (
         <>
-          <DialogLabel htmlFor="planned-reference" required>
+          <DialogLabel htmlFor="record-reference" required>
             참조번호
           </DialogLabel>
           <DialogInput
-            id="planned-reference"
-            value={detailText}
+            id="record-reference"
+            value={note}
+            maxLength={100}
             placeholder="결제대행사가 알려 준 번호"
-            onChange={setDetailText}
+            onChange={setNote}
           />
         </>
       )}
       {kind === "CLAIM" && (
         <>
-          <DialogLabel htmlFor="planned-method" required>
+          <DialogLabel htmlFor="record-method" required>
             청구한 방법
           </DialogLabel>
           <DialogSelect
-            id="planned-method"
-            value={detailText}
-            onChange={(event) => setDetailText(event.target.value)}
+            id="record-method"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
           >
             <option value="" disabled>
               방법 선택
@@ -541,9 +569,6 @@ export function PlannedDialog(props: {
           </DialogSelect>
         </>
       )}
-      <DialogHint>
-        개발 모드 화면입니다. 눌러도 아무것도 보내지 않습니다
-      </DialogHint>
     </ActionDialog>
   );
 }

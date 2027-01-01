@@ -1,4 +1,4 @@
-import { useReviewDeadline } from "@/features/review/hooks/useReviewDeadline";
+import { useFormatDue } from "@/common/hooks/useDue";
 import { useReviewList } from "@/features/review/hooks/useReviewList";
 import {
   resolveReviewTab,
@@ -64,14 +64,14 @@ export default function SellerRegistrationReview() {
     getSubmittedAt,
     getProcessedAt,
   });
-  const getDeadline = useReviewDeadline();
+  const formatDue = useFormatDue();
 
   const toRow = (item: SellerRegistrationInfo): ReviewListRow => {
     const pending = isPending(item);
     return {
       id: item.applicationId,
       name: item.marketName,
-      deadline: pending ? getDeadline(item.createdAt) : null,
+      deadline: item.dueAt ? formatDue(item.dueAt) : null,
       processed: pending
         ? null
         : `${formatMonthDay(item.processedAt)} ${item.status === "APPROVED" ? "승인" : "반려"}`,
@@ -114,7 +114,7 @@ export default function SellerRegistrationReview() {
           loadedRow={list.items.find(
             (item) => item.applicationId === detail.applicationId
           )}
-          deadline={getDeadline(detail.applicationDate)}
+          deadline={detail.dueAt ? formatDue(detail.dueAt) : null}
           tab={tab}
           pendingIds={list.pendingItems.map(getId)}
           removePending={list.removePending}

@@ -5,15 +5,11 @@ import {
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
 import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
-import { useBusinessHolidays } from "@/common/hooks/useDue";
-import { formatEventTime } from "@/common/utils/dueText";
+import { formatEventTime, toKstDate } from "@/common/utils/dueText";
+import { parseServerDateTime } from "@/common/utils/formatDate";
 import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
 import type { ClaimDetail } from "@/features/claim/types";
-import {
-  collectDueAt,
-  disputeDueAt,
-  remainingDays,
-} from "@/features/claim/utils/due";
+import { remainingDays } from "@/features/claim/utils/due";
 import { claimNowTitle } from "@/features/claim/utils/view";
 import {
   BrandContactRow,
@@ -27,6 +23,9 @@ import type { ReactNode } from "react";
 /** 운영자가 환불 대기에 넣은 건 — 그 밖의 반품 환불은 PG가 바로 보낸다 */
 const OPERATOR_REFUND_EVENTS = ["DISPUTE_ACCEPTED", "INSPECTION_UNANSWERED"];
 
+/** 회수 송장을 7일 안에 넣지 않으면 신청이 저절로 취소된다 — 상세는 이 기한을 주지 않는다 */
+const COLLECT_DAYS = 7;
+
 /** 지금 — 누구 차례이고 언제까지인지 */
 export function ClaimNow(props: {
   detail: ClaimDetail;
@@ -36,7 +35,6 @@ export function ClaimNow(props: {
   const { claim, dispute, inspectNotice, legalDeadline } = detail;
   const row = claim.summary;
   const { stage, reshipFee, outcome } = row;
-  const holidays = useBusinessHolidays();
   const isPaused = row.dispute?.deadlinePaused ?? false;
   const pausedAt = row.dispute?.filedAt ?? dispute?.createdAt ?? null;
   const group = order?.groups.find(
@@ -70,11 +68,7 @@ export function ClaimNow(props: {
       <KvList labelWidth={116}>
         {outcome === null && dispute && !dispute.answered && (
           <KvRow label="답변 기한">
-            <DueText
-              dueAt={disputeDueAt(dispute.createdAt, holidays)}
-              unit="business"
-              isFull
-            />
+            <DueText dueAt={dispute.dueAt} unit="business" isFull />
           </KvRow>
         )}
         {outcome === null &&
@@ -90,7 +84,10 @@ export function ClaimNow(props: {
           )}
         {outcome === null && stage === "COLLECT_WAIT" && (
           <KvRow label="입력 기한">
-            <DueText dueAt={collectDueAt(row.requestedAt)} isFull />
+            {toKstDate(parseServerDateTime(row.requestedAt))
+              .add(COLLECT_DAYS, "day")
+              .format("MM.DD")}
+            까지
             <Note>지나면 신청이 자동으로 취소됨</Note>
           </KvRow>
         )}

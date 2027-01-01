@@ -63,9 +63,8 @@ export default function ConsumerManagement() {
     <>
       <MemberListLayout
         title="소비자"
-        // 이름 · 주문번호 · 휴대폰 전체 번호는 서버가 아직 찾지 못한다(AF-15 · 49)
-        searchPlaceholder="회원번호 · 닉네임 · 휴대폰 뒤 4자리"
-        searchHint="이름과 주문번호로 찾기는 준비 중입니다"
+        searchPlaceholder="이름 · 휴대폰 · 주문번호 · 회원번호 · 닉네임"
+        searchHint="이름, 휴대폰, 주문번호, 회원번호, 닉네임으로 찾습니다"
         params={params}
         onChangeParams={setParams}
         tabs={[

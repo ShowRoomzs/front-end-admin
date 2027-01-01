@@ -1,6 +1,5 @@
 import { PhotoDialog } from "@/common/components/Dialog/PhotoDialog";
 import { FOCUS_RING } from "@/common/components/Panel/panelStyle";
-import { formatEventTime } from "@/common/utils/dueText";
 import type { AdminPostDetail } from "@/features/post/types";
 import { formatPostedAt } from "@/features/post/utils/postText";
 import { useEffect, useState } from "react";
@@ -36,7 +35,7 @@ export default function PostContent(props: { post: AdminPostDetail }) {
             공동구매입니다
           </p>
           <h2 className="mb-2.5 mt-2 text-[17px] font-semibold leading-[25px] text-sz-n-900">
-            {groupBuy.title}
+            {groupBuy.postTitle}
           </h2>
         </>
       ) : (
@@ -46,31 +45,34 @@ export default function PostContent(props: { post: AdminPostDetail }) {
         {post.content}
       </p>
       {groupBuy && (
-        <>
-          <div className="mt-4 flex gap-3 border-b border-t border-b-sz-n-100 border-t-sz-n-200 py-3">
-            <span className="size-14 shrink-0 overflow-hidden rounded-[4px] bg-sz-n-100">
-              {images[0]?.imageUrl && (
-                <img
-                  src={images[0].imageUrl}
-                  alt=""
-                  className="size-full object-contain"
-                />
-              )}
-            </span>
-            <p className="text-[13px] leading-5 text-sz-n-900">
-              {groupBuy.productName}
-              <br />
-              <b className="font-semibold">{won(groupBuy.price)}</b>
-              <s className="ml-1.5 text-[12px] text-sz-n-500">
-                {won(groupBuy.regularPrice)}
-              </s>
-            </p>
-          </div>
-          <p className="mt-3 text-[12px] leading-[18px] tabular-nums text-sz-n-600">
-            {formatEventTime(groupBuy.startAt)} ~{" "}
-            {formatEventTime(groupBuy.endAt)}
-          </p>
-        </>
+        <ul className="mt-4 border-t border-sz-n-200">
+          {groupBuy.products.map((product) => (
+            <li
+              key={product.productId}
+              className="flex gap-3 border-b border-sz-n-100 py-3"
+            >
+              <span className="size-14 shrink-0 overflow-hidden rounded-[4px] bg-sz-n-100">
+                {product.imageUrl && (
+                  <img
+                    src={product.imageUrl}
+                    alt=""
+                    className="size-full object-contain"
+                  />
+                )}
+              </span>
+              <p className="text-[13px] leading-5 text-sz-n-900">
+                {product.name}
+                <br />
+                <b className="font-semibold">{won(product.groupBuyPrice)}</b>
+                {product.regularPrice > product.groupBuyPrice && (
+                  <s className="ml-1.5 text-[12px] text-sz-n-500">
+                    {won(product.regularPrice)}
+                  </s>
+                )}
+              </p>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

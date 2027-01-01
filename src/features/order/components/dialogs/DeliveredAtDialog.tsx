@@ -7,6 +7,7 @@ import {
   DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
 import toast from "@/common/lib/toast";
+import { formatEventTime } from "@/common/utils/dueText";
 import { DialogLead } from "@/features/order/components/shared/detailParts";
 import { MODAL_INPUT } from "@/features/order/components/shared/filterStyle";
 import { useCorrectDeliveredAt } from "@/features/order/hooks/useOrderMutations";
@@ -34,15 +35,20 @@ const CHANNEL_SOURCE = "운영팀 채널";
 export function DeliveredAtDialog(props: {
   detail: AdminOrderDetail;
   group: AdminOrderGroupDetail;
-  /** 문의 ID → 문의 번호 */
-  inquiryNumbers: Map<number, string>;
   onClose: () => void;
 }) {
-  const { detail, group, inquiryNumbers, onClose } = props;
+  const { detail, group, onClose } = props;
+  // 송장이 여러 장이면 어느 송장의 날짜인지 고른다
+  const shipments = group.shipments.filter((row) => row.deliveredAt);
+  const needsShipment = group.shipments.length > 1;
+  const [shipmentId, setShipmentId] = useState("");
+  const shipment = shipments.find(
+    (row) => String(row.shipmentId) === shipmentId
+  );
   const sources = [
     ...detail.inquiries.map(
-      ({ inquiryId, typeLabel }) =>
-        `${inquiryNumbers.get(inquiryId) ?? `1:1 문의 #${inquiryId}`} · ${typeLabel}`
+      ({ createdAt, typeLabel }) =>
+        `${formatEventTime(createdAt)} 1:1 문의 · ${typeLabel}`
     ),
     CHANNEL_SOURCE,
   ];
@@ -51,7 +57,7 @@ export function DeliveredAtDialog(props: {
   const [dateText, setDateText] = useState("");
   const { mutateAsync, isPending } = useCorrectDeliveredAt();
 
-  const deliveredAt = group.shipping.deliveredAt;
+  const deliveredAt = shipment?.deliveredAt ?? group.shipping.deliveredAt;
   if (!deliveredAt) return null;
   const current = toEventTime(deliveredAt);
   const parsed = parseDotDate(dateText);
@@ -65,6 +71,7 @@ export function DeliveredAtDialog(props: {
   const isFuture = parsed?.isAfter(dayjs(), "day") ?? false;
   const canConfirm =
     source !== "" &&
+    (!needsShipment || !!shipment) &&
     note.trim() !== "" &&
     !!target &&
     !isFuture &&
@@ -79,6 +86,7 @@ export function DeliveredAtDialog(props: {
         body: {
           deliveredAt: toLocalDateTime(target),
           reason: `${source} · ${note.trim()}`,
+          shipmentId: needsShipment ? shipment?.shipmentId : undefined,
         },
       });
       toast.success("배송완료일을 수정했습니다.");
@@ -104,6 +112,25 @@ export function DeliveredAtDialog(props: {
           `(${group.shipping.deliveredSourceLabel})`}
         입니다.
       </DialogLead>
+      {needsShipment && (
+        <>
+          <DialogLabel htmlFor="delivered-shipment" required>
+            송장
+          </DialogLabel>
+          <DialogSelect
+            id="delivered-shipment"
+            value={shipmentId}
+            onChange={(event) => setShipmentId(event.target.value)}
+          >
+            <option value="">선택</option>
+            {shipments.map((row) => (
+              <option key={row.shipmentId} value={row.shipmentId}>
+                {row.carrierLabel} {row.trackingNumber}
+              </option>
+            ))}
+          </DialogSelect>
+        </>
+      )}
       <DialogLabel htmlFor="delivered-source" required>
         근거
       </DialogLabel>

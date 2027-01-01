@@ -4,7 +4,7 @@ import {
   type InfluencerModalKind,
 } from "@/features/influencerMember/components/InfluencerActionModals";
 import { InfluencerSummary } from "@/features/influencerMember/components/InfluencerSummary";
-import { INFLUENCER_COLUMNS } from "@/features/influencerMember/constants/columns";
+import { influencerColumns } from "@/features/influencerMember/constants/columns";
 import {
   INFLUENCER_LIST_DEFAULTS,
   INFLUENCER_SORT_OPTIONS,
@@ -21,7 +21,7 @@ import {
 } from "@/features/memberShared/components/panel/MemberListLayout";
 import { memberTabs } from "@/features/memberShared/utils/memberTabs";
 import { openNextTarget } from "@/features/memberShared/utils/openNextTarget";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 const NO_ROWS: Array<AdminCreatorListItem> = [];
 const rowKey = (row: AdminCreatorListItem) => row.creatorId;
@@ -33,6 +33,7 @@ export default function InfluencerMemberList() {
   );
   const list = useGetInfluencerMemberList(params);
   const rows = list.data?.content ?? NO_ROWS;
+  const columns = useMemo(() => influencerColumns(params.sort), [params.sort]);
 
   // 고른 줄이 주소에 없으면 첫 줄 — 다른 화면에서 온 인플루언서는 이 쪽에 없어도 오른쪽에 연다
   const selectedId = selectedParam ?? rows[0]?.creatorId ?? null;
@@ -73,7 +74,7 @@ export default function InfluencerMemberList() {
         onChangeParams={setParams}
         tabs={memberTabs(list.data?.summary)}
         sortOptions={INFLUENCER_SORT_OPTIONS}
-        columns={INFLUENCER_COLUMNS}
+        columns={columns}
         rows={rows}
         rowKey={rowKey}
         selectedKey={selectedId}

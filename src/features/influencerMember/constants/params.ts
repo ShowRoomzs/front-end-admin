@@ -7,7 +7,6 @@ export const BRAND_DETAIL_PATH = "/market/list";
 export const SETTLEMENT_PATH = "/settlement/group-buy";
 export const CONTRACT_PATH = "/contract";
 export const GROUP_BUY_PATH = "/group-buy";
-export const CHANGE_REQUEST_PATH = "/market/change-requests";
 export const GENERAL_POST_PATH = "/monitoring/posts";
 
 export const HOMETAX_URL = "https://www.hometax.go.kr";
@@ -32,28 +31,15 @@ export const RECENT_PAID_COUNT = 5;
 
 export const INFLUENCER_LIST_DEFAULTS = {
   ...MEMBER_LIST_INITIAL_PARAMS,
-  sort: "RECENT_JOINED" as MemberListSort,
+  sort: "TODO_FIRST" as MemberListSort,
 };
 
-/** 서버가 되는 정렬은 가입 최신순뿐이다(AF-40). 생기면 「처리할 일 먼저」를 기본값으로 바꾼다 */
 export const INFLUENCER_SORT_OPTIONS: Array<PanelSelectOption<MemberListSort>> =
   [
-    { value: "TASK_FIRST", label: "처리할 일 먼저 · 준비 중", disabled: true },
-    {
-      value: "GROUP_BUY_DESC",
-      label: "판매 중인 공구 많은 순 · 준비 중",
-      disabled: true,
-    },
-    {
-      value: "AMOUNT_DESC",
-      label: "지급 전 리워드 많은 순 · 준비 중",
-      disabled: true,
-    },
-    {
-      value: "LAST_LOGIN_ASC",
-      label: "오래 미접속 순 · 준비 중",
-      disabled: true,
-    },
+    { value: "TODO_FIRST", label: "처리할 일 먼저" },
+    { value: "ACTIVE_GROUP_BUYS", label: "판매 중인 공구 많은 순" },
+    { value: "UNSETTLED_AMOUNT", label: "지급 전 리워드 많은 순" },
+    { value: "LEAST_RECENT_LOGIN", label: "오래 미접속 순" },
     { value: "RECENT_JOINED", label: "최근 가입 순" },
-    { value: "NAME_ASC", label: "쇼룸 이름 순 · 준비 중", disabled: true },
+    { value: "NAME", label: "쇼룸 이름 순" },
   ];

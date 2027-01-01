@@ -2,9 +2,6 @@ import type { DialogRadioOption } from "@/common/components/Dialog/DialogRadios"
 
 export const PRODUCT_INQUIRY_STEP = 20;
 
-/** 브랜드가 답할 기한 · 운영자가 삭제 요청을 처리할 기한(AJ-30 · AJ-32) */
-export const DUE_BUSINESS_DAYS = 3;
-
 /** 서버 `detail` 상한 */
 export const REASON_DETAIL_MAX_LENGTH = 500;
 
@@ -23,29 +20,25 @@ export const PRODUCT_INQUIRY_URL_DEFAULTS = {
 
 export type ProductInquiryTab = "" | "DELETE_REQUESTED" | "DELETED";
 
-/** 「전체」 탭의 상태 셀렉트. OVERDUE는 서버에 없는 값이라(AJ-30) 화면에서 거른다 */
-export type AnswerFilter = "" | "WAITING" | "OVERDUE" | "ANSWERED";
+/** 「전체」 탭의 상태 셀렉트 */
+export type AnswerFilter = "" | "WAITING" | "ANSWER_OVERDUE" | "ANSWERED";
 
 export const ANSWER_FILTERS: Array<{ value: AnswerFilter; label: string }> = [
   { value: "", label: "상태 전체" },
   { value: "WAITING", label: "답변 대기" },
-  { value: "OVERDUE", label: "답변 기한 지남" },
+  { value: "ANSWER_OVERDUE", label: "답변 기한 지남" },
   { value: "ANSWERED", label: "답변 완료" },
 ];
 
 /** 이 사유만 상세 사유가 필수다 */
 export const REASON_ETC = "ETC";
 
-/** 삭제 사유 — 브랜드의 요청 사유와 같은 5가지. 「타 브랜드 비교·비방」은 서버가 아직 받지 않는다(AJ-31) */
+/** 삭제 사유 — 브랜드의 요청 사유와 같은 5가지. */
 export const DELETE_REASONS: Array<DialogRadioOption<string>> = [
   { value: "ABUSE", label: "비방·욕설" },
   { value: "PRIVACY_EXPOSURE", label: "개인정보 노출" },
   { value: "ADVERTISEMENT", label: "광고·홍보" },
-  {
-    value: "BRAND_COMPARISON",
-    label: "타 브랜드 비교·비방",
-    isUnavailable: true,
-  },
+  { value: "BRAND_COMPARISON", label: "타 브랜드 비교·비방" },
   { value: REASON_ETC, label: "기타" },
 ];
 

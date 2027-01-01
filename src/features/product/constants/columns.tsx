@@ -14,16 +14,19 @@ import { displayStatusText } from "@/features/product/utils/displayStatus";
 
 type Column = PanelColumn<AdminProductListItem>;
 
+const STOCK: Pick<Column, "header" | "render"> = {
+  header: "재고",
+  render: ({ stock }) =>
+    stock ? stock.toLocaleString() : <span className={TEXT_FAINT}>품절</span>,
+};
+
 /** 맨 오른쪽 열 — 정렬에 따라 재고 · 수정일 · 등록일로 바뀐다 */
 const LAST_COLUMN: Record<
   ProductListSortType,
   Pick<Column, "header" | "render">
 > = {
-  STOCK_ASC: {
-    header: "재고",
-    render: ({ stock }) =>
-      stock ? stock.toLocaleString() : <span className={TEXT_FAINT}>품절</span>,
-  },
+  REVIEW_FIRST: STOCK,
+  STOCK_ASC: STOCK,
   MODIFIED_AT: {
     header: "수정일",
     render: (row) => formatDateOnly(row.modifiedAt),
@@ -37,7 +40,6 @@ const LAST_COLUMN: Record<
 /** 재검토 대기만 기한이 있다 */
 function renderDue(row: AdminProductListItem) {
   if (row.displayStatus !== "PENDING_REVIEW" || row.deletedAt) return null;
-  if (!row.reviewDueAt) return <span className={TEXT_FAINT}>준비 중</span>;
   return <DueText dueAt={row.reviewDueAt} />;
 }
 

@@ -1,3 +1,4 @@
+import { DueText } from "@/common/components/Panel/DueText";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import {
   KvList,
@@ -7,6 +8,7 @@ import {
 import { NowTitle } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
 import { Note } from "@/features/order/components/shared/detailParts";
+import { formatWon } from "@/features/order/utils/format";
 import type { RefundDetail } from "@/features/refund/types";
 import {
   isAccountWaiting,
@@ -21,7 +23,9 @@ export function RefundNow(props: { detail: RefundDetail }) {
     detail;
   const record = transfer?.transferred ?? null;
   const manual = manualRecord(detail);
-  const voided = detail.history.find((item) => item.type === "REFUND_VOIDED");
+  const { rejection } = detail;
+  const request = transfer?.accountRequest;
+  const isOpen = status === "PENDING" || status === "FAILED";
 
   return (
     <PanelSection title="지금">
@@ -49,6 +53,27 @@ export function RefundNow(props: { detail: RefundDetail }) {
               )}
             </KvRow>
           </>
+        )}
+        {isOpen && !isAccountWaiting(detail) && detail.dueAt && (
+          <KvRow label={transfer ? "송금 기한" : "환불 기한"}>
+            <DueText dueAt={detail.dueAt} unit="business" isFull />
+          </KvRow>
+        )}
+        {isOpen && !transfer && detail.delayCompensation > 0 && (
+          <KvRow label="지연배상금">
+            오늘 환불하면 {formatWon(detail.delayCompensation)}
+          </KvRow>
+        )}
+        {status === "PENDING" && request?.accountReceivedAt && (
+          <KvRow label="계좌 등록">
+            {formatEventTime(request.accountReceivedAt)} · 소비자
+          </KvRow>
+        )}
+        {isAccountWaiting(detail) && request?.requestedAt && (
+          <KvRow label="등록 요청">
+            {formatEventTime(request.requestedAt)} · {request.noticeCount}번
+            {request.reasonLabel && <Note>{request.reasonLabel}</Note>}
+          </KvRow>
         )}
         {target && detail.method === "PG_CANCEL" && status !== "VOID" && (
           <KvRow
@@ -88,9 +113,9 @@ export function RefundNow(props: { detail: RefundDetail }) {
             </KvRow>
           </>
         )}
-        {voided && (
+        {rejection && (
           <KvRow label="처리한 때">
-            {[formatEventTime(voided.at), voided.actorName]
+            {[formatEventTime(rejection.rejectedAt), rejection.operatorName]
               .filter(Boolean)
               .join(" · ")}
           </KvRow>

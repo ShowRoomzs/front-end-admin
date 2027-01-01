@@ -52,8 +52,10 @@ import {
   useUpdateSignatures,
   useUploadDocument,
 } from "@/features/contract/hooks/useAdminContractMutations";
-import { useGetAdminContractDetail } from "@/features/contract/hooks/useAdminContractQueries";
-import { useContractTasks } from "@/features/contract/hooks/useContractTasks";
+import {
+  useContractTaskIds,
+  useGetAdminContractDetail,
+} from "@/features/contract/hooks/useAdminContractQueries";
 import { adminContractService } from "@/features/contract/services/adminContractService";
 import type {
   AdminContractDetail,
@@ -183,7 +185,7 @@ function Loaded(props: {
   const title = contract.title ?? "(공구명 없음)";
   const navigate = useNavigate();
   const { state } = useLocation();
-  const tasks = useContractTasks("");
+  const taskIds = useContractTaskIds();
 
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const closeDialog = () => setDialog(null);
@@ -231,13 +233,12 @@ function Loaded(props: {
   /** 처리할 일이었으면 다음 할 일을 열고(없으면 목록), 아니면 이 자리에 머문다 */
   const finish = (message: string) => {
     closeDialog();
-    const ids = [...new Set(tasks.rows.map((row) => row.item.contractId))];
-    if (!ids.includes(contractId)) {
+    if (!taskIds.includes(contractId)) {
       toast.success(message);
       return;
     }
     const from = state as FromListState | null;
-    const nextId = getNextTaskId(ids, contractId);
+    const nextId = getNextTaskId(taskIds, contractId);
     toast.success(message, {
       action: {
         label: "보기",

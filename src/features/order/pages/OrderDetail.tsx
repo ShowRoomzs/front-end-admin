@@ -42,13 +42,13 @@ import { ShipmentForm } from "@/features/order/components/detail/ShipmentForm";
 import {
   DetailPlaceholder,
   DialogLead,
-  MemoPending,
   NumberMeta,
 } from "@/features/order/components/shared/detailParts";
 import {
   ORDER_LIST_PATH,
   settlementPath,
 } from "@/features/order/constants/params";
+import { ORDER_QUERY_KEYS } from "@/features/order/constants/queryKeys";
 import { useNextOrderTask } from "@/features/order/hooks/useNextOrderTask";
 import {
   firstMessage,
@@ -60,6 +60,7 @@ import {
   useRegisterShipment,
 } from "@/features/order/hooks/useOrderMutations";
 import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
+import { useOrderTasks } from "@/features/order/hooks/useOrderTasks";
 import type {
   AdminOrderDetail,
   AdminOrderGroupDetail,
@@ -75,6 +76,7 @@ import {
   itemsAmount,
   orderSteps,
 } from "@/features/order/utils/view";
+import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -161,6 +163,15 @@ function SettlementRows(props: { group: AdminOrderGroupDetail }) {
   );
 }
 
+/** 소비자가 고른 재발송 · 환불을 브랜드가 기한 안에 하지 않은 일 */
+function useStallTask(detail: AdminOrderDetail) {
+  const { data: tasks } = useOrderTasks();
+  return tasks?.find(
+    (task) =>
+      task.kind === "STALL_CHOICE_OVERDUE" && task.orderId === detail.orderId
+  );
+}
+
 function OrderSide(props: {
   detail: AdminOrderDetail;
   onOpen: (modal: OpenModal) => void;
@@ -176,6 +187,10 @@ function OrderSide(props: {
   // 두 브랜드가 모두 늦었으면 하나씩 처리한다
   const task = detail.groups.find((group) => groupTaskKind(group) !== null);
   const kind = task && groupTaskKind(task);
+  const stallTask = useStallTask(detail);
+  const stallGroup = detail.groups.find(
+    (group) => group.deliveryGroupId === stallTask?.deliveryGroupId
+  );
   const rows = detail.groups.flatMap((group) =>
     operatorActions(group).map((action) => ({ ...action, group }))
   );
@@ -208,7 +223,7 @@ function OrderSide(props: {
   return (
     <PanelSide>
       <PanelSideBody>
-        <OrderNow detail={detail} />
+        <OrderNow detail={detail} stallTask={stallTask} />
         {task && kind === "SHIPMENT" && (
           <ShipmentForm
             brandName={isMulti ? task.brandName : undefined}
@@ -252,7 +267,11 @@ function OrderSide(props: {
             ))}
           </PanelSection>
         )}
-        <MemoPending />
+        <RecordMemoSection
+          type="ORDER"
+          targetIds={detail.groups.map((group) => group.deliveryGroupId)}
+          listKeys={[ORDER_QUERY_KEYS.TASKS]}
+        />
         <PanelSection title="정산">
           {detail.groups.map((group) => (
             <div key={group.deliveryGroupId} className="mb-2 last:mb-0">
@@ -293,6 +312,17 @@ function OrderSide(props: {
           </button>
         </PanelActions>
       )}
+      {!task && stallGroup?.actions.canEnqueueRefund && (
+        <PanelActions note="환불 관리에서 실행">
+          <button
+            type="button"
+            className={PANEL_BTN_PRIMARY}
+            onClick={() => onOpen({ kind: "refund", group: stallGroup })}
+          >
+            운영자 환불
+          </button>
+        </PanelActions>
+      )}
       {task && kind === "CANCEL_REQUEST" && (
         <PanelActions note="PG가 바로 환불">
           <button
@@ -313,8 +343,11 @@ function OrderSide(props: {
 export default function OrderDetail() {
   const orderId = Number(useParams().orderId);
   const { data: detail, isError, refetch } = useGetOrderDetail(orderId);
-  const inquiries = useOrderInquiries(detail?.inquiries ?? []);
   const [modal, setModal] = useState<OpenModal | null>(null);
+  // 증빙으로 쓸 문의 사진 — 문의를 열면 조회 기록이 남아 반품을 접수할 때만 받는다
+  const inquiries = useOrderInquiries(
+    modal?.kind === "defect" ? (detail?.inquiries ?? []) : []
+  );
   const [cancelNote, setCancelNote] = useState("");
   const cancelGroup = useCancelGroup();
   const approveRequest = useApproveCancelRequest();
@@ -418,7 +451,7 @@ export default function OrderDetail() {
               />
             ))}
             <RecipientAndPayment detail={detail} />
-            <OrderInquiries detail={detail} inquiries={inquiries} />
+            <OrderInquiries detail={detail} />
           </DetailBody>
         </PanelMain>
         <OrderSide
@@ -475,14 +508,6 @@ export default function OrderDetail() {
         <DeliveredAtDialog
           detail={detail}
           group={modal.group}
-          inquiryNumbers={
-            new Map(
-              [...inquiries.values()].map((inquiry) => [
-                inquiry.inquiryId,
-                inquiry.inquiryNumber,
-              ])
-            )
-          }
           onClose={close}
         />
       )}

@@ -1,16 +1,23 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import {
-  PanelEmpty,
   PanelPager,
   PanelTable,
   type PanelColumn,
 } from "@/common/components/Panel/PanelTable";
 import { ListPlaceholder } from "@/features/order/components/shared/ListPlaceholder";
 import {
-  taskLabel,
-  taskRowPath,
-  type OrderTaskRow,
-} from "@/features/order/utils/tasks";
+  groupBuyPath,
+  ORDER_LIST_PATH,
+} from "@/features/order/constants/params";
+import {
+  useGetGroupBuyShipping,
+  useGetOrderBrandOptions,
+} from "@/features/order/hooks/useOrderQueries";
+import type { GroupBuyShipping, OrderTodo } from "@/features/order/types";
+import { formatNumber } from "@/features/order/utils/format";
+import { taskRowPath, type OrderTaskRow } from "@/features/order/utils/tasks";
+import { LastMemo } from "@/features/recordMemo/components/LastMemo";
+import { mergeMemos } from "@/features/recordMemo/utils/mergeMemos";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -20,83 +27,62 @@ const GAP = 28;
 /** 줄이 없을 때 안내 글이 들어갈 자리 */
 const EMPTY_HEIGHT = 260;
 
+const memoOf = (task: OrderTodo) => task.lastMemo ?? [];
+
 const TASK_COLUMNS: Array<PanelColumn<OrderTaskRow>> = [
   {
     key: "task",
     header: "할 일",
-    width: 150,
+    width: 146,
     render: ({ tasks }) => (
-      <b className="font-semibold">{taskLabel(tasks[0])}</b>
+      <b className="font-semibold">{tasks[0].kindLabel}</b>
     ),
   },
   {
     key: "number",
     header: "주문번호",
-    width: 190,
+    width: 170,
     render: ({ tasks }) =>
-      tasks.length > 1 ? `${tasks.length}건` : tasks[0].targetNumber,
+      tasks.length > 1 ? `${tasks.length}건` : tasks[0].orderNumber,
   },
   {
     key: "recipient",
     header: "받는 사람",
-    width: 100,
-    render: ({ tasks, first }) =>
-      tasks.length > 1 ? "" : first?.order.recipientName,
+    width: 84,
+    render: ({ tasks }) => (tasks.length > 1 ? "" : tasks[0].recipientName),
   },
   {
     key: "brand",
     header: "브랜드",
-    width: 150,
+    width: 112,
     render: ({ tasks }) => tasks[0].brandName,
   },
-  { key: "groupBuy", header: "공구", render: (row) => row.groupBuyTitle },
+  {
+    key: "groupBuy",
+    header: "공구",
+    width: 196,
+    render: ({ tasks }) => tasks[0].groupBuyTitle ?? "—",
+  },
   {
     key: "due",
     header: "기한",
-    width: 130,
+    width: 110,
     render: ({ tasks }) => <DueText dueAt={tasks[0].dueAt} unit="business" />,
+  },
+  {
+    key: "memo",
+    header: "마지막 메모",
+    render: ({ tasks }) => (
+      <LastMemo memo={mergeMemos(tasks.flatMap(memoOf))[0] ?? null} />
+    ),
   },
 ];
 
-interface ShippingProgress {
-  groupBuyId: number;
-  title: string;
-  brandName: string;
-  closedOn: string;
-  dueAt: string;
-  shippedCount: number;
-  totalCount: number;
-}
-
-/** 서버에 공구별 발송 집계가 없다(AH-19) — 개발에서만 모양을 보고, 배포본은 「준비 중」 */
-const PROGRESS_SAMPLE: Array<ShippingProgress> | null = import.meta.env.DEV
-  ? [
-      {
-        groupBuyId: 1,
-        title: "톤업 선크림 공구",
-        brandName: "데일리랩",
-        closedOn: "오늘",
-        dueAt: "2099-09-23T14:59:59Z",
-        shippedCount: 0,
-        totalCount: 92,
-      },
-      {
-        groupBuyId: 2,
-        title: "글로우 크림 앵콜 공구",
-        brandName: "글로우랩",
-        closedOn: "09.20",
-        dueAt: "2099-09-23T14:59:59Z",
-        shippedCount: 194,
-        totalCount: 208,
-      },
-    ]
-  : null;
-
-const PROGRESS_COLUMNS: Array<PanelColumn<ShippingProgress>> = [
+const PROGRESS_COLUMNS: Array<PanelColumn<GroupBuyShipping>> = [
   {
     key: "title",
     header: "공구",
-    render: (row) => <b className="font-semibold">{row.title}</b>,
+    render: (row) => <b className="font-semibold">{row.groupBuyTitle}</b>,
   },
   {
     key: "brand",
@@ -105,16 +91,10 @@ const PROGRESS_COLUMNS: Array<PanelColumn<ShippingProgress>> = [
     render: (row) => row.brandName,
   },
   {
-    key: "closed",
-    header: "공구 종료",
-    width: 130,
-    render: (row) => row.closedOn,
-  },
-  {
     key: "due",
     header: "발송 기한",
     width: 130,
-    render: (row) => <DueText dueAt={row.dueAt} unit="business" />,
+    render: (row) => <DueText dueAt={row.shipDueAt} unit="business" />,
   },
   {
     key: "shipped",
@@ -122,36 +102,61 @@ const PROGRESS_COLUMNS: Array<PanelColumn<ShippingProgress>> = [
     width: 150,
     align: "right",
     render: (row) =>
-      `${row.shippedCount.toLocaleString()} / ${row.totalCount.toLocaleString()}`,
+      `${formatNumber(row.shippedCount)} / ${formatNumber(row.shippedCount + row.remainingCount)}`,
   },
   {
     key: "left",
     header: "남은 주문",
     width: 150,
     align: "right",
-    render: (row) => (row.totalCount - row.shippedCount).toLocaleString(),
+    render: (row) => formatNumber(row.remainingCount),
   },
 ];
 
+/** 공구별 발송 현황 — 줄을 누르면 그 공구의 주문을 전체 기간에서 연다 */
 function ShippingProgressSection() {
+  const navigate = useNavigate();
+  const { data, isError, isPending, refetch } = useGetGroupBuyShipping();
+  const { data: brands } = useGetOrderBrandOptions(true);
+
+  const openOrders = (row: GroupBuyShipping) => {
+    // 주문 목록의 공구 조건은 브랜드에 딸려 있는데 이 응답에는 브랜드 이름만 있다
+    const brand = brands?.find((item) => item.name === row.brandName);
+    if (!brand) return navigate(groupBuyPath(row.groupBuyId));
+    const search = new URLSearchParams({
+      tab: "ALL",
+      period: "ALL",
+      marketId: brand.id,
+      groupBuyId: String(row.groupBuyId),
+    });
+    navigate(`${ORDER_LIST_PATH}?${search}`);
+  };
   return (
     <section className="flex min-h-[180px] flex-1 flex-col border-t border-sz-n-200">
       <h2 className="flex h-[46px] shrink-0 items-center gap-2 border-b border-sz-n-200 px-5 text-[14px] font-semibold">
         공구별 발송 현황
-        {PROGRESS_SAMPLE && (
-          <span className="tabular-nums text-sz-n-600">
-            {PROGRESS_SAMPLE.length}
-          </span>
+        {data && (
+          <span className="tabular-nums text-sz-n-600">{data.length}</span>
         )}
       </h2>
       <PanelTable
         columns={PROGRESS_COLUMNS}
-        rows={PROGRESS_SAMPLE ?? []}
+        rows={data ?? []}
         rowKey={(row) => row.groupBuyId}
         selectedKey={null}
         opensDetail
-        onSelect={() => undefined}
-        placeholder={<PanelEmpty>준비 중입니다</PanelEmpty>}
+        onSelect={(groupBuyId) => {
+          const row = data?.find((item) => item.groupBuyId === groupBuyId);
+          if (row) openOrders(row);
+        }}
+        placeholder={
+          <ListPlaceholder
+            isError={isError}
+            isPending={isPending}
+            onRetry={refetch}
+            emptyTitle="보낼 주문이 남은 공구가 없습니다"
+          />
+        }
         scrollKey=""
       />
     </section>

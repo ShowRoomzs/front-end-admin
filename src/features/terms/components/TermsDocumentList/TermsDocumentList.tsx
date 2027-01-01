@@ -5,6 +5,7 @@ import type {
   TermsVersionHistoryItem,
 } from "@/features/terms/types/terms";
 import { dotDate } from "@/features/terms/utils/termsDate";
+import { activeVersions } from "@/features/terms/utils/termsVersion";
 import { cn } from "@/lib/utils";
 import { Fragment } from "react";
 
@@ -32,7 +33,7 @@ export default function TermsDocumentList(props: {
         const detail = row.item
           ? detailById.get(row.item.documentId)
           : undefined;
-        const isEmpty = !row.item || detail?.versions.length === 0;
+        const isEmpty = activeVersions(detail?.versions ?? []).length === 0;
         const isOn = row.id === selectedId;
         return (
           <Fragment key={row.id}>

@@ -1,5 +1,11 @@
 import { withholdingRateOf } from "@/common/utils/withholding";
-import { WITHDRAWN_BUSINESS_NOTE } from "@/features/memberShared/constants/withdrawalCopy";
+import {
+  count,
+  displayUrl,
+  eventDate,
+  eventMonthDay,
+  withdrawnBusinessNote,
+} from "@/features/memberShared/utils/format";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import {
   InfoArea,
@@ -9,7 +15,6 @@ import {
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import { BirthdayRow } from "@/features/influencerMember/components/BirthdayRow";
 import {
-  CHANGE_REQUEST_PATH,
   GENERAL_POST_PATH,
   GROUP_BUY_PATH,
 } from "@/features/influencerMember/constants/params";
@@ -21,12 +26,7 @@ import type {
   SettlementEvidenceType,
 } from "@/features/influencerMember/types";
 import { creatorName } from "@/features/influencerMember/utils/view";
-import {
-  count,
-  displayUrl,
-  eventDate,
-  eventMonthDay,
-} from "@/features/memberShared/utils/format";
+import { CHANGE_REQUEST_PATH } from "@/features/memberShared/utils/related";
 import { Link } from "react-router-dom";
 
 const PAY_METHOD: Record<SettlementEvidenceType, [string, string]> = {
@@ -63,7 +63,6 @@ function PayMethod({ business }: { business: AdminCreatorBusiness }) {
 
 function taxTypeNote(business: AdminCreatorBusiness) {
   if (business.taxTypeStatus === "PENDING") return "확인 전";
-  if (business.taxTypeStatus === "REJECTED") return "반려";
   return business.taxTypeVerifiedAt
     ? `${eventMonthDay(business.taxTypeVerifiedAt)} 홈택스 확인`
     : null;
@@ -131,7 +130,7 @@ export function InfluencerInfo(props: {
             사업자 · 정산 정보
           </h3>
           <p className="py-1 text-[13px] leading-5 text-sz-n-600">
-            {WITHDRAWN_BUSINESS_NOTE}
+            {withdrawnBusinessNote(detail.retention)}
           </p>
         </section>
         {showroom}

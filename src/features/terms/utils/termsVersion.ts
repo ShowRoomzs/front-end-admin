@@ -19,6 +19,10 @@ function compareVersions(a: string, b: string) {
   return 0;
 }
 
+/** 등록을 취소한 버전을 뺀 목록 — 취소한 버전은 없던 것으로 보되 번호는 다시 쓰지 못한다 */
+export const activeVersions = (versions: Array<TermsVersionHistoryItem>) =>
+  versions.filter(({ status }) => status !== "CANCELED");
+
 function highestVersion(versions: Array<TermsVersionHistoryItem>) {
   return versions.reduce<string | null>(
     (max, { versionNumber }) =>
@@ -56,12 +60,13 @@ export function earliestEffectiveDate(
   versions: Array<TermsVersionHistoryItem>,
   isUnfavorable: boolean
 ) {
-  if (versions.length === 0) return addDays(kstToday(), 1);
+  const active = activeVersions(versions);
+  if (active.length === 0) return addDays(kstToday(), 1);
   const byNotice = addDays(
     kstToday(),
     isUnfavorable ? TERMS_UNFAVORABLE_NOTICE_DAYS : TERMS_NOTICE_DAYS
   );
-  const latest = versions
+  const latest = active
     .map((version) => version.effectiveDate)
     .sort()
     .at(-1)!;

@@ -1,4 +1,3 @@
-import { parseServerDateTime } from "@/common/utils/formatDate";
 import { issueLabel } from "@/features/order/constants/labels";
 import type {
   AdminOrderActiveClaim,
@@ -29,22 +28,14 @@ export function orderSteps(group: AdminOrderGroupDetail) {
   return { steps, current: STEP_INDEX[group.status] ?? 0 };
 }
 
-/** 응답 기한이 지난 취소 요청 — 운영자가 대신 승인할 수 있다 */
-export function isCancelRequestOverdue(group: AdminOrderGroupDetail) {
-  return (
-    !!group.cancelRequest &&
-    parseServerDateTime(group.cancelRequest.respondDueAt).isBefore(new Date())
-  );
-}
-
 export type OrderTaskKind = "SHIPMENT" | "CANCEL_REQUEST";
 
-/** 이 하위주문에서 운영자가 대신 할 일 */
+/** 이 하위주문에서 운영자가 대신 할 일 — 소비자가 고른 환불의 기한은 상세에 없어 처리할 일에서 본다 */
 export function groupTaskKind(
   group: AdminOrderGroupDetail
 ): OrderTaskKind | null {
   if (group.actions.canRegisterShipment) return "SHIPMENT";
-  return isCancelRequestOverdue(group) ? "CANCEL_REQUEST" : null;
+  return group.actions.canApproveCancelRequest ? "CANCEL_REQUEST" : null;
 }
 
 const claimText = (claim: AdminOrderActiveClaim) =>
@@ -63,7 +54,7 @@ export function nowTitle(group: AdminOrderGroupDetail): string {
     return isRefunded ? "취소 · 환불 완료" : "취소 완료";
   }
   if (group.cancelRequest) {
-    return isCancelRequestOverdue(group)
+    return group.cancelRequest.respondOverdue
       ? "브랜드 취소 응답 없음"
       : "브랜드 취소 응답 대기";
   }
@@ -98,16 +89,6 @@ export function nowTitle(group: AdminOrderGroupDetail): string {
 /** 상품 합계 — 취소 · 반품된 상품도 산 만큼 센다 */
 export const itemsAmount = (group: AdminOrderGroupDetail) =>
   group.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-/** 배송비 — 서버가 따로 주지 않아 브랜드가 한 곳인 주문만 결제 금액에서 상품 합계를 뺀다 */
-export function deliveryFeeOf(
-  detail: AdminOrderDetail,
-  group: AdminOrderGroupDetail
-) {
-  if (detail.groups.length > 1 || !detail.payment) return null;
-  const fee = detail.payment.amount - itemsAmount(group);
-  return fee >= 0 ? fee : null;
-}
 
 /** 하위주문 전체를 취소할 때 PG가 돌려줄 돈 — 확실하지 않으면(브랜드 2곳 이상) null */
 export function cancelRefundAmount(detail: AdminOrderDetail) {

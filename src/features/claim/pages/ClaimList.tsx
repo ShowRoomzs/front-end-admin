@@ -16,11 +16,10 @@ import {
   claimColumns,
 } from "@/features/claim/components/list/claimColumns";
 import {
-  CLAIM_ISSUE_KIND,
   CLAIM_LIST_DEFAULTS,
+  CLAIM_OVERDUE_LABEL,
   CLAIM_PERIODS,
   CLAIM_REASON_OPTIONS,
-  CLAIM_SORT_OPTIONS,
   CLAIM_TAB_LABEL,
   CLAIM_TABS,
   CLAIM_TYPE_OPTIONS,
@@ -35,8 +34,13 @@ import {
   useClaimTasks,
   useOverdueClaims,
 } from "@/features/claim/hooks/useClaimTasks";
-import type { ClaimListItem, ClaimListTab } from "@/features/claim/types";
+import type {
+  ClaimListItem,
+  ClaimListTab,
+  ClaimTask,
+} from "@/features/claim/types";
 import {
+  claimSortOptions,
   hasPeriod,
   resolveClaimParams,
   toClaimQuery,
@@ -54,16 +58,11 @@ import {
   SearchEmpty,
 } from "@/features/order/components/shared/ListPlaceholder";
 import { useGetOrderBrandOptions } from "@/features/order/hooks/useOrderQueries";
-import { useClaimIssues } from "@/features/order/hooks/useOrderTasks";
 import { useEffect } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 const NO_ROWS: Array<ClaimListItem> = [];
-const OVERDUE_OPTIONS = {
-  COLLECTING: "회수 기록 없음",
-  INSPECTION: "검수 기한 지남",
-  RESHIP: "재발송 기한 지남",
-};
+const NO_TASKS: Array<ClaimTask> = [];
 
 /** 반품·교환(시안 06b rev.17) — 처리할 일부터 보이고, 줄을 누르면 상세로 간다 */
 export default function ClaimList() {
@@ -75,43 +74,32 @@ export default function ClaimList() {
   const navigate = useNavigate();
   const { search } = useLocation();
 
-  const { tasks, ...taskQuery } = useClaimTasks();
+  const taskQuery = useClaimTasks();
+  const tasks = taskQuery.data ?? NO_TASKS;
   const counts = useClaimCounts(state);
-  const issueTab =
-    !isSearching && tab in CLAIM_ISSUE_KIND
-      ? (tab as keyof typeof CLAIM_ISSUE_KIND)
-      : null;
-  const issues = useClaimIssues(
-    issueTab ? CLAIM_ISSUE_KIND[issueTab] : undefined
-  );
-  // 어떤 건이 늦었는지 서버가 주지 않으면 이 조건을 두지 않는다
-  const hasOverdueFilter = issueTab !== null && issues.data !== null;
-  const isOverdueOnly = state.overdue && hasOverdueFilter;
+  const overdueLabel = isSearching ? undefined : CLAIM_OVERDUE_LABEL[tab];
+  const isOverdueOnly = state.overdue && !isSearching;
+  const query = toClaimQuery(state, tab === "TASK" ? "ALL" : tab);
   const list = useGetClaimList(
-    toClaimQuery(state, tab === "TASK" ? "ALL" : tab),
+    query,
     !isTask && !isSearching && !isOverdueOnly
   );
   const found = useGetClaimSearch(keyword, page, size);
   const active = isSearching ? found : list;
-  const stage = useOverdueClaims(
-    toClaimQuery(state, issueTab ?? "INSPECTION"),
-    isOverdueOnly
-  );
+  const overdue = useOverdueClaims(query, isOverdueOnly);
   const { data: brands } = useGetOrderBrandOptions(!isTask);
   const consumer = useConsumerDetail(
     state.userId ? Number(state.userId) : null
   );
 
-  const overdueRows = (stage.data ?? NO_ROWS).filter(({ claim }) =>
-    issues.data?.has(claim.claimId)
-  );
+  const overdueRows = overdue.data ?? NO_ROWS;
   const shown = isOverdueOnly
     ? {
         rows: overdueRows.slice((page - 1) * size, page * size),
         totalPages: Math.ceil(overdueRows.length / size),
-        isError: stage.isError || issues.isError,
-        isPending: stage.isPending || issues.isPending,
-        refetch: () => Promise.all([stage.refetch(), issues.refetch()]),
+        isError: overdue.isError,
+        isPending: overdue.isPending,
+        refetch: overdue.refetch,
       }
     : {
         rows: active.data?.content ?? NO_ROWS,
@@ -163,22 +151,13 @@ export default function ClaimList() {
             tabs={CLAIM_TABS.map((value) => ({
               value,
               label: CLAIM_TAB_LABEL[value],
-              count:
-                value === "TASK"
-                  ? taskQuery.isPending || taskQuery.isError
-                    ? undefined
-                    : tasks.length
-                  : counts[value],
-              isUrgent:
-                value === "TASK" &&
-                tasks.some(
-                  ({ dueAt }) => dueAt && new Date(dueAt) < new Date()
-                ),
+              count: value === "TASK" ? taskQuery.data?.length : counts[value],
+              isUrgent: value === "TASK" && tasks.some((task) => task.overdue),
             }))}
             // 검색 결과는 어느 칸에도 속하지 않는다
             value={isSearching ? ("" as ClaimListTab) : tab}
             onChange={(value) =>
-              setParams({ tab: value, keyword: "", overdue: "" })
+              setParams({ tab: value, keyword: "", overdue: "", sort: "" })
             }
           >
             {(isTask ? tasks.length > 0 : !isBlank) && (
@@ -188,7 +167,7 @@ export default function ClaimList() {
                   <PanelSelect
                     ariaLabel="정렬"
                     value={state.sort}
-                    options={CLAIM_SORT_OPTIONS}
+                    options={claimSortOptions(tab)}
                     onChange={(sort) => setParams({ sort, tab })}
                   />
                 )}
@@ -269,13 +248,13 @@ export default function ClaimList() {
                     options={CLAIM_REASON_OPTIONS}
                     onChange={(reason) => setParams({ reason, tab })}
                   />
-                  {hasOverdueFilter && (
+                  {overdueLabel && (
                     <FilterSelect
                       ariaLabel="기한"
                       value={isOverdueOnly ? "true" : ""}
                       options={[
                         { value: "", label: "기한 전체" },
-                        { value: "true", label: OVERDUE_OPTIONS[issueTab] },
+                        { value: "true", label: overdueLabel },
                       ]}
                       onChange={(overdue) => setParams({ overdue, tab })}
                     />
@@ -291,7 +270,7 @@ export default function ClaimList() {
                 </FilterRow>
               )}
               <PanelTable
-                columns={claimColumns(state, issues.data)}
+                columns={claimColumns(state)}
                 rows={shown.isError ? NO_ROWS : rows}
                 rowKey={(item) => item.claim.claimId}
                 selectedKey={null}

@@ -31,7 +31,9 @@ function useSettle() {
     queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.LIST] });
     queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.SUMMARY] });
     queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.TASKS] });
-    queryClient.invalidateQueries({ queryKey: [ORDER_QUERY_KEYS.ISSUES] });
+    queryClient.invalidateQueries({
+      queryKey: [ORDER_QUERY_KEYS.SHIPPING_PROGRESS],
+    });
   };
 }
 

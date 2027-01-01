@@ -3,6 +3,7 @@ import type {
   ConsumerProvider,
   ConsumerStatus,
 } from "@/features/consumer/types/consumer";
+import type { AdminMemberTodo } from "@/features/memberShared/types";
 
 /*
   13 소비자 상세 — 백엔드 origin/main `AdminUserDto`(UserAdminController)와 1:1.
@@ -46,22 +47,14 @@ export type UserAdminEventType =
 
 export type UserAdminActorType = "ADMIN" | "CONSUMER" | "SYSTEM";
 
-/** 처리 이력 · 진행 중 칩의 톤 — 서버가 대문자 문자열로 내린다 */
+/** 처리 이력의 톤 — 서버가 대문자 문자열로 내린다 */
 export type ServerTone = "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER";
 
 /** `NotificationToggle` — C15 알림 설정의 광고성 토글 4개(화면 순서) */
 export type NotificationToggle =
   "FOLLOW_GROUP_BUY" | "FOLLOW_POST" | "GROUP_BUY_ENDING" | "BENEFIT";
 
-/** `UserPendingChip` — 레일 「진행 중」 칩 5종(1건 이상만 내려온다) */
-export type UserPendingChipKey =
-  | "OPEN_INQUIRY"
-  | "SHIPPING"
-  | "CANCEL_REQUESTED"
-  | "RETURN_EXCHANGE"
-  | "REFUND_FAILED";
-
-/** `PendingChipLink.target` — 칩이 가리키는 어드민 목록 */
+/** 이 화면이 여는 어드민 목록 */
 export type PendingChipTarget =
   "INQUIRIES" | "PRODUCT_INQUIRIES" | "ORDERS" | "CLAIMS" | "REFUNDS";
 
@@ -328,50 +321,25 @@ export interface ConsumerRecentInquiry {
 /** `AdminUserRecentInquiries` — 최근 3건 + 두 문의 합 */
 export interface ConsumerRecentInquiries {
   total: number;
+  oneToOneCount: number;
+  productCount: number;
   content: Array<ConsumerRecentInquiry>;
 }
 
-// ── 배송지 ──────────────────────────────────────────────────────
-
-/** `AdminUserAddress` — 마스킹 중 시 · 군 · 구까지 · 상세 · 우편번호 null */
-export interface ConsumerAddress {
-  addressId: number;
-  defaultAddress: boolean;
-  address: string;
-  detailAddress: string | null;
-  zipCode: string | null;
-  recipientName: string;
-  phoneNumber: string;
-  /** 최근 사용 주문일 — 주문에 배송지 id가 없어 항상 null(보류) */
-  lastUsedOrderAt: string | null;
-}
-
-/** `AdminUserAddresses` — 탈퇴는 destroyed = true · 빈 배열 */
-export interface ConsumerAddresses {
-  destroyed: boolean;
-  total: number;
-  content: Array<ConsumerAddress>;
+/** `AdminUserDto.RecentClaim` — 반품·교환 최근 5건 */
+export interface ConsumerRecentClaim {
+  claimId: number;
+  orderId: number;
+  productName: string;
+  type: "RETURN" | "EXCHANGE";
+  typeLabel: string;
+  reasonLabel: string | null;
+  status: string;
+  statusLabel: string;
+  requestedAt: string;
 }
 
 // ── 레일 ───────────────────────────────────────────────────────
-
-export interface ConsumerPendingChipLink {
-  target: PendingChipTarget;
-  /** 그 목록 API에 그대로 붙일 쿼리(탭 · 상태 · userId) — 값은 문자열 */
-  query: Record<string, string>;
-  count: number;
-}
-
-/** `AdminUserPendingChip` */
-export interface ConsumerPendingChip {
-  key: UserPendingChipKey;
-  label: string;
-  /** 열린 문의만 WARNING · 나머지 NEUTRAL */
-  tone: ServerTone;
-  count: number;
-  target: PendingChipTarget;
-  links: Array<ConsumerPendingChipLink>;
-}
 
 export interface ConsumerPastSanction {
   sanctionId: number;
@@ -465,8 +433,6 @@ export interface ConsumerDetail {
   /** @deprecated identity.birthday와 같은 값(마스킹) — identity를 쓴다 */
   birthday: string | null;
   gender: string | null;
-  /** 기본 배송지 시 · 군 · 구 — addresses가 대신한다 */
-  defaultAddress: string | null;
   /** 가입일(UTC 이벤트) */
   createdAt: string;
   /** 탈퇴는 파기라 null */
@@ -493,9 +459,9 @@ export interface ConsumerDetail {
   inquiryCount: number | null;
   recentOrders: ConsumerRecentOrders;
   recentInquiries: ConsumerRecentInquiries;
-  addresses: ConsumerAddresses;
-  /** 1건 이상만 — 빈 배열이면 「진행 중인 건 없음」 */
-  pendingChips: Array<ConsumerPendingChip>;
+  recentClaims: { orderCount: number; content: Array<ConsumerRecentClaim> };
+  /** 할 일 — 1건 이상인 것만 */
+  todos: Array<AdminMemberTodo>;
   judgement: ConsumerJudgement;
 }
 
@@ -505,13 +471,12 @@ export interface ConsumerDetail {
 export type ConsumerTermsType =
   | "TERMS_OF_SERVICE"
   | "PRIVACY_POLICY"
-  /** 다음 서버부터 마케팅과 따로 온다(AF-53) */
   | "ADVERTISING_CONSENT"
   | "MARKETING_CONSENT";
 
 /**
- * `AdminUserDto.ConsentRow` — GET /v1/admin/users/{userId}/consents(백엔드 58 5-29) 한 줄. 지금 서버는 3행
- * (이용 약관 · 개인정보 · 마케팅), 다음 서버는 광고성을 더해 4행 고정. 동의 기록에 버전 열이 없어 버전은 「동의 시각에 시행 중이던 버전」으로 서버가 파생한다.
+ * `AdminUserDto.ConsentRow` — GET /v1/admin/users/{userId}/consents(백엔드 58 5-29) 한 줄. 이용 약관 ·
+ * 개인정보 · 광고성 · 마케팅 4행 고정. 동의 기록에 버전 열이 없어 버전은 「동의 시각에 시행 중이던 버전」으로 서버가 파생한다.
  */
 export interface ConsumerTermsAgreement {
   termsType: ConsumerTermsType | string;

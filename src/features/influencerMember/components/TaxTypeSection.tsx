@@ -1,11 +1,9 @@
 import {
   ActionDialog,
-  DialogBox,
   DialogHint,
-  DialogLabel,
-  DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
+import { DueText } from "@/common/components/Panel/DueText";
 import {
   KvList,
   KvRow,
@@ -14,7 +12,6 @@ import {
 import {
   PANEL_BTN,
   PANEL_BTN_PRIMARY,
-  TEXT_FAINT,
 } from "@/common/components/Panel/panelStyle";
 import { NowTitle, QuoteBox } from "@/common/components/Panel/StatusBlocks";
 import { DS_FOCUS } from "@/common/constants/dsStyle";
@@ -31,13 +28,8 @@ import type {
   AdminCreatorDetail,
   CreatorTaxType,
 } from "@/features/influencerMember/types";
-import {
-  canChangeTaxType,
-  creatorName,
-} from "@/features/influencerMember/utils/view";
+import { creatorName } from "@/features/influencerMember/utils/view";
 import { Sub } from "@/features/memberShared/components/panel/MemberSections";
-import { REASON_DETAIL_MAX_LENGTH } from "@/features/memberShared/constants/params";
-import { withSubjectParticle } from "@/features/thread/utils/format";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -80,54 +72,6 @@ function TaxTypeChangeModal(props: {
   );
 }
 
-/** 운영팀이 유형을 바꾸는 API가 없는 지금 서버 — 반려로 알리고 인플루언서가 다시 고른다 */
-function TaxTypeMismatchModal(props: {
-  name: string;
-  chosen: string;
-  found: string;
-  isSubmitting: boolean;
-  onClose: () => void;
-  onSubmit: (note: string) => void;
-}) {
-  const { name, chosen, found, isSubmitting, onClose, onSubmit } = props;
-  const [note, setNote] = useState(
-    `홈택스에서 조회한 과세유형은 「${found}」입니다. 기본정보에서 과세유형을 다시 골라 주세요.`
-  );
-  const trimmed = note.trim();
-
-  return (
-    <ActionDialog
-      title="과세유형 반려"
-      confirmLabel="과세유형 반려"
-      isDanger
-      canConfirm={trimmed !== ""}
-      isSubmitting={isSubmitting}
-      onClose={onClose}
-      onConfirm={() => onSubmit(trimmed)}
-    >
-      <p>{withSubjectParticle(name)} 고른 유형과 조회한 유형이 다릅니다.</p>
-      <DialogBox>
-        고른 유형 {chosen}
-        <br />
-        조회한 유형 {found}
-      </DialogBox>
-      <DialogLabel htmlFor="tax-type-note" required>
-        반려 사유
-      </DialogLabel>
-      <DialogTextarea
-        id="tax-type-note"
-        maxLength={REASON_DETAIL_MAX_LENGTH}
-        value={note}
-        onChange={setNote}
-      />
-      <DialogBox>
-        운영팀이 유형을 바로 바꾸는 기능은 준비 중입니다. 반려하면 사유가
-        인플루언서 알림으로 전달되고, 인플루언서가 과세유형을 다시 고릅니다.
-      </DialogBox>
-    </ActionDialog>
-  );
-}
-
 /** [확인 완료] — 고른 유형과 같으면 바로 끝나고, 다르면 창이 뜬다 */
 export function TaxTypeConfirm(props: {
   detail: AdminCreatorDetail;
@@ -135,12 +79,9 @@ export function TaxTypeConfirm(props: {
 }) {
   const { detail, found } = props;
   const { taxType } = detail.business;
-  const { verifyTaxType, rejectTaxType } = useInfluencerMemberActions(
-    detail.creatorId
-  );
+  const { verifyTaxType } = useInfluencerMemberActions(detail.creatorId);
   const [isMismatchOpen, setIsMismatchOpen] = useState(false);
   const name = creatorName(detail);
-  const canChange = canChangeTaxType(detail);
 
   // 처리되면 이 버튼이 먼저 사라져 `mutate`의 콜백은 불리지 않는다 — 끝나기를 기다렸다가 알린다
   const handleConfirm = async () => {
@@ -166,16 +107,6 @@ export function TaxTypeConfirm(props: {
       // 이유는 공용 알림이 띄우고 창은 그대로 둔다
     }
   };
-  const handleReject = async (note: string) => {
-    try {
-      await rejectTaxType.mutateAsync(note);
-      toast.success(`${name}의 과세유형을 반려했습니다.`);
-      setIsMismatchOpen(false);
-    } catch {
-      // 이유는 공용 알림이 띄우고 창은 그대로 둔다
-    }
-  };
-
   return (
     <>
       <button
@@ -186,7 +117,7 @@ export function TaxTypeConfirm(props: {
       >
         확인 완료
       </button>
-      {isMismatchOpen && found && canChange && (
+      {isMismatchOpen && found && (
         <TaxTypeChangeModal
           name={name}
           chosen={taxType}
@@ -194,16 +125,6 @@ export function TaxTypeConfirm(props: {
           isSubmitting={verifyTaxType.isPending}
           onClose={() => setIsMismatchOpen(false)}
           onSubmit={handleChange}
-        />
-      )}
-      {isMismatchOpen && found && !canChange && (
-        <TaxTypeMismatchModal
-          name={name}
-          chosen={taxType ? TAX_TYPE_LABELS[taxType] : "—"}
-          found={TAX_TYPE_LABELS[found]}
-          isSubmitting={rejectTaxType.isPending}
-          onClose={() => setIsMismatchOpen(false)}
-          onSubmit={handleReject}
         />
       )}
     </>
@@ -220,6 +141,9 @@ export function TaxTypeSection(props: {
 }) {
   const { detail, found, onChange, confirm } = props;
   const { businessRegistrationNumber: number, taxType } = detail.business;
+  const due = detail.rail.todos.find(
+    ({ key }) => key === "TAX_TYPE_CHECK"
+  )?.dueAt;
 
   return (
     <PanelSection title={confirm ? "과세유형 확인" : "지금"}>
@@ -232,10 +156,12 @@ export function TaxTypeSection(props: {
         <KvRow label="고른 유형">
           {taxType ? TAX_TYPE_LABELS[taxType] : "—"}
         </KvRow>
-        <KvRow label="기한">
-          <span className={TEXT_FAINT}>준비 중</span>
-          <Sub>첫 공구 종료일</Sub>
-        </KvRow>
+        {due && (
+          <KvRow label="기한">
+            <DueText dueAt={due} isFull />
+            <Sub>첫 공구 종료일</Sub>
+          </KvRow>
+        )}
       </KvList>
       <label className="mt-3 block text-[12px] leading-5 text-sz-n-700">
         홈택스에서 조회한 유형

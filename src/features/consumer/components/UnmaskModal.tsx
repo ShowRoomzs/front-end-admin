@@ -5,10 +5,12 @@ import {
 import { useConsumerReasonOptions } from "@/features/consumer/hooks/useConsumerDetail";
 import type { UserPrivacyAccessReason } from "@/features/consumer/types/consumerDetail";
 import { ReasonSelect } from "@/features/memberShared/components/panel/MemberActionModals";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 /** 가린 정보 보기(시안 13 M2) — 사유를 골라야 [보기]가 눌린다 */
 export function UnmaskModal(props: {
+  /** 누구의 무엇을 여는지 — 비우면 소비자의 본인확인 정보 */
+  lead?: ReactNode;
   nickname: string;
   /** 이름은 더 가리지 않기로 했다(AF-2). 서버가 아직 가려서 주는 동안만 적는다 */
   isNameMasked: boolean;
@@ -19,6 +21,7 @@ export function UnmaskModal(props: {
   onSubmit: (reason: UserPrivacyAccessReason) => Promise<void>;
 }) {
   const {
+    lead,
     nickname,
     isNameMasked,
     defaultReason,
@@ -48,8 +51,12 @@ export function UnmaskModal(props: {
       onConfirm={handleSubmit}
     >
       <p>
-        <b>{nickname}</b>의 {isNameMasked && "이름 · "}휴대폰 · 생년월일을
-        엽니다.
+        {lead ?? (
+          <>
+            <b>{nickname}</b>의 {isNameMasked && "이름 · "}휴대폰 · 생년월일을
+            엽니다.
+          </>
+        )}
       </p>
       <ReasonSelect
         label="열람 사유"

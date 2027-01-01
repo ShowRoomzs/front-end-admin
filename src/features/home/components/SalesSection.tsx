@@ -1,6 +1,9 @@
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import { HOME_CARD, TODAY_METRICS } from "@/features/home/constants/labels";
-import type { AdminHomeMetricsToday, HomeSales } from "@/features/home/types";
+import type {
+  AdminHomeMetricsToday,
+  HomePaidSales,
+} from "@/features/home/types";
 import {
   axisText,
   chartStep,
@@ -11,7 +14,7 @@ import { cn } from "@/lib/utils";
 import dayjs from "dayjs";
 
 /** 최근 14일 하루 거래액(시안 `.bars`) — 오늘 막대는 지금까지의 값이라 연하게 */
-function DailyBars(props: { days: HomeSales["days"]; asOf: string }) {
+function DailyBars(props: { days: HomePaidSales["days"]; asOf: string }) {
   const { days, asOf } = props;
   const step = chartStep(Math.max(...days.map((day) => day.amount)));
   const top = step * 3;
@@ -83,12 +86,9 @@ function DailyBars(props: { days: HomeSales["days"]; asOf: string }) {
 }
 
 /** 오늘 숫자 4개 — 어제 같은 시각과 나란히, 증감 색은 쓰지 않는다 */
-function TodayNumbers(props: {
-  metrics: AdminHomeMetricsToday;
-  className: string;
-}) {
+function TodayNumbers(props: { metrics: AdminHomeMetricsToday }) {
   return (
-    <dl className={cn("grid border-sz-n-200", props.className)}>
+    <dl className="grid grid-cols-1 border-l border-sz-n-200 [&>div:not(:first-child)]:border-t">
       {TODAY_METRICS.map(({ key, label, unit }) => {
         const item = props.metrics.items.find((metric) => metric.key === key);
         return (
@@ -120,26 +120,12 @@ function TodayNumbers(props: {
   );
 }
 
-/** 거래액과 오늘 숫자(시안 `.c1`). 거래액이 없으면(AI-20) 오늘 숫자만 두 줄로 펼친다 */
+/** 거래액과 오늘 숫자(시안 `.c1`) */
 export function SalesSection(props: {
-  sales: HomeSales | null;
+  sales: HomePaidSales;
   metrics: AdminHomeMetricsToday;
 }) {
   const { sales, metrics } = props;
-  if (!sales) {
-    return (
-      <div className={cn(HOME_CARD, "mb-5")}>
-        <TodayNumbers
-          metrics={metrics}
-          className="auto-rows-[57px] grid-cols-2 [&>div:nth-child(even)]:border-l [&>div:nth-child(n+3)]:border-t"
-        />
-        <p className="border-t border-sz-n-200 px-5 py-3 text-[12px] text-sz-n-600">
-          이번 달 거래액과 최근 14일 그래프는 준비 중입니다.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className={cn(HOME_CARD, "mb-5 grid grid-cols-[minmax(0,1fr)_340px]")}>
       <div className="px-5 pt-3.5 pb-2.5">
@@ -147,7 +133,7 @@ export function SalesSection(props: {
           <div>
             <p>{parseServerDateTime(metrics.asOf).format("M월")} 결제 거래액</p>
             <strong className="text-[26px] leading-[1.25] font-semibold tracking-[-0.02em] tabular-nums text-sz-n-900">
-              {formatNumber(sales.monthTotal)}
+              {formatNumber(sales.monthAmount)}
               <small className="ml-0.5 text-[14px] font-medium">원</small>
             </strong>
           </div>
@@ -155,10 +141,7 @@ export function SalesSection(props: {
         </div>
         <DailyBars days={sales.days} asOf={metrics.asOf} />
       </div>
-      <TodayNumbers
-        metrics={metrics}
-        className="grid-cols-1 border-l [&>div:not(:first-child)]:border-t"
-      />
+      <TodayNumbers metrics={metrics} />
     </div>
   );
 }

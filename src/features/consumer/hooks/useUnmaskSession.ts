@@ -9,7 +9,7 @@ import type {
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** 연 실값(이름 · 휴대폰 · 생년월일 · 배송지)을 지운 상세 — 가린 값은 서버에서 다시 받는다 */
+/** 연 실값(이름 · 휴대폰 · 생년월일)을 지운 상세 — 가린 값은 서버에서 다시 받는다 */
 function withoutPrivacy(detail: ConsumerDetail): ConsumerDetail {
   return {
     ...detail,
@@ -23,7 +23,6 @@ function withoutPrivacy(detail: ConsumerDetail): ConsumerDetail {
       phone: null,
     },
     unmask: { ...detail.unmask, unmasked: false },
-    addresses: { ...detail.addresses, content: [] },
   };
 }
 

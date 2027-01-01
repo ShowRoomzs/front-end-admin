@@ -14,7 +14,6 @@ import {
 import { claimDetailPath } from "@/features/claim/constants/params";
 import type { ClaimDetail, ClaimFreightRow } from "@/features/claim/types";
 import { claimTaskKind, refundRows } from "@/features/claim/utils/view";
-import type { InquiryDetail } from "@/features/inquiry/types/inquiry";
 import {
   AmountTable,
   DealHeading,
@@ -176,10 +175,9 @@ export function ClaimMain(props: {
   detail: ClaimDetail;
   /** 브랜드 · 공구 · 소비자 링크에 쓰는 주문 상세 */
   order: AdminOrderDetail | undefined;
-  inquiry: InquiryDetail | undefined;
   verdict: Verdict | null;
 }) {
-  const { detail, order, inquiry, verdict } = props;
+  const { detail, order, verdict } = props;
   const { claim, dispute } = detail;
   const { rejection } = claim;
   const row = claim.summary;
@@ -291,7 +289,7 @@ export function ClaimMain(props: {
                   <KvRow label="처음 낸 사유">{row.reasonLabel}</KvRow>
                   <KvRow label="1:1 문의">
                     <PanelLink to={inquiryPath(dispute.inquiryId)}>
-                      {inquiry?.inquiryNumber ?? `#${dispute.inquiryId}`}
+                      문의 보기
                     </PanelLink>
                     {dispute.answered && (
                       <Note>답변 {formatEventTime(dispute.answeredAt)}</Note>

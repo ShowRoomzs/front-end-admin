@@ -1,4 +1,11 @@
 import { todayInKst } from "@/common/utils/dueText";
+import type {
+  AdminMetrics,
+  MetricsPeriod,
+  MetricsPeriodParams,
+  MetricsPeriodType,
+} from "@/features/metrics/types";
+import { compareLabel } from "@/features/metrics/utils/figures";
 
 /*
   기간 계산 — 모두 한국 날짜(하루 = 1인 정수)로 한다.
@@ -16,7 +23,7 @@ export const PERIOD_UNITS: Array<{ value: PeriodUnit; label: string }> = [
   { value: "c", label: "직접 선택" },
 ];
 
-export const MAX_CUSTOM_DAYS = 366;
+export const MAX_CUSTOM_DAYS = 365;
 
 const DAY_MS = 86_400_000;
 export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -116,82 +123,76 @@ export function getCustomPeriod(from: number, to: number): Period {
   };
 }
 
-export interface PreviousPeriod {
-  start: number;
-  /** 견주는 마지막 날 — 진행 중이면 같은 날짜까지 */
-  lastDay: number;
-  name: string;
-  /** 앞 기간 전체와 견주는지(다 지난 기간) */
-  isWhole: boolean;
-}
-
-/** 언제나 바로 앞 기간. 진행 중인 기간은 앞 기간의 같은 날짜까지 */
-export function getPrevious(period: Period): PreviousPeriod {
-  const length = period.lastDay - period.start;
-  if (period.unit === "c") {
-    return {
-      start: period.start - length - 1,
-      lastDay: period.start - 1,
-      name: `앞 ${length + 1}일`,
-      isWhole: true,
-    };
-  }
-  const before = getPeriod(period.unit, period.start - 1, period.start - 1);
-  const date = dateOf(before.start);
-  const name = {
-    w: "앞 주",
-    m: `${date.getUTCMonth() + 1}월`,
-    q: `${Math.floor(date.getUTCMonth() / 3) + 1}분기`,
-    y: `${date.getUTCFullYear()}년`,
-  }[period.unit];
-  const isWhole = period.lastDay === period.end;
-  return {
-    start: before.start,
-    lastDay: isWhole ? before.end : Math.min(before.end, before.start + length),
-    name,
-    isWhole,
-  };
-}
-
-/** 「8월 같은 기간」 · 「앞 주 같은 요일까지」 · 「앞 27일」 */
-export function previousLabel(unit: PeriodUnit, previous: PreviousPeriod) {
-  if (previous.isWhole) return previous.name;
-  return `${previous.name}${unit === "w" ? " 같은 요일까지" : " 같은 기간"}`;
-}
-
-/** 제목 줄의 작은 글자 */
-export function periodNote(period: Period, previous: PreviousPeriod | null) {
-  const range = `${formatMd(period.start)} ~ ${formatMd(period.lastDay)}`;
+/** 제목 줄의 작은 글자 — 센 날짜와 견주는 기간 */
+export function periodNote(
+  period: Period,
+  { period: counted, serviceOpenDate }: AdminMetrics,
+  compare: MetricsPeriod | null
+) {
+  const start = Math.max(
+    period.start,
+    parseDay(serviceOpenDate) ?? period.start
+  );
+  const isWeek = period.unit === "w";
   const parts: Array<string> = [];
-  if (period.unit !== "c" && period.lastDay < period.end) parts.push(range);
-  if (previous) {
-    const particle = period.unit === "w" && !previous.isWhole ? "와" : "과";
+  if (period.unit !== "c" && (counted.partial || start > period.start)) {
+    parts.push(`${formatMd(start)} ~ ${formatMd(period.lastDay)}`);
+  }
+  if (compare) {
+    const [from, to] = [compare.from, compare.to].map((day) =>
+      day.slice(5).replace("-", ".")
+    );
+    const particle = isWeek && compare.partial ? "와" : "과";
     parts.push(
-      `${previousLabel(period.unit, previous)}(${formatMd(previous.start)} ~ ${formatMd(previous.lastDay)})${particle} 비교`
+      `${compareLabel(isWeek, compare)}(${from} ~ ${to})${particle} 비교`
     );
   }
   return parts.join(" · ");
 }
 
-/**
- * 고를 수 있는 가장 앞 날. 서비스를 연 날을 서버가 알려 주지 않아(AI-39) 지난해 1월 1일로 둔다.
- */
-export function getFirstDay(yesterday: number) {
-  return dayOf(dateOf(yesterday).getUTCFullYear() - 1, 0, 1);
+/** 고를 수 있는 가장 앞 날 — 서비스를 연 날을 모르면 지난해 1월 1일 */
+export function getFirstDay(
+  yesterday: number,
+  serviceOpenDate?: string | null
+) {
+  return (
+    parseDay(serviceOpenDate) ??
+    dayOf(dateOf(yesterday).getUTCFullYear() - 1, 0, 1)
+  );
 }
 
 /** 기간 이름을 누르면 나오는 목록 — 최근 것부터 */
 export function listPeriods(
   unit: Exclude<PeriodUnit, "c">,
-  yesterday: number
+  yesterday: number,
+  firstDay: number
 ): Array<Period> {
-  const first = getFirstDay(yesterday);
   const periods: Array<Period> = [];
   let day = yesterday;
-  while (day >= first) {
+  while (day >= firstDay) {
     const period = getPeriod(unit, day, yesterday);
     periods.push(period);
     day = period.start - 1;
   }
   return periods;
+}
+
+const PERIOD_TYPES: Record<Exclude<PeriodUnit, "c">, MetricsPeriodType> = {
+  w: "WEEK",
+  m: "MONTH",
+  q: "QUARTER",
+  y: "YEAR",
+};
+
+export function toPeriodParams(period: Period): MetricsPeriodParams {
+  return period.unit === "c"
+    ? {
+        periodType: "CUSTOM",
+        from: formatIso(period.start),
+        to: formatIso(period.end),
+      }
+    : {
+        periodType: PERIOD_TYPES[period.unit],
+        date: formatIso(period.lastDay),
+      };
 }

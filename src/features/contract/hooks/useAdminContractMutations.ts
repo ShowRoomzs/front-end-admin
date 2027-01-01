@@ -24,9 +24,6 @@ function useInvalidate() {
     queryClient.invalidateQueries({
       queryKey: [ADMIN_CONTRACT_QUERY_KEYS.LIST],
     });
-    queryClient.invalidateQueries({
-      queryKey: [ADMIN_CONTRACT_QUERY_KEYS.SUMMARY],
-    });
   };
 }
 

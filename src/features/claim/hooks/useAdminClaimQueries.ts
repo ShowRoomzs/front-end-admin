@@ -25,15 +25,6 @@ export function useGetClaimSearch(keyword: string, page: number, size: number) {
   });
 }
 
-/** 단계별 건수 · 이의 건수(왼쪽 메뉴 숫자) */
-export function useGetClaimSummary() {
-  return useQuery({
-    queryKey: [ADMIN_CLAIM_QUERY_KEYS.SUMMARY],
-    queryFn: adminClaimService.getSummary,
-    staleTime: 10_000,
-  });
-}
-
 const SERVER_TABS: Array<ClaimTab> = [
   "COLLECT_WAIT",
   "COLLECTING",
@@ -44,16 +35,29 @@ const SERVER_TABS: Array<ClaimTab> = [
   "ALL",
 ];
 
-/** 칸마다의 건수 — 요약은 조건을 받지 않아, 조건이나 신청일이 걸린 칸은 목록에서 건수만 읽는다 */
+/**
+ * 칸마다의 건수 — 진행 중인 칸은 신청일과 상관없이, 완료 · 전체는 고른 신청일 안에서 센다.
+ * 요약은 소비자 조건을 받지 않아 소비자 상세에서 왔을 때만 목록에서 건수를 읽는다.
+ */
 export function useClaimCounts(state: ClaimListState) {
-  const { data: summary } = useGetClaimSummary();
-  const hasFilter =
-    !!(state.type || state.reason || state.marketId || state.userId) ||
-    state.openOnly;
-  const listed = SERVER_TABS.filter((tab) => hasFilter || hasPeriod(tab));
-  const results = useQueries({
-    queries: listed.map((tab) => {
-      const query = { ...toClaimQuery(state, tab), page: 1, size: 1 };
+  const needsList = !!state.userId || state.openOnly;
+  const queryOf = (tab: ClaimTab) => toClaimQuery(state, tab);
+  const summaries = useQueries({
+    queries: (["INSPECTION", "ALL"] as const).map((tab) => {
+      const { marketId, types, reason, from } = queryOf(tab);
+      const query = { marketId, types, reason, from };
+      return {
+        queryKey: [ADMIN_CLAIM_QUERY_KEYS.SUMMARY, query],
+        queryFn: () => adminClaimService.getSummary(query),
+        enabled: !needsList,
+        placeholderData: keepPreviousData,
+        staleTime: 10_000,
+      };
+    }),
+  });
+  const lists = useQueries({
+    queries: (needsList ? SERVER_TABS : []).map((tab) => {
+      const query = { ...queryOf(tab), page: 1, size: 1 };
       return {
         queryKey: [ADMIN_CLAIM_QUERY_KEYS.LIST, query],
         queryFn: () => adminClaimService.getList(query),
@@ -62,15 +66,12 @@ export function useClaimCounts(state: ClaimListState) {
     }),
   });
   return Object.fromEntries(
-    SERVER_TABS.map((tab) => {
-      const index = listed.indexOf(tab);
-      return [
-        tab,
-        index >= 0
-          ? results[index].data?.pageInfo.totalResults
-          : summary?.tabCounts[tab],
-      ];
-    })
+    SERVER_TABS.map((tab, index) => [
+      tab,
+      needsList
+        ? lists[index].data?.pageInfo.totalResults
+        : summaries[hasPeriod(tab) ? 1 : 0].data?.tabCounts[tab],
+    ])
   ) as Record<ClaimTab, number | undefined>;
 }
 

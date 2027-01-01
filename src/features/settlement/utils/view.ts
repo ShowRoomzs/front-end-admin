@@ -1,4 +1,3 @@
-import { LEGACY_RESIDENT_NUMBER_MISSING } from "@/features/settlement/constants/params";
 import type {
   SettlementDetail,
   SettlementStatus,
@@ -35,15 +34,6 @@ export function isInvoiceOpen(status: TaxDocumentStatus | undefined): boolean {
     status === "PENDING_INPUT" ||
     status === "SUBMITTED" ||
     status === "REJECTED"
-  );
-}
-
-/** 지급을 멈춘 사유 — 폐기된 주민번호 미등록 코드는 옛 서버가 내려 줘도 보이지 않는다(기-12) */
-export function activeBlockReasons(
-  detail: SettlementDetail
-): SettlementDetail["rail"]["blockReasons"] {
-  return detail.rail.blockReasons.filter(
-    (reason) => reason.code !== LEGACY_RESIDENT_NUMBER_MISSING
   );
 }
 

@@ -33,7 +33,7 @@ export function groupOf(item: AdminHomeScheduleItem): ScheduleGroup {
 }
 
 export function isFailed(item: AdminHomeScheduleItem) {
-  return item.status?.tone === "danger";
+  return item.result === "FAILED";
 }
 
 export function dotOf(item: AdminHomeScheduleItem) {

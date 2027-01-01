@@ -8,17 +8,14 @@
 export type MemberListTab =
   "ALL" | "ACTIVE" | "SUSPENDED" | "WITHDRAWAL_PENDING" | "WITHDRAWN";
 
-/**
- * 정렬 — 서버에는 아직 `RECENT_JOINED`만 있다. 나머지는 화면에서 고를 수 없게 두고(AF-31 · 40),
- * 서버에 생기면 이름을 서버 값으로 맞춘다.
- */
+/** 정렬 — back-end AdminMemberListSort */
 export type MemberListSort =
-  | "TASK_FIRST"
-  | "GROUP_BUY_DESC"
-  | "AMOUNT_DESC"
-  | "LAST_LOGIN_ASC"
+  | "TODO_FIRST"
+  | "ACTIVE_GROUP_BUYS"
+  | "UNSETTLED_AMOUNT"
+  | "LEAST_RECENT_LOGIN"
   | "RECENT_JOINED"
-  | "NAME_ASC";
+  | "NAME";
 
 /** 목록 표시 상태 — 회원 상태에 탈퇴 승인 대기를 얹은 값 */
 export type MemberListStatus =
@@ -35,11 +32,27 @@ export interface MemberListSummary {
   longestPendingDays: number | null;
 }
 
-/** 목록 줄의 「처리할 일」 — 가장 급한 일 하나와 나머지 건수. 서버가 아직 내리지 않는다(AF-30 · 39 · 48) */
-export interface MemberTopTask {
+/** 회원의 할 일 한 종류 — back-end AdminMemberTodo. 급한 순으로 1건 이상인 것만 온다 */
+export interface AdminMemberTodo {
+  key: string;
   label: string;
+  /** 운영팀이 할 일 · 회원이 할 일(소비자 화면에서는 브랜드) */
+  actor: "OPERATOR" | "MEMBER";
+  count: number;
+  /** 가장 이른 기한 — 운영팀이 할 일만 */
   dueAt: string | null;
-  otherCount: number;
+  overdue: boolean;
+  target: string;
+  /** 한 건이면 그 건, 여러 건이면 null */
+  targetId: number | null;
+  query: Record<string, string>;
+  threadId: number | null;
+}
+
+/** 목록 줄의 「처리할 일」 — 가장 급한 일 하나와 나머지 건수 */
+export interface MemberTodoRow {
+  topTodo: AdminMemberTodo | null;
+  otherTodoCount: number;
 }
 
 /** 목록 요청 — `useParams`가 주소창과 맞춰 둔다 */
@@ -119,4 +132,11 @@ export interface MemberReleasePayload {
 export interface MemberWithdrawalRejectPayload {
   reason: string;
   note?: string;
+}
+
+/** 탈퇴 회원의 사업자 · 정산 정보 분리 보관 — back-end AdminMemberRetention. 탈퇴 전이면 null */
+export interface MemberRetention {
+  archived: boolean;
+  /** 보관 기한(탈퇴 승인일 + 5년) — 보관 중일 때만 */
+  keepUntil: string | null;
 }

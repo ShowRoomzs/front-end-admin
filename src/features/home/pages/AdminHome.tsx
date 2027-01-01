@@ -8,14 +8,7 @@ import { SalesSection } from "@/features/home/components/SalesSection";
 import { ScheduleSection } from "@/features/home/components/ScheduleSection";
 import { TodoBoard } from "@/features/home/components/TodoBoard";
 import { HOME_CARD } from "@/features/home/constants/labels";
-import {
-  useGetAdminHome,
-  useGetOnSaleGroupBuys,
-} from "@/features/home/hooks/useAdminHome";
-import {
-  getHomeSalesMock,
-  getOnSaleCountsMock,
-} from "@/features/home/mocks/homeMock";
+import { useGetAdminHome } from "@/features/home/hooks/useAdminHome";
 import type { AdminHome as AdminHomeData } from "@/features/home/types";
 import {
   dayTitle,
@@ -68,9 +61,7 @@ function RetryBox(props: { text: string; onRetry: () => void }) {
 
 function OnSale(props: { home: AdminHomeData }) {
   const { home } = props;
-  const { data, isError, refetch } = useGetOnSaleGroupBuys();
-  const items = data?.content ?? [];
-  const total = data?.pageInfo.totalResults;
+  const { total, items } = home.sellingGroupBuys;
   const todayOrders = home.metricsToday.items.find(
     (item) => item.key === "ORDERS"
   )?.today;
@@ -80,7 +71,7 @@ function OnSale(props: { home: AdminHomeData }) {
       <SectionTitle title="판매 중인 공구" count={total}>
         {todayOrders !== undefined &&
           `오늘 주문 ${formatNumber(todayOrders)}건`}
-        {total !== undefined && total > items.length && (
+        {total > items.length && (
           <Link
             to="/group-buy?tab=IN_PROGRESS"
             className="ml-3 font-medium text-sz-accent-600 hover:underline"
@@ -89,27 +80,11 @@ function OnSale(props: { home: AdminHomeData }) {
           </Link>
         )}
       </SectionTitle>
-      {isError && !data ? (
-        <RetryBox
-          text="판매 중인 공구를 불러오지 못했습니다."
-          onRetry={() => refetch()}
-        />
-      ) : items.length > 0 ? (
-        <>
-          <OnSaleTable
-            items={items}
-            countsOf={getOnSaleCountsMock}
-            asOf={home.asOf}
-          />
-          {!getOnSaleCountsMock && (
-            <p className="mt-2 text-[12px] text-sz-n-600">
-              공구별 판매 수량과 오늘 주문은 준비 중입니다.
-            </p>
-          )}
-        </>
+      {items.length > 0 ? (
+        <OnSaleTable items={items} asOf={home.asOf} />
       ) : (
         <div className={cn(HOME_CARD, "px-4 py-6 text-[13px] text-sz-n-600")}>
-          {data ? "판매 중인 공구가 없습니다" : "불러오는 중"}
+          판매 중인 공구가 없습니다
         </div>
       )}
     </>
@@ -136,9 +111,6 @@ export default function AdminHome() {
   }
 
   const now = parseServerDateTime(home.asOf);
-  const paidToday =
-    home.metricsToday.items.find((item) => item.key === "PAID_AMOUNT")?.today ??
-    0;
 
   return (
     <div className="min-w-[880px]">
@@ -163,10 +135,7 @@ export default function AdminHome() {
       <SectionTitle title="할 일" count={home.todo.total} />
       <TodoBoard todo={home.todo} asOf={home.asOf} />
 
-      <SalesSection
-        sales={getHomeSalesMock(now, paidToday)}
-        metrics={home.metricsToday}
-      />
+      <SalesSection sales={home.paidSales} metrics={home.metricsToday} />
 
       <SectionTitle title="일정" />
       <ScheduleSection asOf={home.asOf} todayItems={home.todaySchedule} />

@@ -8,8 +8,6 @@ import { parseServerDateTime } from "@/common/utils/formatDate";
 import { CLOSED_LABEL } from "@/features/contract/constants/params";
 import type {
   AdminContractDetail,
-  AdminContractListItem,
-  AdminContractQueue,
   ContractFixedFee,
   ContractItem,
   CreatorTaxType,
@@ -22,16 +20,6 @@ import dayjs, { type Dayjs } from "dayjs";
 
 /** 검토와 해지 요청은 들어온 날부터 3영업일 내에 답한다 */
 const HANDLING_BUSINESS_DAYS = 3;
-
-export type TaskQueue = Exclude<AdminContractQueue, "RESEND" | "EXPIRY">;
-
-/** 처리할 일 — 첫 칸에 적는 이름. 순서는 줄 번호를 만들 때도 쓴다 */
-export const TASK_QUEUES: Array<{ queue: TaskQueue; label: string }> = [
-  { queue: "REVIEW", label: "검토" },
-  { queue: "SIGNATURE", label: "서명 확인" },
-  { queue: "CONCLUSION", label: "공구 생성" },
-  { queue: "TERMINATION", label: "해지 요청" },
-];
 
 type Holidays = ReadonlySet<string> | null;
 
@@ -79,29 +67,6 @@ export function terminationDue(
   return { due: isStart ? start : handling, isStart };
 }
 
-/** 목록의 기한. 서명 기한과 해지 요청 시각은 상세에만 있어 `detail`이 오면 채운다 */
-export function taskDue(
-  queue: TaskQueue,
-  item: AdminContractListItem,
-  detail: AdminContractDetail | undefined,
-  holidays: Holidays
-): TaskDue | null {
-  switch (queue) {
-    case "REVIEW":
-      return item.sanctionHold
-        ? null
-        : handlingDue(item.reviewRequestedAt, holidays);
-    case "SIGNATURE":
-      return item.sanctionHold
-        ? null
-        : dayDue(detail?.signature.deadlineAt ?? null, holidays);
-    case "CONCLUSION":
-      return dayDue(item.startAt, holidays);
-    case "TERMINATION":
-      return detail ? terminationDue(detail, holidays).due : null;
-  }
-}
-
 /** 이용 정지된 쪽의 이름 — 「벨라코스」 · 두 쪽이면 「벨라코스 · 예린 뷰티」 */
 export function heldName(
   hold: SanctionHoldView | null,
@@ -112,38 +77,6 @@ export function heldName(
   if (hold?.party === "BRAND") return brandName;
   if (hold?.party === "CREATOR") return creator;
   return `${brandName} · ${creator}`;
-}
-
-export function signedCount(detail: AdminContractDetail): number {
-  const { brandSignedAt, creatorSignedAt } = detail.signature;
-  return (brandSignedAt ? 1 : 0) + (creatorSignedAt ? 1 : 0);
-}
-
-export function uploadedCount(detail: AdminContractDetail): number {
-  return detail.documents.filter(
-    (document) => document.type !== "GENERATED_DRAFT" && document.exists
-  ).length;
-}
-
-/** 표 마지막 칸 「지금」 */
-export function taskNow(
-  queue: TaskQueue,
-  item: AdminContractListItem,
-  detail: AdminContractDetail | undefined
-): string {
-  if (item.sanctionHold && (queue === "REVIEW" || queue === "SIGNATURE")) {
-    return `${heldName(item.sanctionHold, item.brandName, item.creatorName)} 이용 정지`;
-  }
-  if (queue === "TERMINATION") {
-    return item.startAt
-      ? `공구 시작 ${parseServerDateTime(item.startAt).format("MM.DD")}`
-      : "";
-  }
-  if (!detail) return "";
-  if (queue === "SIGNATURE") return `서명 ${signedCount(detail)} / 2`;
-  if (queue === "CONCLUSION") return `문서 ${uploadedCount(detail)} / 2`;
-  const checks = reviewChecks(detail).length;
-  return checks > 0 ? `확인할 것 ${checks}` : "";
 }
 
 /** 검토에서 한 번 더 볼 값 — 기준은 서버 `ContractValidator`의 주의 항목과 같다 */

@@ -1,12 +1,12 @@
 import EffectiveDatePicker from "@/features/terms/components/TermsEditor/EffectiveDatePicker";
 import {
-  TERMS_FIRST_VERSION,
   TERMS_REASON_MAX,
   TERMS_UNFAVORABLE_NOTICE_DAYS,
 } from "@/features/terms/constants/params";
 import type { TermsDraft } from "@/features/terms/types/draft";
 import type { TermsVersionHistoryItem } from "@/features/terms/types/terms";
 import {
+  activeVersions,
   earliestEffectiveDate,
   versionError,
 } from "@/features/terms/utils/termsVersion";
@@ -28,22 +28,12 @@ export default function TermsRegisterForm(props: {
   draft: TermsDraft;
   versions: Array<TermsVersionHistoryItem>;
   hasReason: boolean;
-  /** 서버가 개정 사유를 받는가(AJ-8) — 받지 않으면 적은 글이 사라지지 않게 막아 둔다 */
-  canWriteReason: boolean;
   dateIssue: BodyDateIssue | null;
   onChange: (patch: Partial<TermsDraft>) => void;
   onFixDate: () => void;
 }) {
-  const {
-    draft,
-    versions,
-    hasReason,
-    canWriteReason,
-    dateIssue,
-    onChange,
-    onFixDate,
-  } = props;
-  const isRevision = versions.length > 0;
+  const { draft, versions, hasReason, dateIssue, onChange, onFixDate } = props;
+  const isRevision = activeVersions(versions).length > 0;
   const error = versionError(draft.versionNumber, versions);
 
   const handleUnfavorable = (isUnfavorable: boolean) => {
@@ -78,7 +68,7 @@ export default function TermsRegisterForm(props: {
         </div>
       ) : (
         <p className="text-[14px] tabular-nums text-sz-n-900">
-          v{TERMS_FIRST_VERSION}
+          v{draft.versionNumber}
         </p>
       )}
       {error && <p className={ERROR_CLASS}>{error}</p>}
@@ -126,14 +116,12 @@ export default function TermsRegisterForm(props: {
           </FieldLabel>
           <textarea
             id="terms-reason"
-            disabled={!canWriteReason}
-            placeholder={canWriteReason ? undefined : "준비 중"}
             value={draft.revisionReason}
             maxLength={TERMS_REASON_MAX}
             onChange={(event) =>
               onChange({ revisionReason: event.target.value })
             }
-            className="block min-h-[88px] w-full resize-none rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[14px] leading-[22px] text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:bg-sz-n-100"
+            className="block min-h-[88px] w-full resize-none rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[14px] leading-[22px] text-sz-n-900 outline-none focus:border-sz-accent-500"
           />
         </>
       )}

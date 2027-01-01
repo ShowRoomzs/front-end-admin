@@ -1,3 +1,4 @@
+import { todayInKst } from "@/common/utils/dueText";
 import {
   REFUND_PERIODS,
   REFUND_ROUTE_OPTIONS,
@@ -5,10 +6,21 @@ import {
   REFUND_TABS,
 } from "@/features/refund/constants/params";
 import type {
+  RefundFilterQuery,
   RefundListParams,
   RefundListQuery,
   RefundListState,
+  RefundView,
 } from "@/features/refund/types";
+
+/** 예전 주소의 탭 이름 */
+const LEGACY_TAB: Record<string, RefundView> = {
+  TASK: "TODO",
+  PENDING: "TODO",
+  FAILED: "TODO",
+  VOID: "REJECTED",
+};
+const toId = (value: string) => (/^[1-9]\d*$/.test(value) ? value : "");
 
 const pick = <T extends string>(
   value: string,
@@ -18,16 +30,14 @@ const pick = <T extends string>(
 
 /** 주소에서 읽은 값을 바로잡고 빈 값을 채운다 — 모르는 값을 서버에 보내면 400이다 */
 export function resolveRefundParams(params: RefundListParams): RefundListState {
-  const userId = /^[1-9]\d*$/.test(params.userId) ? params.userId : "";
-  // 옛 주소의 「집행 대기」 · 「실패」는 처리할 일이다
-  const isOldTab = params.tab === "PENDING" || params.tab === "FAILED";
+  const userId = toId(params.userId);
+  const view = LEGACY_TAB[params.tab] ?? params.tab;
   return {
-    tab:
-      REFUND_TABS.find((tab) => tab === params.tab) ??
-      (userId && !isOldTab ? "ALL" : "TASK"),
+    // 소비자 상세에서 왔으면 그 소비자의 환불을 모두 보여 준다
+    tab: userId ? "ALL" : (REFUND_TABS.find((tab) => tab === view) ?? "TODO"),
     route: pick(params.route, REFUND_ROUTE_OPTIONS, ""),
-    brand: params.brand,
-    period: pick(params.period, REFUND_PERIODS, userId ? "YEAR" : "MONTH"),
+    marketId: toId(params.marketId),
+    period: pick(params.period, REFUND_PERIODS, "MONTH"),
     sort: pick(params.sort, REFUND_SORT_OPTIONS, "LATEST"),
     keyword: params.keyword.trim(),
     userId,
@@ -36,15 +46,27 @@ export function resolveRefundParams(params: RefundListParams): RefundListState {
   };
 }
 
-/** 화면 조건 → 환불 완료 목록 */
-export function toDoneQuery(state: RefundListState): RefundListQuery {
+/** 목록과 묶음별 건수에 함께 걸리는 조건 — 검색하면 나머지 조건은 서버가 무시한다 */
+export function toFilterQuery(state: RefundListState): RefundFilterQuery {
+  if (state.keyword) return { q: state.keyword };
+  const today = todayInKst();
+  const days = REFUND_PERIODS.find((item) => item.value === state.period)?.days;
   return {
-    tab: "DONE",
     route: state.route || undefined,
-    days: REFUND_PERIODS.find((item) => item.value === state.period)?.days,
-    sort: state.sort,
-    userId: state.userId ? Number(state.userId) : undefined,
-    page: state.page,
-    size: state.size,
+    marketId: state.marketId ? Number(state.marketId) : undefined,
+    from: today.subtract(days ?? 30, "day").format("YYYY-MM-DD"),
+    to: today.format("YYYY-MM-DD"),
+  };
+}
+
+export function toListQuery(state: RefundListState): RefundListQuery {
+  const { tab, keyword, sort, page, size } = state;
+  return {
+    ...toFilterQuery(state),
+    view: keyword ? "ALL" : tab,
+    // 처리할 일과 기다리는 중은 언제나 기한이 가까운 순이다
+    sort: tab === "TODO" || tab === "WAITING" ? undefined : sort,
+    page,
+    size,
   };
 }

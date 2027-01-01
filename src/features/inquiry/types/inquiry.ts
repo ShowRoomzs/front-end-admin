@@ -31,6 +31,8 @@ export interface InquiryListItem {
   status: InquiryStatus;
   /** 이용 정지 이의 신청 — 유형 이름이 「계정 이용 정지」로 온다 */
   sanctionAppeal: boolean;
+  /** 답변 기한 — 보통 문의는 영업일 24시간, 이의 · 정지 의견은 접수 + 3영업일 */
+  dueAt: string;
 }
 
 /** 상태 탭 건수 — 유형·검색어는 반영하고 상태 조건만 뺀 값 */
@@ -93,6 +95,21 @@ export interface InquiryDetail {
   sanctionId: number | null;
   /** 환불 계좌 안내 문의 */
   refundTaskId: number | null;
+  dueAt: string;
+  /** 지금 내용의 판 — 답변할 때 그대로 돌려준다 */
+  versionAt: string;
+  /** 문의에 걸린 건의 요약 */
+  linked: {
+    sanction: {
+      sanctionId: number;
+      reasonLabel: string | null;
+      suspendedAt: string;
+      /** 무기한이면 null */
+      endsOn: string | null;
+      appealDeadlineAt: string | null;
+      releasedAt: string | null;
+    } | null;
+  } | null;
   createdAt: string;
   answeredAt: string | null;
   elapsedText: string;
@@ -106,6 +123,8 @@ export interface InquiryDetail {
 
 export interface InquiryAnswerRequest {
   content: string;
+  /** 읽은 문의의 판 — 그 뒤에 소비자가 고쳤으면 409 INQUIRY_CONTENT_CHANGED */
+  readVersionAt: string;
 }
 
 export interface InquiryAnswerResponse {

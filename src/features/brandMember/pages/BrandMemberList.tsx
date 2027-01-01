@@ -4,7 +4,7 @@ import {
   type BrandModalKind,
 } from "@/features/brandMember/components/BrandActionModals";
 import { BrandSummary } from "@/features/brandMember/components/BrandSummary";
-import { BRAND_COLUMNS } from "@/features/brandMember/constants/columns";
+import { brandColumns } from "@/features/brandMember/constants/columns";
 import {
   BRAND_LIST_DEFAULTS,
   BRAND_SORT_OPTIONS,
@@ -21,7 +21,7 @@ import {
 } from "@/features/memberShared/components/panel/MemberListLayout";
 import { memberTabs } from "@/features/memberShared/utils/memberTabs";
 import { openNextTarget } from "@/features/memberShared/utils/openNextTarget";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 const NO_ROWS: Array<AdminBrandListItem> = [];
 const rowKey = (row: AdminBrandListItem) => row.marketId;
@@ -32,6 +32,7 @@ export default function BrandMemberList() {
     useListUrlState(BRAND_LIST_DEFAULTS);
   const list = useGetBrandMemberList(params);
   const rows = list.data?.content ?? NO_ROWS;
+  const columns = useMemo(() => brandColumns(params.sort), [params.sort]);
 
   // 고른 줄이 주소에 없으면 첫 줄 — 다른 화면에서 온 브랜드는 이 쪽에 없어도 오른쪽에 연다
   const selectedId = selectedParam ?? rows[0]?.marketId ?? null;
@@ -72,7 +73,7 @@ export default function BrandMemberList() {
         onChangeParams={setParams}
         tabs={memberTabs(list.data?.summary)}
         sortOptions={BRAND_SORT_OPTIONS}
-        columns={BRAND_COLUMNS}
+        columns={columns}
         rows={rows}
         rowKey={rowKey}
         selectedKey={selectedId}

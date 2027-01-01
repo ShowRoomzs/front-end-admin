@@ -9,14 +9,16 @@ import type {
   MemberListStatus,
   MemberListSummary,
   MemberMemo,
-  MemberTopTask,
+  MemberRetention,
+  AdminMemberTodo,
+  MemberTodoRow,
   SanctionTerm,
   SuspensionTermPreview,
 } from "@/features/memberShared/types";
 
 // ------------------------------------------------------------------ 목록
 
-export interface AdminBrandListItem {
+export interface AdminBrandListItem extends MemberTodoRow {
   marketId: number;
   /** BRD-1042 */
   brandNo: string;
@@ -39,8 +41,8 @@ export interface AdminBrandListItem {
   connectedCreatorCount: number;
   joinedAt: string | null;
   lastLoginAt: string | null;
-  /** 서버가 내리기 전에는 값이 없다(AF-30) */
-  topTask?: MemberTopTask | null;
+  ongoingGroupBuyCount: number;
+  unsettledAmount: number;
 }
 
 export interface AdminBrandListResponse {
@@ -61,6 +63,7 @@ export interface AdminBrandBasicInfo {
   managerContact: string | null;
   email: string | null;
   siteUrl: string | null;
+  introduction: string | null;
   joinedAt: string | null;
   approvedAt: string | null;
 }
@@ -188,19 +191,6 @@ export interface AdminBrandCurrentStatus {
   actions: AdminBrandActions;
 }
 
-/** 이동할 화면 — ORDERS · CLAIMS · PRODUCT_INQUIRIES · THREAD · SETTLEMENTS */
-export type AdminBrandChipTarget =
-  "ORDERS" | "CLAIMS" | "PRODUCT_INQUIRIES" | "THREAD" | "SETTLEMENTS";
-
-export interface AdminBrandPendingChip {
-  key: string;
-  label: string;
-  tone: string;
-  count: number;
-  target: AdminBrandChipTarget | string;
-  threadId: number | null;
-}
-
 /** 탈퇴 조건 4종 건수(기-04) — 하나라도 0이 아니면 승인은 409 */
 export interface AdminBrandWithdrawalConditions {
   activeGroupBuys: number;
@@ -218,8 +208,8 @@ export interface AdminBrandWithdrawalReview {
   reasonLabel: string | null;
   message: string | null;
   conditions: AdminBrandWithdrawalConditions | null;
-  /** 승인 기한(신청일 + 3영업일) — 서버가 내리기 전에는 값이 없다(AF-33) */
-  dueAt?: string | null;
+  /** 승인 기한(신청일 + 3영업일) */
+  dueAt: string;
 }
 
 export interface AdminBrandHistoryItem {
@@ -237,11 +227,24 @@ export interface AdminBrandHistoryItem {
 
 export interface AdminBrandRail {
   currentStatus: AdminBrandCurrentStatus;
-  /** 1건 이상인 칩만 */
-  pendingChips: Array<AdminBrandPendingChip>;
+  /** 할 일 — 1건 이상인 것만 */
+  pendingChips: Array<AdminMemberTodo>;
   withdrawalReview: AdminBrandWithdrawalReview | null;
   /** 최신 3건(탈퇴 심사 중이면 2건) */
   histories: { items: Array<AdminBrandHistoryItem>; total: number };
+}
+
+/** 성립 전 계약 — back-end AdminMemberRows.PreContract */
+export interface AdminBrandPreContract {
+  contractId: number;
+  contractNumber: string | null;
+  title: string | null;
+  partnerId: number | null;
+  partnerName: string | null;
+  status: string;
+  statusLabel: string;
+  /** 검토 대기 · 서명 진행중만 */
+  dueAt: string | null;
 }
 
 export interface AdminBrandDetail {
@@ -251,6 +254,7 @@ export interface AdminBrandDetail {
   memberStatus: string;
   memberStatusLabel: string;
   withdrawalPending: boolean;
+  retention: MemberRetention | null;
   /** 탈퇴로 파기됨 — null을 「— 파기됨」으로 그린다 */
   purged: boolean;
   navigation: AdminBrandNavigation | null;
@@ -259,6 +263,7 @@ export interface AdminBrandDetail {
   settlementInfo: AdminBrandSettlementInfo;
   deliveryPolicy: AdminBrandDeliveryPolicy | null;
   operations: AdminBrandOperations;
+  preContracts: Array<AdminBrandPreContract>;
   connectedCreators: {
     total: number;
     items: Array<AdminBrandConnectedCreator>;

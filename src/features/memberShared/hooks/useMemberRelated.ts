@@ -13,14 +13,6 @@ export function useMemberGroupBuys(member: MemberKey | null) {
   });
 }
 
-export function useBrandOpenContracts(brandName: string | null) {
-  return useQuery({
-    queryKey: ["memberOpenContracts", brandName],
-    queryFn: () => memberRelatedService.getOpenContracts(brandName!),
-    enabled: brandName !== null,
-  });
-}
-
 export function useMemberSettlements(
   member: Pick<MemberKey, "side" | "id"> | null
 ) {

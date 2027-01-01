@@ -13,6 +13,7 @@ import {
 import type {
   AdminOrderDetail,
   AdminOrderGroupDetail,
+  OrderTodo,
 } from "@/features/order/types";
 import {
   formatMonthDay,
@@ -22,8 +23,11 @@ import {
 } from "@/features/order/utils/format";
 import { groupTaskKind, nowTitle } from "@/features/order/utils/view";
 
-function NowRows(props: { group: AdminOrderGroupDetail }) {
-  const { group } = props;
+function NowRows(props: {
+  group: AdminOrderGroupDetail;
+  stallDueAt: string | null;
+}) {
+  const { group, stallDueAt } = props;
   const { shipping, cancelRequest, cancel, purchaseConfirm, stallChoice } =
     group;
   const isBeforeShip = group.status === "NEW" || group.status === "PREPARING";
@@ -75,13 +79,25 @@ function NowRows(props: { group: AdminOrderGroupDetail }) {
           )}
         </KvRow>
       )}
+      {stallDueAt && (
+        <KvRow label="처리 기한">
+          <DueText dueAt={stallDueAt} unit="business" isFull />
+        </KvRow>
+      )}
       {stallChoice?.state === "WAITING" && stallChoice.opensAt && (
         <KvRow label="소비자 선택">
           {formatMonthDay(stallChoice.opensAt)}부터 재발송 · 환불 선택
         </KvRow>
       )}
       {stallChoice?.state === "OPEN" && (
-        <KvRow label="선택할 것">재발송 · 환불</KvRow>
+        <>
+          <KvRow label="선택할 것">재발송 · 환불</KvRow>
+          {purchaseConfirm?.dueAt && (
+            <KvRow label="안 고르면">
+              {formatMonthDay(purchaseConfirm.dueAt)} 자동 구매확정
+            </KvRow>
+          )}
+        </>
       )}
       {stallChoice?.state === "CHOSEN" && (
         <KvRow label="소비자 선택">
@@ -135,8 +151,17 @@ function NowRows(props: { group: AdminOrderGroupDetail }) {
 }
 
 /** 지금 — 누구 차례인지와 기한. 브랜드가 2곳 이상이면 브랜드마다 적는다 */
-export function OrderNow(props: { detail: AdminOrderDetail }) {
+export function OrderNow(props: {
+  detail: AdminOrderDetail;
+  /** 소비자가 고른 것을 브랜드가 기한 안에 하지 않았을 때 */
+  stallTask: OrderTodo | undefined;
+}) {
+  const { stallTask } = props;
   const { groups } = props.detail;
+  const titleOf = (group: AdminOrderGroupDetail) =>
+    stallTask?.deliveryGroupId === group.deliveryGroupId
+      ? `브랜드 ${stallTask.stallChoiceLabel ?? "처리"} 기한 지남`
+      : nowTitle(group);
   return (
     <PanelSection title="지금">
       {groups.map((group) => (
@@ -144,12 +169,19 @@ export function OrderNow(props: { detail: AdminOrderDetail }) {
           {groups.length > 1 ? (
             <p className="mb-1 text-[14px] leading-6">
               <b className="mr-2.5 font-semibold">{group.brandName}</b>
-              {nowTitle(group)}
+              {titleOf(group)}
             </p>
           ) : (
-            <NowTitle>{nowTitle(group)}</NowTitle>
+            <NowTitle>{titleOf(group)}</NowTitle>
           )}
-          <NowRows group={group} />
+          <NowRows
+            group={group}
+            stallDueAt={
+              stallTask?.deliveryGroupId === group.deliveryGroupId
+                ? stallTask.dueAt
+                : null
+            }
+          />
         </div>
       ))}
     </PanelSection>

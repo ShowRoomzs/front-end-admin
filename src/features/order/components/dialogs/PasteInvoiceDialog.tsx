@@ -4,13 +4,13 @@ import {
   DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
 import { DialogLead } from "@/features/order/components/shared/detailParts";
-import type { ExceptionItem } from "@/features/order/exceptionTypes";
+import type { OrderTodo } from "@/features/order/types";
 import { parseInvoices } from "@/features/order/utils/pasteInvoices";
 import { useState } from "react";
 
 /** 송장번호 붙여 넣기 — 목록의 칸만 채운다. 등록은 목록에서 확인한 뒤에 한다 */
 export function PasteInvoiceDialog(props: {
-  tasks: Array<ExceptionItem>;
+  tasks: Array<OrderTodo>;
   onClose: () => void;
   onFill: (invoices: Map<number, string>) => void;
 }) {
@@ -41,7 +41,7 @@ export function PasteInvoiceDialog(props: {
         <DialogHint>
           {tasks.length}건 가운데 {invoices.size}건을 찾았습니다.
           {missing.length > 0 &&
-            ` 송장번호가 없는 주문: ${missing.map((task) => task.targetNumber).join(", ")}.`}
+            ` 송장번호가 없는 주문: ${missing.map((task) => task.orderNumber).join(", ")}.`}
         </DialogHint>
       )}
       <DialogHint>

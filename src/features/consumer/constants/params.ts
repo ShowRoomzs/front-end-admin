@@ -8,25 +8,16 @@ import type {
 export const CONSUMER_LIST_DEFAULTS: ConsumerListParams = {
   tab: "ALL",
   keyword: "",
-  sort: "RECENT_JOINED",
+  sort: "TODO_FIRST",
   page: 1,
   size: 20,
 };
 
-/** 서버가 되는 정렬은 둘뿐이다(AF-48). 생기면 「처리할 일 먼저」를 기본값으로 바꾼다 */
 export const CONSUMER_SORT_OPTIONS: Array<PanelSelectOption<ConsumerSort>> = [
-  { value: "TASK_FIRST", label: "처리할 일 먼저 · 준비 중", disabled: true },
+  { value: "TODO_FIRST", label: "처리할 일 먼저" },
   { value: "ORDER_COUNT_DESC", label: "누적 주문 많은 순" },
-  {
-    value: "CLAIM_COUNT_DESC",
-    label: "반품·교환 많은 순 · 준비 중",
-    disabled: true,
-  },
-  {
-    value: "LAST_ORDER_DESC",
-    label: "최근 주문 순 · 준비 중",
-    disabled: true,
-  },
+  { value: "CLAIM_COUNT_DESC", label: "반품·교환 많은 순" },
+  { value: "RECENT_ORDER", label: "최근 주문 순" },
   { value: "RECENT_JOINED", label: "최근 가입 순" },
 ];
 

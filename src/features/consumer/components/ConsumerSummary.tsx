@@ -19,7 +19,6 @@ import { CONSUMER_PROVIDER_LABELS } from "@/features/consumer/constants/params";
 import {
   useConsumerDetailMutations,
   useConsumerMemos,
-  useConsumerOpenClaims,
 } from "@/features/consumer/hooks/useConsumerDetail";
 import type {
   ConsumerDetail,
@@ -149,7 +148,7 @@ export function ConsumerSummary(props: {
   const isWithdrawn = detail.status === "WITHDRAWN";
   const memos = useConsumerMemos(detail);
   const { createMemo } = useConsumerDetailMutations(userId);
-  const tasks = consumerTasks(detail, useConsumerOpenClaims(detail));
+  const tasks = consumerTasks(detail);
 
   const small = (text: ReactNode) => (
     <span className="font-normal">

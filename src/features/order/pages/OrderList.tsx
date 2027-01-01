@@ -33,17 +33,14 @@ import {
   useGetOrderSearch,
   useGetOrderSummary,
 } from "@/features/order/hooks/useOrderQueries";
-import {
-  useOrderIssues,
-  useOrderTasks,
-  useTaskOrders,
-} from "@/features/order/hooks/useOrderTasks";
+import { useOrderTasks } from "@/features/order/hooks/useOrderTasks";
 import type { AdminOrderListItem, OrderListTab } from "@/features/order/types";
 import {
   resolveOrderParams,
   toFilterQuery,
   toListQuery,
   toSummaryQuery,
+  toTodoQuery,
 } from "@/features/order/utils/params";
 import { groupTasks } from "@/features/order/utils/tasks";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -62,49 +59,18 @@ export default function OrderList() {
   const { search } = useLocation();
 
   const filter = toFilterQuery(state);
-  const hasFilter = Object.values(filter).some((value) => value !== undefined);
-  const { marketId, ...orderFilter } = filter;
-  const hasOrderFilter = Object.values(orderFilter).some(
-    (value) => value !== undefined
-  );
-
   // 처리할 일 — 메뉴 숫자와 같은 값이고, 조건을 고르면 여기서만 좁힌다
-  const tasks = useOrderTasks();
-  const brandTasks = (tasks.data ?? []).filter(
-    (task) => !marketId || task.marketId === marketId
-  );
-  const taskOrders = useTaskOrders(brandTasks, orderFilter);
-  const shownTasks = hasOrderFilter
-    ? brandTasks.filter((task) => taskOrders.data?.has(task.deliveryGroupId))
-    : brandTasks;
-  const taskRows = groupTasks(shownTasks, taskOrders.data);
+  const todoQuery = toTodoQuery(state);
+  const hasTodoFilter = Object.values(todoQuery).some(Boolean);
+  const tasks = useOrderTasks(todoQuery);
+  const taskRows = groupTasks(tasks.data ?? []);
 
   const summary = useGetOrderSummary(toSummaryQuery(state));
   // 배송 이상은 결제일과 상관없이 전부 센다
   const issueSummary = useGetOrderSummary(filter);
-  const list = useGetOrderList(
-    toListQuery(state),
-    !isTask && !isSearching && state.only !== "SHIP_OVERDUE"
-  );
+  const list = useGetOrderList(toListQuery(state), !isTask && !isSearching);
   const found = useGetOrderSearch(keyword, page, size);
   const active = isSearching ? found : list;
-  const issues = useOrderIssues(
-    isSearching
-      ? undefined
-      : tab === "ISSUE"
-        ? "DELIVERY"
-        : tab === "NEW" || tab === "PREPARING"
-          ? "SHIP"
-          : undefined
-  );
-  // 발송 기한 지남 — 서버 목록에 이 조건이 없어 늦어진 하위주문의 주문만 모은다
-  const isOverdueOnly = state.only === "SHIP_OVERDUE" && !isSearching;
-  const overdue = isOverdueOnly
-    ? [...(issues.data?.values() ?? [])].filter(
-        (item) => !marketId || item.marketId === marketId
-      )
-    : [];
-  const overdueOrders = useTaskOrders(overdue, orderFilter);
   const consumer = useConsumerDetail(
     state.userId ? Number(state.userId) : null
   );
@@ -115,7 +81,7 @@ export default function OrderList() {
 
   const statusCounts = summary.data?.statusCounts;
   const counts: Record<OrderListTab, number | undefined> = {
-    TASK: tasks.data ? shownTasks.length : undefined,
+    TASK: tasks.data?.length,
     ISSUE: issueSummary.data?.tabCounts.DELIVERY_ISSUE,
     NEW: statusCounts?.NEW,
     PREPARING: statusCounts?.PREPARING,
@@ -125,34 +91,19 @@ export default function OrderList() {
     CANCEL: statusCounts?.CANCELLED,
     ALL: summary.data?.tabCounts.ALL,
   };
-  const overdueRows = [
-    ...new Map(
-      overdue.flatMap((item) => {
-        const order = overdueOrders.data?.get(item.deliveryGroupId)?.order;
-        return order ? [[order.orderId, order] as const] : [];
-      })
-    ).values(),
-  ];
-  const shown = isOverdueOnly
-    ? {
-        rows: overdueRows.slice((page - 1) * size, page * size),
-        total: overdueRows.length,
-        totalPages: Math.ceil(overdueRows.length / size),
-        isError: issues.isError || overdueOrders.isError,
-        isPending: issues.isPending || overdueOrders.isLoading,
-        refetch: () => Promise.all([issues.refetch(), overdueOrders.refetch()]),
-      }
-    : {
-        rows: active.data?.content ?? NO_ROWS,
-        total: active.data?.pageInfo.totalResults,
-        totalPages: active.data?.pageInfo.totalPages ?? 1,
-        isError: active.isError,
-        isPending: active.isPending,
-        refetch: active.refetch,
-      };
+  const shown = {
+    rows: active.data?.content ?? NO_ROWS,
+    total: active.data?.pageInfo.totalResults,
+    totalPages: active.data?.pageInfo.totalPages ?? 1,
+    isError: active.isError,
+    isPending: active.isPending,
+    refetch: active.refetch,
+  };
   const { rows } = shown;
   // 못 받은 것을 「0건」으로 적지 않는다
   const total = shown.isError || shown.isPending ? undefined : shown.total;
+  /** 소비자와 결제수단은 처리할 일의 조건이 아니다 */
+  const taskState = { ...state, userId: "", paymentMethod: "" as const };
   const isBlank = shown.isError || (!shown.isPending && rows.length === 0);
   const scrollKey = [search, tab].join("|");
   const goPage = (next: number) => setParams({ page: next });
@@ -173,7 +124,7 @@ export default function OrderList() {
               value,
               label: ORDER_TAB_LABEL[value],
               count: counts[value],
-              isUrgent: value === "TASK" && shownTasks.length > 0,
+              isUrgent: value === "TASK" && taskRows.length > 0,
             }))}
             // 검색 결과는 어느 칸에도 속하지 않는다
             value={isSearching ? ("" as OrderListTab) : tab}
@@ -190,17 +141,14 @@ export default function OrderList() {
             {(isTask ? taskRows.length > 0 : !isBlank) && (
               <>
                 {isTask && <DueSortSelect />}
-                {!isTask &&
-                  !isSearching &&
-                  !isOverdueOnly &&
-                  tab !== "ISSUE" && (
-                    <PanelSelect
-                      ariaLabel="정렬"
-                      value={state.sort}
-                      options={ORDER_SORT_OPTIONS}
-                      onChange={(sort) => setParams({ sort })}
-                    />
-                  )}
+                {!isTask && !isSearching && tab !== "ISSUE" && (
+                  <PanelSelect
+                    ariaLabel="정렬"
+                    value={state.sort}
+                    options={ORDER_SORT_OPTIONS}
+                    onChange={(sort) => setParams({ sort })}
+                  />
+                )}
                 <PanelSizeSelect
                   value={size}
                   onChange={(value) => setParams({ size: value })}
@@ -213,23 +161,18 @@ export default function OrderList() {
             <OrderTaskPanel
               rows={taskRows.slice((page - 1) * size, page * size)}
               scrollKey={scrollKey}
-              query={{
-                isError: tasks.isError || taskOrders.isError,
-                isPending: tasks.isPending || taskOrders.isLoading,
-                refetch: () =>
-                  Promise.all([tasks.refetch(), taskOrders.refetch()]),
-              }}
+              query={tasks}
               page={page}
               totalPages={Math.ceil(taskRows.length / size)}
               onChangePage={goPage}
               filters={
-                hasFilter && (
+                hasTodoFilter && (
                   <>
-                    <OrderFilterBar state={state} onChange={setParams} />
+                    <OrderFilterBar state={taskState} onChange={setParams} />
                     <OrderFilterChips
-                      state={state}
-                      total={shownTasks.length}
-                      consumerName={consumer.data?.identity.name ?? undefined}
+                      state={taskState}
+                      total={tasks.data?.length}
+                      consumerName={undefined}
                       onChange={setParams}
                     />
                   </>
@@ -259,7 +202,7 @@ export default function OrderList() {
                 </>
               )}
               <PanelTable
-                columns={orderColumns(state, issues.data)}
+                columns={orderColumns(state)}
                 rows={shown.isError ? NO_ROWS : rows}
                 rowKey={rowKey}
                 selectedKey={null}

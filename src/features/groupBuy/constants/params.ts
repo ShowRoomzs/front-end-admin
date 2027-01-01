@@ -26,8 +26,12 @@ export const GROUP_BUY_QUERY_KEYS = {
 /** 처리할 일 · 시작 전 · 판매 중 · 종료 */
 export type GroupBuyListTab = "task" | "before" | "selling" | "closed";
 
+/** 비우면 탭마다 정한 순서 */
+export type GroupBuyListSort = "" | "amount";
+
 export interface GroupBuyListState {
   tab: GroupBuyListTab;
+  sort: GroupBuyListSort;
   keyword: string;
   page: number;
   size: number;
@@ -35,6 +39,7 @@ export interface GroupBuyListState {
 
 export const GROUP_BUY_LIST_DEFAULTS: GroupBuyListState = {
   tab: "task",
+  sort: "",
   keyword: "",
   page: 1,
   size: 20,
@@ -43,29 +48,20 @@ export const GROUP_BUY_LIST_DEFAULTS: GroupBuyListState = {
 /** 서버 목록을 한 번에 받는 개수 */
 export const GROUP_BUY_SERVER_MAX_SIZE = 50;
 
-/** 판매 금액 많은 순은 서버 목록에 금액이 없어 아직 고를 수 없다(AG-27) */
-const BY_AMOUNT = {
+const BY_AMOUNT: PanelSelectOption<GroupBuyListSort> = {
   value: "amount",
   label: "판매 금액 많은 순",
-  disabled: true,
 };
 
 export const GROUP_BUY_SORT: Record<
   GroupBuyListTab,
-  Array<PanelSelectOption<string>>
+  Array<PanelSelectOption<GroupBuyListSort>>
 > = {
   task: [{ value: "", label: "기한 가까운 순" }],
   before: [{ value: "", label: "시작일 빠른 순" }],
   selling: [{ value: "", label: "종료일 빠른 순" }, BY_AMOUNT],
   closed: [{ value: "", label: "최근 순" }, BY_AMOUNT],
 };
-
-/** 판매 값은 보이는 줄마다 상세를 받아 채우므로 100개씩은 막는다(AG-27) */
-export const GROUP_BUY_SALES_SIZES: Array<PanelSelectOption<number>> = [
-  { value: 20, label: "20개씩" },
-  { value: 50, label: "50개씩" },
-  { value: 100, label: "100개씩", disabled: true },
-];
 
 /** 서버 @Size */
 export const DECISION_MAX = 1000;

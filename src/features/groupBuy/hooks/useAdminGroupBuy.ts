@@ -8,6 +8,7 @@ import type {
   EmergencySuspensionBody,
   OpenRejectBody,
   PostHideBody,
+  PostKeepHiddenBody,
   SuspensionNoticeBody,
   SuspensionWithdrawBody,
 } from "@/features/groupBuy/types";
@@ -117,6 +118,15 @@ export function useUnhidePost() {
   return useMutation({
     mutationFn: (v: { groupBuyId: number; expectedRevisionNo: number }) =>
       adminGroupBuyService.unhidePost(v.groupBuyId, v.expectedRevisionNo),
+    onSuccess: invalidate,
+  });
+}
+
+export function useKeepPostHidden() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (v: { groupBuyId: number; body: PostKeepHiddenBody }) =>
+      adminGroupBuyService.keepPostHidden(v.groupBuyId, v.body),
     onSuccess: invalidate,
   });
 }

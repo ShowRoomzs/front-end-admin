@@ -1,6 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance";
-import type { PageResponse } from "@/common/types/page";
+import type { PageParams, PageResponse } from "@/common/types/page";
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams";
+import type { UserPrivacyAccessReason } from "@/features/consumer/types/consumerDetail";
 import type { AdminGroupBuyListItem } from "@/features/groupBuy/types";
 import type {
   AdminOrderCreatorOption,
@@ -14,7 +15,10 @@ import type {
   CorrectDeliveredAtRequest,
   DefectClaimRequest,
   DefectClaimResponse,
+  GroupBuyShipping,
   OperatorRefundRequest,
+  OrderTodo,
+  OrderTodoQuery,
   ShipmentRequest,
 } from "@/features/order/types";
 
@@ -42,6 +46,36 @@ export const orderService = {
       { params: paramsToSearchParams(query) }
     );
     return data;
+  },
+
+  /** 처리할 일 — 기한 가까운 순(서버 고정) */
+  getTodos: async (query: OrderTodoQuery & PageParams) => {
+    const { data } = await apiInstance.get<PageResponse<OrderTodo>>(
+      `${BASE}/todo`,
+      { params: paramsToSearchParams(query) }
+    );
+    return data;
+  },
+
+  /** 공구별 발송 현황 — 아직 보낼 주문이 남은 공구 전부 */
+  getGroupBuyShipping: async () => {
+    const { data } = await apiInstance.get<Array<GroupBuyShipping>>(
+      `${BASE}/group-buy-shipping`
+    );
+    return data;
+  },
+
+  /** 받는 사람 정보를 10분 동안 연다 — 누가 왜 봤는지 처리 이력에 남는다 */
+  unmask: async (orderId: number, reason: UserPrivacyAccessReason) => {
+    const { data } = await apiInstance.post<AdminOrderDetail>(
+      `${BASE}/${orderId}/privacy-unmask`,
+      { reason }
+    );
+    return data;
+  },
+
+  lock: async (orderId: number) => {
+    await apiInstance.post<void>(`${BASE}/${orderId}/privacy-lock`);
   },
 
   getDetail: async (orderId: number) => {

@@ -295,7 +295,7 @@ export function MemberReleaseModal(
 export function MemberApproveModal(
   props: ActionModalProps & {
     requestedAt: string;
-    dueAt: string | null | undefined;
+    dueAt: string;
     conditions: Array<WithdrawalCondition>;
     /** 승인 전에 알아야 할 것(현금영수증 미제출) — 승인을 막지는 않는다 */
     notice?: ReactNode;

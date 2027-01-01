@@ -16,7 +16,9 @@ export function orderHistory(detail: AdminOrderDetail): Array<HistoryEntry> {
         actor:
           event.actorType === "SELLER"
             ? group.brandName
-            : (ACTOR_LABEL[event.actorType] ?? event.actorType),
+            : (event.actorName ??
+              ACTOR_LABEL[event.actorType] ??
+              event.actorType),
       }))
     )
     .reverse()

@@ -1,4 +1,3 @@
-import { useBusinessHolidays } from "@/common/hooks/useDue";
 import {
   BRAND_CHECK_QUERY_KEY,
   INQUIRIES_QUERY_KEY,
@@ -12,10 +11,10 @@ import {
 } from "@/features/inquiry/services/brandCheckService";
 import { inquiryService } from "@/features/inquiry/services/inquiryService";
 import type {
+  InquiryAnswerRequest,
   InquiryListItem,
   InquiryListParams,
 } from "@/features/inquiry/types/inquiry";
-import { getAnswerDue } from "@/features/inquiry/utils/answerDue";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -31,11 +30,10 @@ const MAX_PAGE_SIZE = 100;
 export type InquiryFilter = Omit<InquiryListParams, "page" | "size">;
 
 /**
- * 왼쪽 목록. 「답변할 문의」는 기한이 빠른 순이라 모두 받아 여기서 줄 세우고(서버는 최신순뿐 — AJ-26),
+ * 왼쪽 목록. 「답변할 문의」는 기한이 빠른 순이라 모두 받아 여기서 줄 세우고,
  * 나머지는 최신순으로 20건씩 잇는다.
  */
 export function useInquiryRows(filter: InquiryFilter, enabled = true) {
-  const holidays = useBusinessHolidays();
   const isWaiting = filter.status === "WAITING";
 
   const query = useInfiniteQuery({
@@ -75,13 +73,8 @@ export function useInquiryRows(filter: InquiryFilter, enabled = true) {
     );
     const list = [...unique.values()];
     if (!isWaiting) return list;
-    const dueAt = new Map(
-      list.map((item) => [item.inquiryId, getAnswerDue(item, holidays).at])
-    );
-    return list.sort(
-      (a, b) => dueAt.get(a.inquiryId)! - dueAt.get(b.inquiryId)!
-    );
-  }, [data, holidays, isWaiting]);
+    return list.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  }, [data, isWaiting]);
 
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
@@ -119,10 +112,10 @@ export function useInquiryTypes() {
 export function useRegisterAnswer() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (variables: { inquiryId: number; content: string }) =>
-      inquiryService.registerAnswer(variables.inquiryId, {
-        content: variables.content,
-      }),
+    mutationFn: (variables: InquiryAnswerRequest & { inquiryId: number }) => {
+      const { inquiryId, ...data } = variables;
+      return inquiryService.registerAnswer(inquiryId, data);
+    },
     onSuccess: (_response, { inquiryId }) => {
       void queryClient.invalidateQueries({
         queryKey: [INQUIRY_DETAIL_QUERY_KEY, inquiryId],

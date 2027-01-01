@@ -15,7 +15,6 @@ import {
 import { formatEventTime } from "@/common/utils/dueText";
 import { formatDateOnly } from "@/common/utils/formatDate";
 import { useGetClaimDetail } from "@/features/claim/hooks/useAdminClaimQueries";
-import { useConsumerDetail } from "@/features/consumer/hooks/useConsumerDetail";
 import { useInquiryRows } from "@/features/inquiry/hooks/useInquiryQueries";
 import type { InquiryDetail } from "@/features/inquiry/types/inquiry";
 import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
@@ -102,7 +101,7 @@ export default function InquirySide(props: {
 
 function LinkedWork(props: { inquiry: InquiryDetail }) {
   const { inquiry } = props;
-  if (inquiry.sanctionAppeal) return <SanctionInfo userId={inquiry.userId} />;
+  if (inquiry.sanctionAppeal) return <SanctionInfo inquiry={inquiry} />;
   if (inquiry.claimId !== null) {
     return (
       <ClaimInfo claimId={inquiry.claimId} disputeAt={inquiry.createdAt} />
@@ -311,27 +310,22 @@ function ClaimInfo(props: { claimId: number; disputeAt: string }) {
   );
 }
 
-function SanctionInfo(props: { userId: number }) {
-  const { data, isError } = useConsumerDetail(props.userId);
-  const sanction = data?.statusCard.sanction;
+function SanctionInfo({ inquiry }: { inquiry: InquiryDetail }) {
+  const sanction = inquiry.linked?.sanction;
   return (
     <PanelSection title="이용 정지">
-      {!data ? (
-        <Quiet>{pendingText(isError)}</Quiet>
-      ) : !sanction ? (
+      {!sanction || sanction.releasedAt ? (
         <Quiet>지금은 정지되어 있지 않습니다</Quiet>
       ) : (
         <KvList>
           <KvRow label="사유">{sanction.reasonLabel ?? "—"}</KvRow>
           <KvRow label="기간">
             {formatDateOnly(sanction.suspendedAt)} ~{" "}
-            {sanction.term?.endsOn
-              ? sanction.term.endsOn.replaceAll("-", ".")
-              : "기간 없음"}
+            {sanction.endsOn?.replaceAll("-", ".") ?? "기간 없음"}
           </KvRow>
-          {sanction.term?.appealDeadlineAt && (
+          {sanction.appealDeadlineAt && (
             <KvRow label="의견 제출 기한">
-              {formatDateOnly(sanction.term.appealDeadlineAt)}
+              {formatDateOnly(sanction.appealDeadlineAt)}
             </KvRow>
           )}
         </KvList>

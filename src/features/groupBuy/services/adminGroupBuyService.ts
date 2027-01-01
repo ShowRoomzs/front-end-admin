@@ -7,10 +7,12 @@ import type {
   AdminGroupBuyListItem,
   AdminGroupBuyListParams,
   AdminGroupBuySummary,
+  AdminGroupBuyTodoItem,
   EmergencySuspensionBody,
   NoticeOptions,
   OpenRejectBody,
   PostHideBody,
+  PostKeepHiddenBody,
   PostRevision,
   SuspensionNoticeBody,
   SuspensionWithdrawBody,
@@ -23,6 +25,14 @@ export const adminGroupBuyService = {
   getList: async (params: AdminGroupBuyListParams) => {
     const { data } = await apiInstance.get<PageResponse<AdminGroupBuyListItem>>(
       BASE,
+      { params: paramsToSearchParams(params) }
+    );
+    return data;
+  },
+
+  getTodos: async (params: { keyword: string; page: number; size: number }) => {
+    const { data } = await apiInstance.get<PageResponse<AdminGroupBuyTodoItem>>(
+      `${BASE}/todos`,
       { params: paramsToSearchParams(params) }
     );
     return data;
@@ -97,6 +107,16 @@ export const adminGroupBuyService = {
     const { data } = await apiInstance.post<ActionResponse>(
       `${BASE}/${groupBuyId}/post/unhide`,
       { expectedRevisionNo },
+      { suppressErrorToast: true }
+    );
+    return data;
+  },
+
+  /** 노출 중지 유지 — 읽은 판본을 돌려준다. 그사이 수정됐으면 409 GROUP_BUY_POST_CHANGED_SINCE_VIEW */
+  keepPostHidden: async (groupBuyId: number, body: PostKeepHiddenBody) => {
+    const { data } = await apiInstance.post<ActionResponse>(
+      `${BASE}/${groupBuyId}/post/keep-hidden`,
+      body,
       { suppressErrorToast: true }
     );
     return data;

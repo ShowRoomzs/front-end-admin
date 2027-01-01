@@ -39,6 +39,8 @@ export interface CreatorApplicationInfo {
   /** 반려 시 파기되어 null */
   followerCount: number | null;
   appliedAt: string;
+  /** 검토 기한(신청 + 3영업일 23:59:59). 처리한 신청은 null */
+  dueAt: string | null;
   processedAt: string | null;
   status: CreatorApplicationStatus;
   rejectReason: string | null;
@@ -94,15 +96,14 @@ export interface CreatorApplicationDetailInfo {
   applicationId: number;
   status: Exclude<CreatorApplicationStatus, null>;
   appliedAt: string;
+  /** 검토 기한(신청 + 3영업일 23:59:59). 처리한 신청은 null */
+  dueAt: string | null;
   processedAt: string | null;
   processorEmail: string | null;
   rejectReasonType: string | null;
   rejectReasonDetail: string | null;
-  /**
-   * 「기타」로 반려하며 신청자에게 보낸 사유(AF-24). 이 칸을 받는 서버는 늘(null로라도) 준다 —
-   * 응답에 없으면 반려 요청에도 받는 자리가 없는 서버다
-   */
-  applicantNotice?: string | null;
+  /** 「기타」로 반려하며 신청자에게 보낸 사유(AF-24) */
+  applicantNotice: string | null;
   /**
    * 반려 통지 메일(백엔드 58 5-24) — true 발송 성공 · false 발송 실패(재발송하지 않는다 · 신청자에게 따로 연락) ·
    * null 기록 없음(이 기능 이전 반려 · 업무 이메일 없음 · 발송 중)
@@ -112,8 +113,6 @@ export interface CreatorApplicationDetailInfo {
   personalDataPurgeDueAt: string | null;
   /** 반려 정보 파기 시각 */
   personalDataPurgedAt: string | null;
-  /** 재신청 가능일(KST 날짜). 백엔드 요청 AF-25로 없어질 값이라 없을 수 있다 */
-  reapplyAvailableOn?: string | null;
 
   // 본인 인증
   name: string | null;
@@ -145,7 +144,7 @@ export interface CreatorApplicationDetailInfo {
 /**
  * 반려 통지 미리보기 — `GET /admin/creator/applications/{id}/reject-preview`
  * (`CreatorRejectionNoticeResponse`). 실제 발송 메일과 같은 템플릿으로 만든다.
- * 날짜 두 개는 KST 날짜(`LocalDate`, `YYYY-MM-DD`)라 시각 보정을 하지 않는다.
+ * `rejectedOn`은 KST 날짜(`LocalDate`, `YYYY-MM-DD`)라 시각 보정을 하지 않는다.
  */
 export interface CreatorRejectionNoticePreview {
   reasonType: CreatorRejectionReasonType;
@@ -154,8 +153,6 @@ export interface CreatorRejectionNoticePreview {
   /** 신청자에게 가는 사유 라벨 */
   noticeLabel: string;
   rejectedOn: string;
-  /** 백엔드 요청 AF-25로 없어질 값이라 없을 수 있다 */
-  reapplyAvailableOn?: string | null;
   subject: string;
   /** 줄바꿈(\n) 단락 — 상세 사유는 담기지 않는다 */
   body: string;
@@ -163,7 +160,7 @@ export interface CreatorRejectionNoticePreview {
 
 export interface CreatorApplicationRejectData {
   rejectReasonType: CreatorRejectionReasonType;
-  /** 신청자에게 보낼 사유 — 「기타」만. 다른 사유에 보내면 400 */
+  /** 신청자에게 보낼 사유(100자) — 「기타」면 필수. 다른 사유에 보내면 400 */
   applicantNotice?: string;
   rejectReasonDetail?: string;
 }

@@ -19,7 +19,6 @@ import { StepTrail } from "@/common/components/Panel/StatusBlocks";
 import toast from "@/common/lib/toast";
 import { getNextTaskId } from "@/common/utils/nextTask";
 import { objectParticle } from "@/common/utils/particle";
-import { useGetAdminContractDetail } from "@/features/contract/hooks/useAdminContractQueries";
 import {
   getApiErrorCode,
   getApiErrorMessage,
@@ -48,6 +47,7 @@ import {
   useExecuteSuspension,
   useGetAdminGroupBuyDetail,
   useHidePost,
+  useKeepPostHidden,
   useNoticeSuspension,
   useRejectOpen,
   useUnhidePost,
@@ -71,6 +71,7 @@ type DialogKind =
   | "approveOpen"
   | "rejectOpen"
   | "hide"
+  | "keepHidden"
   | "suspend"
   | "execute"
   | "withdraw"
@@ -167,12 +168,6 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
   const { state } = useLocation();
   const tasks = useGroupBuyTasks("");
 
-  // 해지 요청 · 해지 결과는 계약 상세에만 있다(AG-12)
-  const needsContract = ["PREPARING", "READY", "TERMINATED"].includes(status);
-  const { data: contract } = useGetAdminContractDetail(
-    needsContract ? detail.contract.contractId : 0
-  );
-
   const [pickedTab, setPickedTab] = useState(() => firstTab(detail));
   const tab = hasOpened(detail) ? pickedTab : "post";
   const [dialog, setDialog] = useState<DialogKind | null>(null);
@@ -182,6 +177,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
   const rejectOpen = useRejectOpen();
   const hidePost = useHidePost();
   const unhidePost = useUnhidePost();
+  const keepHidden = useKeepPostHidden();
   const notice = useNoticeSuspension();
   const emergency = useEmergencySuspend();
   const execute = useExecuteSuspension();
@@ -191,7 +187,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
   /** 처리할 일이었으면 다음 할 일을 열고(없으면 목록), 아니면 이 자리에 머문다 */
   const finish = (message: string, description?: string) => {
     closeDialog();
-    const ids = tasks.rows.map((row) => row.item.groupBuyId);
+    const ids = [...new Set(tasks.rows.map((row) => row.groupBuyId))];
     if (!ids.includes(groupBuyId)) {
       toast.success(message, { description });
       return;
@@ -224,6 +220,19 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
         ),
     });
 
+  /** 읽는 사이 본문이 바뀌었으면 새로 받아 다시 읽게 한다 */
+  const handleRevisionError = (error: unknown, fallback: string) => {
+    if (getApiErrorCode(error) !== "GROUP_BUY_POST_CHANGED_SINCE_VIEW") {
+      toast.error(getApiErrorMessage(error) ?? fallback);
+      return;
+    }
+    closeDialog();
+    toast.info("그사이 인플루언서가 본문을 고쳤습니다.", {
+      description: "바뀐 본문을 불러왔습니다. 다시 읽어 주세요.",
+    });
+    onRefetch();
+  };
+
   const handleUnhide = () =>
     unhidePost.mutate(
       {
@@ -232,18 +241,8 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
       },
       {
         onSuccess: () => finish(`${title}의 게시물을 다시 노출했습니다.`),
-        onError: (error) => {
-          if (getApiErrorCode(error) === "GROUP_BUY_POST_CHANGED_SINCE_VIEW") {
-            toast.info("그사이 인플루언서가 본문을 고쳤습니다.", {
-              description: "바뀐 본문을 불러왔습니다. 다시 읽어 주세요.",
-            });
-            onRefetch();
-            return;
-          }
-          toast.error(
-            getApiErrorMessage(error) ?? "게시물을 다시 노출하지 못했습니다."
-          );
-        },
+        onError: (error) =>
+          handleRevisionError(error, "게시물을 다시 노출하지 못했습니다."),
       }
     );
 
@@ -336,13 +335,11 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
           openButton("중단 철회", "withdraw", true)}
       </PanelActions>
     );
-  } else if (taskOf(detail) === "POST_EDITED") {
+  } else if (taskOf(detail) === "POST_FIX_REVIEW") {
     actions = (
-      <PanelActions note="노출 중지 유지는 준비 중입니다">
-        {/* 고친 본문을 거절하는 요청이 서버에 없다(AG-7) */}
-        <button type="button" className={PANEL_BTN} disabled>
-          노출 중지 유지
-        </button>
+      <PanelActions>
+        {permissions.canUnhidePost &&
+          openButton("노출 중지 유지", "keepHidden")}
         <button
           type="button"
           className={PANEL_BTN_PRIMARY}
@@ -386,11 +383,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
         </PanelMain>
         <PanelSide>
           <PanelSideBody>
-            <GroupBuyStatus
-              detail={detail}
-              contract={contract}
-              onOpenAttachment={openAttachment}
-            />
+            <GroupBuyStatus detail={detail} onOpenAttachment={openAttachment} />
             <GroupBuyInfo detail={detail} />
             <HistorySection items={toHistoryEntries(detail)} />
             {(permissions.canNoticeSuspension ||
@@ -446,6 +439,34 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
           }
         />
       )}
+      {dialog === "keepHidden" && (
+        <HidePostDialog
+          {...dialogProps}
+          isKeeping
+          isSubmitting={keepHidden.isPending}
+          onConfirm={({ reasonCode, detail: text, observedRevisionNo }) =>
+            keepHidden.mutate(
+              {
+                groupBuyId,
+                body: {
+                  reasonCode,
+                  detail: text,
+                  expectedRevisionNo: observedRevisionNo ?? 0,
+                },
+              },
+              {
+                onSuccess: () =>
+                  finish(`${title}의 게시물 노출 중지를 유지했습니다.`),
+                onError: (error) =>
+                  handleRevisionError(
+                    error,
+                    "게시물 노출 중지를 유지하지 못했습니다."
+                  ),
+              }
+            )
+          }
+        />
+      )}
       {dialog === "suspend" && (
         <SuspendDialog
           {...dialogProps}
@@ -454,13 +475,7 @@ function Loaded(props: { detail: Detail; onRefetch: () => unknown }) {
             notice.mutate(
               { groupBuyId, body },
               {
-                onSuccess: (result) =>
-                  finish(
-                    `${title}의 중단 예고를 보냈습니다.`,
-                    result.clauseCaution === "C2_POST_ALTERATION"
-                      ? "게시물 변경을 사유로 삼은 3호 예고는 브랜드가 소명하기 어려운 사유입니다."
-                      : undefined
-                  ),
+                onSuccess: () => finish(`${title}의 중단 예고를 보냈습니다.`),
               }
             )
           }

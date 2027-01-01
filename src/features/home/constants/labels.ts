@@ -27,12 +27,6 @@ interface TodoQueueMeta {
 /** 큐 코드 → 칸 · 이름. 선언 순서가 「그 밖」 목록의 순서다(시안 규칙표 순서) */
 export const TODO_QUEUES: Record<string, TodoQueueMeta> = {
   CONTRACT_REVIEW: { stage: "CONTRACT", label: "계약 검토" },
-  CONTRACT_EXPIRY: {
-    stage: "CONTRACT",
-    label: "계약 만료 확인",
-    noDeadline: true,
-  },
-  // 다음 서버가 `CONTRACT_EXPIRY` 대신 준다(AG-16) — 기한이 있다
   CONTRACT_SIGNATURE: { stage: "CONTRACT", label: "계약 서명 확인" },
   CONTRACT_TERMINATION: { stage: "CONTRACT", label: "해지 요청 검토" },
   CONTRACT_CONCLUSION: {
@@ -45,23 +39,17 @@ export const TODO_QUEUES: Record<string, TodoQueueMeta> = {
     label: "오픈 승인 검토",
     urgentLabel: "공구 오픈 승인",
   },
+  POST_FIX_REVIEW: { stage: "OPEN", label: "게시물 수정 확인" },
+  PRODUCT_REVIEW: {
+    stage: "OPEN",
+    label: "상품 재검토",
+  },
   EARLY_CLOSE_REQUEST: { stage: "SELLING", label: "조기 마감 요청 검토" },
   SUSPEND_REQUEST: { stage: "SELLING", label: "중단 요청 검토" },
   APPEAL_REVIEW: { stage: "SELLING", label: "의견 검토", noDeadline: true },
   REFUND_FAILED: { stage: "DELIVERY", label: "환불 실패" },
   REFUND_EXECUTION: { stage: "DELIVERY", label: "환불 대기" },
   REFUND_TRANSFER: { stage: "DELIVERY", label: "환불 대기" },
-  DELIVERY_EXCEPTION: {
-    stage: "DELIVERY",
-    label: "배송 이상 확인",
-    noDeadline: true,
-  },
-  PROCESSING_DELAY: {
-    stage: "DELIVERY",
-    label: "주문 처리 지연 확인",
-    noDeadline: true,
-  },
-  // 다음 서버는 위 둘 대신 아래 둘을 준다(AH-18)
   ORDER_PROCESSING_DELAY: {
     stage: "DELIVERY",
     label: "주문 처리 지연 확인",
@@ -73,18 +61,28 @@ export const TODO_QUEUES: Record<string, TodoQueueMeta> = {
     noDeadline: true,
   },
   CLAIM_DISPUTE: { stage: "DELIVERY", label: "반려 이의 확인" },
+  WITHDRAWN_BRAND_INSPECTION: {
+    stage: "DELIVERY",
+    label: "탈퇴 브랜드 검수",
+  },
   PAYOUT_FAILED: { stage: "SETTLEMENT", label: "지급 실패" },
   CLAWBACK_UNRECOVERABLE: {
     stage: "SETTLEMENT",
     label: "반환 청구",
     noDeadline: true,
   },
+  CLAWBACK_DEPOSIT: { stage: "SETTLEMENT", label: "입금 확인" },
   TAX_INVOICE_ISSUE: {
     stage: "SETTLEMENT",
     label: "수수료 세금계산서 등록",
     urgentLabel: "세금계산서 등록",
   },
+  CREDIT_INVOICE_ISSUE: {
+    stage: "SETTLEMENT",
+    label: "수정세금계산서 등록",
+  },
   TAX_INVOICE_VERIFY: { stage: "SETTLEMENT", label: "세금계산서 확인" },
+  CASH_RECEIPT_REQUEST: { stage: "SETTLEMENT", label: "현금영수증 요청" },
   BRAND_APPLICATION: { stage: "MEMBER", label: "브랜드 입점 심사" },
   CREATOR_APPLICATION: { stage: "MEMBER", label: "인플루언서 입점 심사" },
   CHANGE_REQUEST: { stage: "MEMBER", label: "변경 요청 검토" },
@@ -93,6 +91,10 @@ export const TODO_QUEUES: Record<string, TodoQueueMeta> = {
     stage: "MEMBER",
     label: "1:1 문의 답변",
     urgentLabel: "문의 답변 기한 지남",
+  },
+  PRODUCT_INQUIRY_DELETE: {
+    stage: "MEMBER",
+    label: "상품 문의 삭제 요청 검토",
   },
   POST_REPORT: { stage: "MEMBER", label: "신고 게시물 검토" },
 };

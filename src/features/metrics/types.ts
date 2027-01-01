@@ -1,103 +1,149 @@
 /*
-  어드민 운영 지표 — 백엔드 `AdminMetricsDto`(origin/main · 1017 설계서 7절)와 1:1.
-  시각 필드는 전부 UTC 순간(`…Z`) → parseServerDateTime. `asOf`는 now() 기반. `period` · `compare`의 from/to와
-  `chart.points[].bucket`은 서버가 KST 날짜 경계(00:00)로 자른 뒤 UTC로 바꾼 값이다(10.01 00:00 KST =
-  `2026-09-30T15:00:00Z` · TODAY의 `period.to`만 now()) — 날짜로 쓸 때 KST로 고정한다.
+  운영 지표 — 백엔드 AdminMetricsDto와 1:1.
+  날짜(from · to …)는 전부 한국 날짜(yyyy-MM-dd)이고 시작 · 끝을 모두 포함한다. asOf만 UTC 순간이다.
 */
 
-export type MetricsPreset = "TODAY" | "D7" | "M1" | "M6" | "CUSTOM";
+export type MetricKey =
+  | "GMV"
+  | "ORDERS"
+  | "GMV_MEDIAN"
+  | "RETURN_EXCHANGE_RATE"
+  | "GROUP_BUYS_RUN"
+  | "MIN_QUANTITY_RATE"
+  | "BRAND_ROI"
+  | "ACTIVE_CREATORS"
+  | "ACTIVE_BRANDS"
+  | "CREATOR_REGROUPBUY_RATE"
+  | "BRAND_RECONTRACT_RATE"
+  | "CONTRACTS_ESTABLISHED"
+  | "NEW_ONBOARDING"
+  | "BUYERS"
+  | "NEW_CONSUMERS"
+  | "REPURCHASE_RATE"
+  | "FOLLOWER_CONVERSION"
+  | "ON_TIME_RATE";
 
-export type MetricsTab =
-  "CORE" | "SUPPLY" | "GROUP_BUY" | "DEMAND" | "OPERATION";
+export type MetricsPeriodType = "WEEK" | "MONTH" | "QUARTER" | "YEAR";
 
-export type MetricsUnit = "HOUR" | "DAY" | "WEEK" | "MONTH";
+/** 기간 파라미터 — 직접 선택은 최대 1년 */
+export type MetricsPeriodParams =
+  | { periodType: MetricsPeriodType; date: string }
+  | { periodType: "CUSTOM"; from: string; to: string };
 
-export type MetricValueType =
-  "COUNT" | "AMOUNT" | "RATE" | "RATIO" | "DAYS" | "HOURS";
+export type MetricsUnit =
+  | "DAY"
+  | "WEEK"
+  | "MONTH"
+  | "RECENT_WEEKS"
+  | "CUMULATIVE";
 
-/** 증감 판정 — 지표 방향(betterWhen)으로 서버가 매긴다 */
-export type DeltaKind = "GOOD" | "BAD" | "NEUTRAL";
+/** 거래액 · 주문 · 반품·교환율 표의 줄 기준 */
+export type MetricsTableBy = "GROUP_BUY" | "BRAND" | "CREATOR";
 
 export interface MetricsPeriod {
-  /** 시작(포함) */
   from: string;
-  /** 끝(제외) — 오늘 00:00(TODAY는 지금) */
+  /** 센 마지막 날 — 진행 중인 기간은 어제, 비교 기간은 견주는 마지막 날 */
   to: string;
-  /** 예: 「10.15 ~ 10.21 (7일)」 */
+  /** 달력에서 그 기간의 마지막 날 */
+  fullTo: string;
+  /** to가 fullTo보다 앞이다 */
+  partial: boolean;
+  /** 비교 기간은 「8월」 · 「앞 주」 · 「앞 27일」 */
   label: string;
 }
 
-export interface MetricsPoint {
-  /** 버킷 시작 */
-  bucket: string;
-  /** 「10.15」 · 「9시」 · 「10.13~」 · 「2026.10」 */
-  label: string;
-  value: number;
+export interface MetricFigure {
+  /** 계산할 수 없으면 null */
+  value: number | null;
+  /** 비율의 해당 · 전체 */
+  numerator: number | null;
+  denominator: number | null;
+  /** 값에 딸린 숫자 — 그 지표의 것만 온다 */
+  detail: {
+    /** 거래액 — 예상 수수료 */
+    expectedFee: number | null;
+    /** 반품·교환율 — 브랜드 책임 반품 */
+    brandFaultReturns: number | null;
+    /** 판매한 공구 — 판매 중 · 종료 */
+    selling: number | null;
+    ended: number | null;
+    /** 신규 입점 — 브랜드 · 인플루언서 */
+    brands: number | null;
+    creators: number | null;
+  } | null;
 }
 
-export interface MetricsChart {
-  metricKey: string;
+export interface Metric {
+  key: MetricKey;
   label: string;
-  unit: MetricsUnit | string;
-  total: number;
-  /** 비교 기간 합계 대비 증감(절대값) */
-  delta: number;
-  points: Array<MetricsPoint>;
-  /**
-   * 비교 기간의 같은 지표(백엔드 58 5-32) — 같은 단위 버킷 · 현재 버킷 수만큼 · i번째가 `points[i]`와 짝.
-   * 비교 기간이 짧으면 개수가 적을 수 있다(모자란 칸은 회색 막대를 비운다).
-   */
-  comparePoints: Array<MetricsPoint>;
-}
-
-export interface MetricsRow {
-  key: string;
-  label: string;
-  /** 지표 이름 아래 보조 설명 한 줄 */
-  note: string;
-  valueType: MetricValueType | string;
-  /** 계산할 수 없으면 null(분모 0) */
-  current: number | null;
-  previous: number | null;
-  /** 증감 — 비율은 %p */
+  /** 세는 법 한 줄 */
+  definition: string;
+  valueType: "COUNT" | "AMOUNT" | "RATE" | "RATIO";
+  unit: string;
+  current: MetricFigure;
+  /** 견줄 앞 기간이 없으면 null */
+  previous: MetricFigure | null;
+  /** 차이 — 비율은 %p */
   delta: number | null;
-  deltaKind: DeltaKind | string;
-  /** 비율 지표의 분자/분모(「4/6」) */
-  currentCount: string | null;
-  previousCount: string | null;
-  /** 값을 나눠 적는 지표(신규 입점 「1곳 · 3명」) — 있으면 값 칸에 숫자 대신 쓴다 */
-  currentBreakdown: string | null;
-  previousBreakdown: string | null;
-}
-
-export interface MetricsBreakdown {
-  title: string;
-  columns: Array<string>;
-  rows: Array<Array<string>>;
+  /** 차이(%) — 적지 않는 지표 · 앞 기간이 작으면 null */
+  deltaPercent: number | null;
+  /** BAD만 빨간 글자 */
+  deltaKind: "GOOD" | "BAD" | "NEUTRAL";
 }
 
 /** GET /v1/admin/metrics */
 export interface AdminMetrics {
-  /** 적용된 프리셋 — 요청에서 생략하면 M1 */
-  preset: MetricsPreset | string;
-  tab: MetricsTab | string;
   period: MetricsPeriod;
-  compare: MetricsPeriod;
-  chart: MetricsChart;
-  /** 핵심 탭만 — 4칸 */
-  cards: Array<MetricsRow> | null;
-  rows: Array<MetricsRow>;
-  breakdown: MetricsBreakdown;
-  asOf: string;
+  /** 서비스를 열기 전이면 null */
+  compare: MetricsPeriod | null;
+  /** 정하지 않았으면 null */
+  serviceOpenDate: string | null;
+  /** 숫자 18개 — 왼쪽 목록 순서 */
+  metrics: Array<Metric>;
 }
 
-/** 기간 파라미터 — CUSTOM일 때만 from · to(yyyy-MM-dd · 포함 · 최대 1년) */
-export interface MetricsPeriodParams {
-  preset: MetricsPreset;
-  from?: string;
-  to?: string;
+export interface MetricsPoint {
+  /** 막대를 눌렀을 때 표 조회의 bucket */
+  from: string;
+  to: string;
+  /** 「09.01」 · 「09.01 ~ 06」 · 「9월」 */
+  label: string;
+  /** 아직 오지 않은 막대는 null */
+  figure: MetricFigure | null;
+  /** 아직 다 지나지 않은 막대 */
+  partial: boolean;
+  /** 최근 8주에서 고른 주만 true */
+  inPeriod: boolean;
 }
 
-export interface MetricsQueryParams extends MetricsPeriodParams {
-  tab: MetricsTab;
+/** GET /v1/admin/metrics/{key}/chart */
+export interface MetricsChart {
+  unit: MetricsUnit;
+  /** 맨 앞이 기본 */
+  units: Array<{ unit: MetricsUnit; label: string }>;
+  points: Array<MetricsPoint>;
+  /** 회색 선 — i번째가 points[i]와 짝. 일별은 더 길 수 있고, 앞 기간에 없는 날짜는 null */
+  previousPoints: Array<MetricsPoint | null>;
+}
+
+/** GET /v1/admin/metrics/{key}/table */
+export interface MetricsTable {
+  title: string;
+  /** 줄을 누르면 가는 상세 */
+  targetType: MetricsTableBy | null;
+  /** 증감 열은 뺀 열 이름 */
+  columns: Array<string>;
+  /** 굵게 적는 열 */
+  highlight: number | null;
+  deltaColumn: {
+    label: string;
+    valueType: "COUNT" | "AMOUNT" | "RATE";
+    unit: string;
+  } | null;
+  rows: Array<{
+    targetId: number | null;
+    cells: Array<string>;
+    /** 계산할 수 없으면 null */
+    delta: number | null;
+  }>;
 }

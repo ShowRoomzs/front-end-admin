@@ -62,16 +62,17 @@ export default function PostToolbar(props: {
             </button>
           )}
           {/* 수정을 확인할 차례면 오른쪽 아래에 같은 버튼이 있다 */}
-          {permissions.canUnhidePost && taskOf(detail) !== "POST_EDITED" && (
-            <button
-              type="button"
-              className={PANEL_BTN_SM}
-              disabled={isUnhiding}
-              onClick={onUnhide}
-            >
-              다시 노출
-            </button>
-          )}
+          {permissions.canUnhidePost &&
+            taskOf(detail) !== "POST_FIX_REVIEW" && (
+              <button
+                type="button"
+                className={PANEL_BTN_SM}
+                disabled={isUnhiding}
+                onClick={onUnhide}
+              >
+                다시 노출
+              </button>
+            )}
         </div>
       )}
     </div>

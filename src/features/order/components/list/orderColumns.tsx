@@ -1,20 +1,20 @@
 import { GroupLines } from "@/features/order/components/list/GroupLines";
+import { ShipmentLines } from "@/features/order/components/list/ShipmentLines";
 import { DueText } from "@/common/components/Panel/DueText";
-import { TEXT_QUIET } from "@/common/components/Panel/panelStyle";
+import { TEXT_OVER, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
 import {
   issueLabel,
   STALL_CHOICE_TEXT,
 } from "@/features/order/constants/labels";
 import { TAB_STATUS } from "@/features/order/constants/params";
-import type { ExceptionItem } from "@/features/order/exceptionTypes";
 import type {
   AdminOrderGroupSummary,
   AdminOrderListItem,
-  AdminOrderStallChoice,
   OrderListState,
 } from "@/features/order/types";
 import {
+  formatMonthDay,
   formatNumber,
   formatShortDateTime,
 } from "@/features/order/utils/format";
@@ -23,42 +23,51 @@ import type { ReactNode } from "react";
 /** 고른 칸에 걸린 브랜드만 적는다. 전체와 검색 결과는 모두 */
 function groupsOf(
   order: AdminOrderListItem,
-  { tab, only, keyword }: OrderListState,
-  issues: Map<number, ExceptionItem> | undefined
+  { tab, only, keyword }: OrderListState
 ) {
   const status = only === "RETURNING" ? "RETURNING" : TAB_STATUS[tab];
   const matched = order.groups.filter((group) => {
     if (keyword) return true;
     if (tab === "ISSUE") return issueLabel(group) !== null;
-    if (only === "SHIP_OVERDUE") return issues?.has(group.deliveryGroupId);
+    if (only === "SHIP_OVERDUE") return group.shipOverdue;
     if (only === "CANCEL_REQUESTED") return group.cancelRequested;
     return !status || group.status === status;
   });
   return matched.length > 0 ? matched : order.groups;
 }
 
-function stallText(choice: AdminOrderStallChoice) {
-  switch (choice.state) {
+/** 배송 이상의 「다음에 일어날 일」 */
+function nextText({ status, trackingAlert, ...group }: AdminOrderGroupSummary) {
+  if (status === "RETURNING") return "반송되면 전액 자동 환불";
+  if (trackingAlert === "PICKUP_UNCONFIRMED") {
+    return "브랜드가 택배사에 확인하는 중";
+  }
+  const { stallChoice, purchaseConfirm } = group;
+  switch (stallChoice?.state) {
     case "WAITING":
-      return STALL_CHOICE_TEXT.waiting(choice.daysUntilOpen);
+      return stallChoice.opensAt
+        ? `${formatMonthDay(stallChoice.opensAt)}부터 소비자가 재발송 · 환불 선택`
+        : STALL_CHOICE_TEXT.waiting(stallChoice.daysUntilOpen);
     case "OPEN":
-      return STALL_CHOICE_TEXT.open;
+      return purchaseConfirm?.dueAt
+        ? `소비자가 고르는 중 · 안 고르면 ${formatMonthDay(purchaseConfirm.dueAt)} 자동 구매확정`
+        : STALL_CHOICE_TEXT.open;
+    case "CHOSEN":
+      return STALL_CHOICE_TEXT.chosen(stallChoice.choiceLabel);
     default:
-      return STALL_CHOICE_TEXT.chosen(choice.choiceLabel);
+      return "";
   }
 }
 
-/** 확인할 것 — 취소 요청 · 발송이 늦은 주문의 자동 알림 · 배송 이상 · 반품·교환 */
-function checkText(
-  group: AdminOrderGroupSummary,
-  overdue: ExceptionItem | undefined
-) {
+/** 확인할 것 — 취소 요청 · 나눠 보낸 주문 · 배송 이상 · 반품·교환 */
+function checkText(group: AdminOrderGroupSummary) {
   const issue = issueLabel(group);
-  const { claim } = group;
+  const { claim, itemCount, shippedItemCount } = group;
   return [
     group.cancelRequested && "취소 요청 · 브랜드 응답 대기",
-    overdue?.noticeCount != null && `자동 알림 ${overdue.noticeCount}회`,
-    overdue?.nextStepLabel,
+    shippedItemCount > 0 &&
+      shippedItemCount < itemCount &&
+      `상품 ${itemCount}개 중 ${shippedItemCount}개 보냄`,
     issue && [issue, group.issueElapsedLabel].filter(Boolean).join(" · "),
     claim &&
       `${claim.label}${claim.count > 1 ? ` 외 ${claim.count - 1}건` : ""}`,
@@ -67,23 +76,27 @@ function checkText(
     .join(" · ");
 }
 
-function invoiceText(group: AdminOrderGroupSummary) {
-  return (
-    [group.carrierLabel, group.trackingNumber].filter(Boolean).join(" ") || "—"
-  );
-}
+const shipmentCount = (group: AdminOrderGroupSummary) =>
+  Math.max(1, group.shipments.length);
+
+const dateText = (value: string | null) =>
+  value ? formatMonthDay(value) : "—";
 
 type OrderColumn = PanelColumn<AdminOrderListItem>;
 
 /** 칸마다 다른 열(시안 A2 ~ A3-d) */
-export function orderColumns(
-  state: OrderListState,
-  issues: Map<number, ExceptionItem> | undefined
-): Array<OrderColumn> {
+export function orderColumns(state: OrderListState): Array<OrderColumn> {
+  const hasInvoice =
+    !state.keyword && (state.tab === "ISSUE" || state.tab === "SHIPPING");
   const lines =
     (render: (group: AdminOrderGroupSummary) => ReactNode) =>
     (order: AdminOrderListItem) => (
-      <GroupLines groups={groupsOf(order, state, issues)} render={render} />
+      <GroupLines
+        groups={groupsOf(order, state)}
+        render={render}
+        // 송장을 적는 칸에서만 송장 수만큼 줄이 늘어난다
+        lineCount={hasInvoice ? shipmentCount : undefined}
+      />
     );
 
   const number: OrderColumn = {
@@ -126,10 +139,7 @@ export function orderColumns(
     align: "right",
     render: (order) =>
       formatNumber(
-        groupsOf(order, state, issues).reduce(
-          (sum, group) => sum + group.amount,
-          0
-        )
+        groupsOf(order, state).reduce((sum, group) => sum + group.amount, 0)
       ),
   };
   const check: OrderColumn = {
@@ -137,18 +147,25 @@ export function orderColumns(
     header: "확인할 것",
     width: 230,
     render: lines((group) => {
-      const text = checkText(
-        group,
-        state.tab === "ISSUE" ? undefined : issues?.get(group.deliveryGroupId)
-      );
+      const text = checkText(group);
       return <span title={text}>{text}</span>;
     }),
   };
   const invoice: OrderColumn = {
     key: "invoice",
     header: "송장",
-    width: 200,
-    render: lines(invoiceText),
+    width: 220,
+    render: lines((group) => (
+      <ShipmentLines
+        group={group}
+        render={({ invoice, names }) => (
+          <span title={[invoice, names].filter(Boolean).join(" ")}>
+            {invoice}
+            {names && <span className={`ml-2 ${TEXT_QUIET}`}>{names}</span>}
+          </span>
+        )}
+      />
+    )),
   };
 
   const status: OrderColumn = {
@@ -189,25 +206,13 @@ export function orderColumns(
           key: "now",
           header: "지금",
           width: 190,
-          render: lines((group) =>
-            [
-              group.issueElapsedLabel,
-              issues?.get(group.deliveryGroupId)?.basisLabel,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          ),
+          render: lines((group) => group.issueElapsedLabel),
         },
         {
           key: "next",
           header: "다음에 일어날 일",
           render: lines((group) => {
-            const text = [
-              group.stallChoice && stallText(group.stallChoice),
-              issues?.get(group.deliveryGroupId)?.handlerLabel,
-            ]
-              .filter(Boolean)
-              .join(" · ");
+            const text = nextText(group);
             return <span title={text}>{text}</span>;
           }),
         },
@@ -236,11 +241,97 @@ export function orderColumns(
         check,
       ];
     case "SHIPPING":
-      return [number, paidAt, recipient, brand, groupBuy, invoice, check];
-    case "CONFIRMED":
+      return [
+        number,
+        paidAt,
+        recipient,
+        brand,
+        groupBuy,
+        invoice,
+        {
+          key: "last",
+          header: "마지막 기록",
+          width: 180,
+          render: lines((group) => (
+            <ShipmentLines group={group} render={({ last }) => last} />
+          )),
+        },
+        { ...check, width: 180 },
+      ];
     case "DELIVERED":
+    case "CONFIRMED":
+      return [
+        number,
+        paidAt,
+        recipient,
+        brand,
+        groupBuy,
+        amount,
+        {
+          key: "deliveredAt",
+          header: "배송완료일",
+          width: 96,
+          render: lines((group) => dateText(group.deliveredAt)),
+        },
+        {
+          key: "confirm",
+          header: "구매확정일",
+          width: 110,
+          render: lines(({ purchaseConfirm }) => {
+            if (purchaseConfirm?.confirmedAt) {
+              return formatMonthDay(purchaseConfirm.confirmedAt);
+            }
+            if (purchaseConfirm?.paused) {
+              return <span className={TEXT_QUIET}>멈춤</span>;
+            }
+            return purchaseConfirm?.dueAt
+              ? `${formatMonthDay(purchaseConfirm.dueAt)} 예정`
+              : "—";
+          }),
+        },
+        { ...check, width: 180 },
+      ];
     case "CANCEL":
-      return [number, paidAt, recipient, brand, groupBuy, amount, check];
+      return [
+        number,
+        paidAt,
+        recipient,
+        brand,
+        groupBuy,
+        amount,
+        {
+          key: "cancelType",
+          header: "취소 종류",
+          width: 130,
+          // 「소비자 취소 · 준비 시작 전」의 앞쪽만
+          render: lines(
+            ({ cancel }) => cancel?.cancelTypeLabel.split(" · ")[0] ?? "—"
+          ),
+        },
+        {
+          key: "cancelledAt",
+          header: "취소 일시",
+          width: 110,
+          render: lines(({ cancel }) =>
+            cancel ? formatShortDateTime(cancel.cancelledAt) : "—"
+          ),
+        },
+        {
+          key: "refund",
+          header: "환불",
+          width: 84,
+          render: lines(
+            ({ refund }) =>
+              refund && (
+                <span
+                  className={refund.status === "FAILED" ? TEXT_OVER : undefined}
+                >
+                  {refund.statusLabel.replace("환불 ", "")}
+                </span>
+              )
+          ),
+        },
+      ];
     default:
       return all;
   }

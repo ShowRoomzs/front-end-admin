@@ -3,11 +3,29 @@
   enum은 `domain/order/type/*`의 실제 상수다. LocalDateTime은 UTC 순간(`…Z`) ISO 문자열로 온다.
 */
 import type { PageParams } from "@/common/types/page";
+import type { RecordMemo } from "@/features/recordMemo/types";
 
 // ------------------------------------------------------------------ enum
 
 /** 탭 — 집행 대기(처리 중 포함) · 실패 · 완료 */
 export type RefundTab = "PENDING" | "FAILED" | "DONE";
+
+/** 맨 위 글자 줄의 묶음 */
+export type RefundView = "TODO" | "WAITING" | "DONE" | "REJECTED" | "ALL";
+
+/** 환불하기 · 다시 보내기 · 계좌로 보내기 · PG 결과 확인 중 · 계좌 등록 전 */
+export type RefundTodoKind =
+  | "EXECUTE"
+  | "RETRY"
+  | "TRANSFER"
+  | "PG_CHECKING"
+  | "ACCOUNT_WAITING";
+
+/** 환불계좌를 다시 요청하는 까닭 */
+export type RefundAccountReason =
+  | "HOLDER_MISMATCH"
+  | "ACCOUNT_INVALID"
+  | "UNRECEIVABLE";
 
 /** 경로 셀렉트 — 서버가 발생 경로(`RefundTaskSource`) 집합으로 바꾼다 */
 export type RefundRoute =
@@ -69,30 +87,38 @@ export type RefundExecuteOutcome = "DONE" | "FAILED" | "UNKNOWN" | "SKIPPED";
 
 // ------------------------------------------------------------------ 목록
 
-/** `GET /v1/admin/refunds` 조건 */
-export interface RefundListQuery extends PageParams {
-  tab: RefundTab;
+/** `GET /v1/admin/refunds/summary` 조건 */
+export interface RefundFilterQuery {
   route?: RefundRoute;
-  /** 환불번호 · 주문번호 · 결제번호 · PG 거래번호 — 모두 같아야 찾는다 */
-  keyword?: string;
-  sort: RefundSort;
-  /** 완료 탭만 — 며칠 전까지(서버 기본 30) */
-  days?: number;
-  userId?: number;
+  marketId?: number;
+  /** 처리한 날(yyyy-MM-dd · 한국 날짜) — 끝난 환불에만 걸린다 */
+  from?: string;
+  to?: string;
+  /** 한 칸 검색 — 묶음 · 조건 · 기간을 무시하고 전체에서 찾는다 */
+  q?: string;
 }
 
-/** 맨 위 글자 줄 */
-export type RefundListTab = "TASK" | "WAITING" | "DONE" | "VOID" | "ALL";
+/** `GET /v1/admin/refunds?view=` 조건 */
+export interface RefundListQuery extends RefundFilterQuery, PageParams {
+  view: RefundView;
+  sort?: RefundSort;
+}
 
-/** 처리한 날 — 환불 완료 · 전체에만 있다 */
-export type RefundPeriod = "DAY" | "WEEK" | "MONTH" | "YEAR";
+/** 소비자 한 사람의 환불 — 묶음 조회에는 소비자 조건이 없어 상태별로 받는다 */
+export interface RefundUserQuery extends PageParams {
+  tab: RefundTab;
+  userId: number;
+  days?: number;
+}
+
+/** 처리한 날 */
+export type RefundPeriod = "DAY" | "WEEK" | "MONTH";
 
 /** 주소창에 남는 목록 조건 — 비어 있으면 들어온 경로에 맞춰 채운다 */
 export interface RefundListParams extends PageParams {
   tab: string;
   route: string;
-  /** 브랜드명 — 처리할 일 · 기다리는 중에만 */
-  brand: string;
+  marketId: string;
   period: string;
   sort: string;
   keyword: string;
@@ -102,9 +128,9 @@ export interface RefundListParams extends PageParams {
 
 /** 바로잡은 목록 조건 */
 export interface RefundListState {
-  tab: RefundListTab;
+  tab: RefundView;
   route: RefundRouteFilter;
-  brand: string;
+  marketId: string;
   period: RefundPeriod;
   sort: RefundSort;
   keyword: string;
@@ -160,6 +186,27 @@ export interface RefundItem {
   method: RefundMethod;
   /** [송금 완료 기록] 가능 — 송금 대기(BANK_TRANSFER ∧ PENDING) */
   transferable: boolean;
+  /** 끝난 환불과 곧 저절로 나갈 환불은 null */
+  todoKind: RefundTodoKind | null;
+  todoKindLabel: string | null;
+  /** 환불 기한 — 끝났거나 계좌 등록 전이면 null */
+  dueAt: string | null;
+  overdue: boolean;
+  consumerName: string;
+  /** 환불했거나 거절한 시각 */
+  processedAt: string | null;
+  /** 「자동」 또는 운영자 이름 */
+  processedByName: string | null;
+  rejection: RefundRejection | null;
+  /** 묶음 조회에서만 채워진다 */
+  lastMemo: RecordMemo | null;
+}
+
+/** `AdminRefundRejection` */
+export interface RefundRejection {
+  reason: string | null;
+  operatorName: string | null;
+  rejectedAt: string;
 }
 
 // ------------------------------------------------------------------ 요약
@@ -189,6 +236,10 @@ export interface RefundSummary {
   pgCancelAmount: number;
   /** 송금 대기 금액(`transferPending` 건의 합) */
   bankTransferAmount: number;
+  /** 묶음별 건수 — 사유 · 브랜드 · 처리한 날 · 검색어가 걸린 값 */
+  viewCounts: Record<RefundView, number>;
+  /** 처리할 일 전체 — 조건과 상관없다(왼쪽 메뉴 숫자) */
+  todoCount: number;
 }
 
 // ------------------------------------------------------------------ 상세
@@ -363,6 +414,12 @@ export interface RefundDetail {
    * 나뉘지 않았으면 null
    */
   pairedRefundTaskId: number | null;
+  /** 환불 대기로 만든 날 + 3영업일. 계좌 송금은 계좌를 받은 날부터 세고, 받기 전이면 null */
+  dueAt: string | null;
+  overdue: boolean;
+  /** 지연배상금 — 기한 안이면 0. 끝난 환불은 완료일까지 센 값 */
+  delayCompensation: number;
+  rejection: RefundRejection | null;
 }
 
 /** `AdminRefundFreightAdjustment` — M1 운임 정산 요약(브랜드 정산 「± 운임 정산」과 같은 행) */
@@ -406,6 +463,22 @@ export interface RefundTransfer {
   /** 이 환급 건으로 소비자가 쓴 1:1 문의(「환불 계좌 안내」) 최신 1건 */
   linkedInquiryId: number | null;
   transferred: RefundTransferRecord | null;
+  /** 예금주가 주문한 소비자의 실명과 같은가 — 계좌나 실명이 없으면 null */
+  holderMatchesBuyer: boolean | null;
+  accountRequest: RefundAccountRequest | null;
+  /** 계좌를 받은 날 + 3영업일 — 아직 못 받았으면 null */
+  transferDueAt: string | null;
+}
+
+/** `AdminRefundAccountRequestInfo` — 소비자에게 환불계좌를 요청한 기록 */
+export interface RefundAccountRequest {
+  requestedAt: string | null;
+  /** 처음 요청은 null */
+  reason: RefundAccountReason | null;
+  reasonLabel: string | null;
+  /** 처음 것을 더해 3번까지 · 7일 간격 */
+  noticeCount: number;
+  accountReceivedAt: string | null;
 }
 
 // ------------------------------------------------------------------ 쓰기
