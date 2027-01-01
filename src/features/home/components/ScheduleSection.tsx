@@ -1,3 +1,4 @@
+import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import { HOME_CARD, HOME_FOCUS } from "@/features/home/constants/labels";
 import { useGetHomeSchedule } from "@/features/home/hooks/useAdminHome";
@@ -146,6 +147,7 @@ function Calendar(props: {
 }) {
   const { month, selected, today, days, itemsByDate, onMonthChange, onSelect } =
     props;
+  const holidays = useBusinessHolidays();
   return (
     <div className="border-r border-sz-n-200 px-4 py-3">
       <div className="mb-0.5 flex h-7 items-center gap-1">
@@ -190,7 +192,8 @@ function Calendar(props: {
           const isOn = day.isSame(selected, "day");
           const isToday = day.isSame(today, "day");
           const isOther = !day.isSame(month, "month");
-          const isWeekend = day.day() === 0 || day.day() === 6;
+          const isDayOff =
+            day.day() === 0 || day.day() === 6 || !!holidays?.has(dateKey(day));
           return (
             <button
               key={dateKey(day)}
@@ -214,7 +217,7 @@ function Calendar(props: {
                       ? "font-bold text-sz-accent-600"
                       : isOther
                         ? "text-sz-n-300"
-                        : isWeekend
+                        : isDayOff
                           ? "text-sz-n-500"
                           : "text-sz-n-900"
                 )}
