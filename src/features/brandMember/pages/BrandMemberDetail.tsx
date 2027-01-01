@@ -77,6 +77,7 @@ function BrandSide(props: {
           />
         )}
         <HistorySection
+          isCollapsible
           items={histories.items.map(brandHistoryEntry)}
           total={histories.total}
           onLoadMore={histories.onLoadMore}

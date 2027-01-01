@@ -13,16 +13,6 @@ import type { BaseParams } from "@/common/types/page";
 /** `AdminOrderTab` */
 export type AdminOrderTab = "ALL" | "DELIVERY_ISSUE" | "CANCEL";
 
-/** `AdminOrderSearchType` */
-export type AdminOrderSearchType =
-  | "ALL"
-  | "ORDER_NUMBER"
-  | "SUB_ORDER_NUMBER"
-  | "RECIPIENT"
-  | "BRAND"
-  | "TRACKING_NUMBER"
-  | "PG_TX_ID";
-
 /** `AdminOrderSort` */
 export type AdminOrderSort =
   "PAID_DESC" | "PAID_ASC" | "AMOUNT_DESC" | "ISSUE_OLDEST";
@@ -156,8 +146,8 @@ export interface AdminOrderListQuery extends BaseParams {
   userId?: number;
   paymentMethod?: PaymentMethod;
   trackingAlert?: TrackingAlert;
-  searchType?: AdminOrderSearchType;
-  keyword?: string;
+  /** 한 칸 검색 — 있으면 나머지 조건과 기간을 모두 무시한다 */
+  q?: string;
   sort?: AdminOrderSort;
   /** 결제일 시작(포함) — yyyy-MM-dd */
   from?: string;
@@ -686,6 +676,8 @@ export interface ShipmentRequest {
   carrier: DeliveryCarrier;
   trackingNumber: string;
   note: string;
+  /** 보낼 상품의 순번(1부터) — 비우면 보내지 않은 상품 전부 */
+  itemNos?: Array<number>;
 }
 
 /** `AdminCancelRequest` */

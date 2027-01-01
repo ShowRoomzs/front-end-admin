@@ -5,14 +5,17 @@ import {
 } from "@/common/components/Dialog/ActionDialog";
 import { DialogLead } from "@/features/order/components/shared/detailParts";
 import type { OrderTodo } from "@/features/order/types";
-import { parseInvoices } from "@/features/order/utils/pasteInvoices";
+import {
+  parseInvoices,
+  type PastedInvoice,
+} from "@/features/order/utils/pasteInvoices";
 import { useState } from "react";
 
 /** 송장번호 붙여 넣기 — 목록의 칸만 채운다. 등록은 목록에서 확인한 뒤에 한다 */
 export function PasteInvoiceDialog(props: {
   tasks: Array<OrderTodo>;
   onClose: () => void;
-  onFill: (invoices: Map<number, string>) => void;
+  onFill: (invoices: Map<number, Array<PastedInvoice>>) => void;
 }) {
   const { tasks, onClose, onFill } = props;
   const [text, setText] = useState("");

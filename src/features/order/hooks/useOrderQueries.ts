@@ -6,7 +6,11 @@ import type {
 } from "@/features/order/types";
 import { searchOrders } from "@/features/order/utils/searchOrders";
 import { sellerService } from "@/features/seller/services/sellerService";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 /** 상세 조건 셀렉트는 한 번에 받는 목록이다 — 서버 페이지 크기 상한(100) 안에서 받는다 */
 const OPTION_PAGE_SIZE = 100;
@@ -58,6 +62,16 @@ export function useGetOrderDetail(orderId: number | null) {
     enabled: orderId !== null,
     retry: false,
   });
+}
+
+/** 누를 때 상세를 한 번 받는다 — 서버가 조회 기록을 남기므로 미리 받지 않는다 */
+export function useLoadOrderDetail() {
+  const queryClient = useQueryClient();
+  return (orderId: number) =>
+    queryClient.fetchQuery({
+      queryKey: [ORDER_QUERY_KEYS.DETAIL, orderId],
+      queryFn: () => orderService.getDetail(orderId),
+    });
 }
 
 /** 상세 조건 「브랜드」 — 어드민 마켓 목록(`GET /v1/admin/markets`)을 그대로 쓴다 */

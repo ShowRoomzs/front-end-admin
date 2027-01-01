@@ -1,6 +1,5 @@
 import {
   ActionDialog,
-  DialogBox,
   DialogHint,
   DialogLabel,
   DialogSelect,
@@ -20,6 +19,7 @@ import {
   toDotDate,
   toEventTime,
   toLocalDateTime,
+  formatInvoice,
 } from "@/features/order/utils/format";
 import dayjs from "dayjs";
 import { useState } from "react";
@@ -125,7 +125,7 @@ export function DeliveredAtDialog(props: {
             <option value="">선택</option>
             {shipments.map((row) => (
               <option key={row.shipmentId} value={row.shipmentId}>
-                {row.carrierLabel} {row.trackingNumber}
+                {row.carrierLabel} {formatInvoice(row.trackingNumber)}
               </option>
             ))}
           </DialogSelect>
@@ -175,10 +175,10 @@ export function DeliveredAtDialog(props: {
       {isFuture && (
         <DialogHint isInvalid>오늘까지의 날짜만 넣을 수 있습니다</DialogHint>
       )}
-      <DialogBox>
+      <DialogHint>
         구매확정 예정일과 반품·교환 기간이 같은 만큼 함께 움직입니다. 브랜드와
         소비자에게 알림이 가고, 원래 값은 처리 이력에 남습니다.
-      </DialogBox>
+      </DialogHint>
     </ActionDialog>
   );
 }

@@ -83,6 +83,7 @@ function InfluencerSide(props: {
           />
         )}
         <HistorySection
+          isCollapsible
           items={histories.items.map(creatorHistoryEntry)}
           total={histories.total}
           onLoadMore={histories.onLoadMore}

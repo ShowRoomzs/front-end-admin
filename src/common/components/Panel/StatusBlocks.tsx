@@ -71,7 +71,7 @@ export function OperatorAction(props: {
 /** 시안 `.cqt` — 소비자 · 브랜드가 보낸 글. 줄바꿈을 그대로 보인다 */
 export function QuoteBox(props: { children: ReactNode }) {
   return (
-    <div className="whitespace-pre-line break-keep rounded-[6px] bg-sz-n-50 px-3.5 py-3 text-[14px] leading-[22px] text-sz-n-900 [overflow-wrap:anywhere]">
+    <div className="whitespace-pre-line break-keep rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3.5 py-3 text-[14px] leading-[22px] text-sz-n-900 [overflow-wrap:anywhere]">
       {props.children}
     </div>
   );
@@ -89,13 +89,13 @@ export function StepTrail(props: {
 }) {
   const { steps, current, isClosed = false } = props;
   return (
-    <ol className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] leading-5">
+    <ol className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[13px] leading-5">
       {steps.map((step, index) => (
         <li
           key={step}
           aria-current={index === current ? "step" : undefined}
           className={cn(
-            "flex items-center gap-1.5",
+            "flex items-center gap-2.5",
             index < current && "text-sz-n-700",
             index > current && "text-sz-n-500",
             index === current &&

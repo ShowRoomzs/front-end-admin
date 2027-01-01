@@ -1,5 +1,8 @@
 import type { AdminOrderGroupSummary } from "@/features/order/types";
-import { formatShortDateTime } from "@/features/order/utils/format";
+import {
+  formatInvoice,
+  formatShortDateTime,
+} from "@/features/order/utils/format";
 import type { ReactNode } from "react";
 
 /** 송장마다 한 줄 — 여러 장이면 어느 상품의 송장인지도 적는다 */
@@ -29,6 +32,8 @@ function invoiceText(row: {
   trackingNumber: string | null;
 }) {
   return (
-    [row.carrierLabel, row.trackingNumber].filter(Boolean).join(" ") || "—"
+    [row.carrierLabel, row.trackingNumber && formatInvoice(row.trackingNumber)]
+      .filter(Boolean)
+      .join(" ") || "—"
   );
 }

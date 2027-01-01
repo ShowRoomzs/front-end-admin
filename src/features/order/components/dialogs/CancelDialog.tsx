@@ -64,11 +64,7 @@ export function CancelDialog(props: {
           </option>
         ))}
       </DialogSelect>
-      <DialogLabel
-        htmlFor="cancel-message"
-        required
-        counter={`${message.length} / ${MESSAGE_MAX}`}
-      >
+      <DialogLabel htmlFor="cancel-message" required>
         소비자에게 보낼 글
       </DialogLabel>
       <DialogTextarea

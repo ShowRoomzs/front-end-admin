@@ -1,6 +1,5 @@
 import {
   LINK_CLASS,
-  PANEL_BTN,
   PANEL_BTN_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
 import {
@@ -37,6 +36,11 @@ const EMPTY_DRAFT: Draft = { creatorId: "", paymentMethod: "", only: "" };
 const DATE_CLASS =
   "h-8 rounded-[6px] border border-sz-n-300 px-2 text-[13px] tabular-nums outline-none focus:border-sz-accent-500";
 
+/** 상세 조건 한 줄 — 왼쪽 이름, 오른쪽 고를 것(시안 A3-f) */
+const CONDITION_ROW = "flex items-start gap-3";
+const CONDITION_LABEL =
+  "w-[72px] shrink-0 pt-[7px] text-[13px] leading-[18px] text-sz-n-600";
+
 /** 하나만 고르는 버튼 묶음 — 다시 누르면 풀린다 */
 function ChoiceRow<T extends string>(props: {
   label: string;
@@ -46,8 +50,8 @@ function ChoiceRow<T extends string>(props: {
 }) {
   const { label, value, options, onChange } = props;
   return (
-    <div>
-      <p className="mb-1.5 text-[12px] font-medium text-sz-n-600">{label}</p>
+    <div className={CONDITION_ROW}>
+      <p className={CONDITION_LABEL}>{label}</p>
       <div className="flex flex-wrap gap-1.5">
         {[{ value: "" as const, label: "전체" }, ...options].map((option) => (
           <button
@@ -57,7 +61,7 @@ function ChoiceRow<T extends string>(props: {
             onClick={() => onChange(option.value)}
             className={cn(
               FILTER_CONTROL,
-              "px-3",
+              "px-2.5",
               option.value === value &&
                 "border-sz-accent-500 bg-sz-accent-50 font-semibold text-sz-accent-600 hover:border-sz-accent-500"
             )}
@@ -91,8 +95,8 @@ function ConditionPopover(props: {
   const change = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
 
   return (
-    <div className={cn(POPOVER, "left-0 w-[360px]")}>
-      <div className="grid gap-4 p-4">
+    <div className={cn(POPOVER, "left-0 w-[462px]")}>
+      <div className="grid gap-3 px-5 py-4">
         {only && (
           <ChoiceRow
             label={only.label}
@@ -101,13 +105,11 @@ function ConditionPopover(props: {
             onChange={(value) => change({ only: value })}
           />
         )}
-        <div>
-          <p className="mb-1.5 text-[12px] font-medium text-sz-n-600">
-            인플루언서
-          </p>
+        <div className={CONDITION_ROW}>
+          <p className={CONDITION_LABEL}>인플루언서</p>
           <FilterCombobox
             noun="인플루언서"
-            width={326}
+            width={336}
             value={draft.creatorId}
             options={creators ?? []}
             onChange={(creatorId) => change({ creatorId })}
@@ -122,17 +124,17 @@ function ConditionPopover(props: {
           />
         )}
       </div>
-      <div className="flex justify-end gap-2 border-t border-sz-n-200 px-4 py-3">
+      <div className="flex items-center justify-between border-t border-sz-n-200 px-5 py-3">
         <button
           type="button"
-          className={PANEL_BTN}
+          className={cn(LINK_CLASS, "text-[13px]")}
           onClick={() => setDraft(EMPTY_DRAFT)}
         >
           초기화
         </button>
         <button
           type="button"
-          className={cn(PANEL_BTN_PRIMARY, "min-w-[132px]")}
+          className={PANEL_BTN_PRIMARY}
           onClick={() => onApply(draft)}
         >
           {isTask || isFetching || !counted

@@ -1,6 +1,5 @@
 import {
   ActionDialog,
-  DialogBox,
   DialogHint,
   DialogLabel,
   DialogSelect,
@@ -71,8 +70,8 @@ export function RefundDialog(props: {
       onConfirm={handleConfirm}
     >
       <DialogLead>
-        <b>{detail.orderNumber}</b>의 {group.brandName} 상품을 운영자 사유로
-        환불합니다.
+        <b>{detail.orderNumber}</b>의 <b>{group.brandName}</b> 상품을 운영자
+        사유로 환불합니다.
       </DialogLead>
       <DialogLabel htmlFor="refund-reason" required>
         사유
@@ -109,11 +108,7 @@ export function RefundDialog(props: {
       <DialogHint>최대 {formatWon(limit)}</DialogHint>
       {isNotReceived && (
         <>
-          <DialogLabel
-            htmlFor="refund-carrier"
-            required
-            counter={`${carrierCheck.length} / ${DETAIL_MAX}`}
-          >
+          <DialogLabel htmlFor="refund-carrier" required>
             택배사 조회 결과
           </DialogLabel>
           <DialogTextarea
@@ -125,11 +120,7 @@ export function RefundDialog(props: {
           />
         </>
       )}
-      <DialogLabel
-        htmlFor="refund-detail"
-        required
-        counter={`${note.length} / ${DETAIL_MAX}`}
-      >
+      <DialogLabel htmlFor="refund-detail" required>
         근거
       </DialogLabel>
       <DialogTextarea
@@ -138,11 +129,11 @@ export function RefundDialog(props: {
         onChange={setNote}
         maxLength={DETAIL_MAX}
       />
-      <DialogBox>
+      <DialogHint>
         환불 관리의 「처리할 일」로 넘어갑니다. 실제 환불은 환불 관리에서 다시
         확인하고 실행합니다. 이미 지급한 정산이면 브랜드의 다음 정산에서
         차감합니다.
-      </DialogBox>
+      </DialogHint>
     </ActionDialog>
   );
 }

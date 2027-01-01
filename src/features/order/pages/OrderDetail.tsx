@@ -3,7 +3,6 @@ import { objectParticle } from "@/common/utils/particle";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
 import {
   DialogHint,
-  DialogLabel,
   DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
 import { ActionDialog } from "@/common/components/Dialog/ActionDialog";
@@ -70,17 +69,23 @@ import { getOrderErrorMessage } from "@/features/order/utils/apiError";
 import { formatMonthDay, formatWon } from "@/features/order/utils/format";
 import { orderHistory } from "@/features/order/utils/history";
 import { rememberOrder } from "@/features/order/utils/recentOrders";
+import { getShipItems, toParcels } from "@/features/order/utils/shipItems";
 import {
   cancelRefundAmount,
+  cancelRequestAmount,
   groupTaskKind,
   itemsAmount,
   orderSteps,
 } from "@/features/order/utils/view";
 import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
+import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 const NOTE_MAX = 500;
+/** 처리 여러 줄을 한 상자에 선으로 나눠 담는다 */
+const ACTION_LIST =
+  "mt-1.5 overflow-hidden rounded-[8px] border border-sz-n-300 [&>button]:mt-0 [&>button]:rounded-none [&>button]:border-0 [&>button+button]:border-t";
 
 type ModalKind = "cancel" | "approve" | "refund" | "deliveredAt" | "defect";
 interface OpenModal {
@@ -128,11 +133,13 @@ function SettlementRows(props: { group: AdminOrderGroupDetail }) {
         <KvRow label="구매확정">
           {purchaseConfirm?.confirmedAt
             ? formatMonthDay(purchaseConfirm.confirmedAt)
-            : purchaseConfirm?.paused
-              ? `멈춤 · 남은 ${purchaseConfirm.remainingDays ?? 0}일`
-              : purchaseConfirm?.dueAt
-                ? `${formatMonthDay(purchaseConfirm.dueAt)} 예정`
-                : "아직 정해지지 않음"}
+            : status === "NEW" || status === "PREPARING"
+              ? "배송완료 뒤 7일"
+              : purchaseConfirm?.paused
+                ? `멈춤 · 남은 ${purchaseConfirm.remainingDays ?? 0}일`
+                : purchaseConfirm?.dueAt
+                  ? `${formatMonthDay(purchaseConfirm.dueAt)} 예정`
+                  : "아직 정해지지 않음"}
         </KvRow>
       )}
       <KvRow label="정산">
@@ -141,9 +148,10 @@ function SettlementRows(props: { group: AdminOrderGroupDetail }) {
             <PanelLink to={settlementPath(settlement.settlementId)}>
               {settlement.settlementNumber}
             </PanelLink>{" "}
-            · {settlement.statusLabel}
-            {settlement.confirmedAt &&
-              ` · 확정 ${formatMonthDay(settlement.confirmedAt)}`}
+            ·{" "}
+            {settlement.confirmedAt
+              ? `확정 ${formatMonthDay(settlement.confirmedAt)}`
+              : settlement.statusLabel}
           </>
         ) : isCancelled ? (
           "들어가지 않음"
@@ -181,6 +189,8 @@ function OrderSide(props: {
   const { detail, onOpen, cancelNote, onChangeCancelNote } = props;
   const [shipment, setShipment] = useState(EMPTY_SHIPMENT);
   const [error, setError] = useState<string | null>(null);
+  /** 이 화면에서 송장을 붙인 상품 — 송장이 여러 장일 때 중간에 실패하면 남은 것만 다시 보낸다 */
+  const [sentNos, setSentNos] = useState<Array<number>>([]);
   const registerShipment = useRegisterShipment();
   const openNext = useNextOrderTask();
   const isMulti = detail.groups.length > 1;
@@ -194,29 +204,70 @@ function OrderSide(props: {
   const rows = detail.groups.flatMap((group) =>
     operatorActions(group).map((action) => ({ ...action, group }))
   );
-  const trackingNumber = shipment.trackingNumber.replace(/\D/g, "");
+  const requestAmount = task && cancelRequestAmount(detail, task);
+  const shipItems = task ? getShipItems(task, sentNos) : [];
+  const parcels = toParcels(shipItems, shipment, shipment.lines);
+  // 아직 보내지 않은 상품은 비워 두고, 적은 것만 먼저 등록할 수 있다
+  const filled = parcels.filter((row) => row.carrier || row.trackingNumber);
+  const filledCount = filled.flatMap((row) => row.itemNos ?? []).length;
+  const isPartOnly = filled.length < parcels.length;
 
   const handleRegister = async () => {
-    if (!task || !shipment.carrier) return;
+    if (!task) return;
     setError(null);
+    const sent = [...sentNos];
+    let isPartial = false;
     try {
-      await registerShipment.mutateAsync({
-        orderId: detail.orderId,
-        deliveryGroupId: task.deliveryGroupId,
-        body: {
-          carrier: shipment.carrier,
-          trackingNumber,
-          note: shipment.note.trim(),
-        },
-      });
+      // 마지막 송장이 들어가야 배송중으로 바뀌므로 하나씩 보낸다
+      for (const { carrier, trackingNumber, itemNos } of filled) {
+        if (!carrier) return;
+        await registerShipment.mutateAsync({
+          orderId: detail.orderId,
+          deliveryGroupId: task.deliveryGroupId,
+          body: {
+            carrier,
+            trackingNumber,
+            note: shipment.note.trim(),
+            itemNos: parcels.length > 1 ? itemNos : undefined,
+          },
+        });
+        sent.push(...(itemNos ?? []));
+        isPartial = true;
+      }
       toast.success(`${detail.orderNumber}의 송장을 등록했습니다.`);
       setShipment(EMPTY_SHIPMENT);
+      if (isPartOnly) {
+        // 남은 상품이 있어 이 주문에 머문다
+        setSentNos(sent);
+        return;
+      }
+      setSentNos([]);
       openNext(task.deliveryGroupId);
     } catch (reason) {
-      setError(
+      const message =
         getOrderErrorMessage(reason) ??
-          "등록하지 못했습니다. 잠시 뒤 다시 시도해 주세요"
+        "등록하지 못했습니다. 잠시 뒤 다시 시도해 주세요";
+      setError(message);
+      if (!isPartial) return;
+      // 들어간 상품은 빼고 남은 상품의 칸만 그대로 둔다
+      setSentNos(sent);
+      const left = parcels.flatMap((parcel) =>
+        (parcel.itemNos ?? [])
+          .filter((no) => !sent.includes(no))
+          .map((no) => ({ ...parcel, no }))
       );
+      const [first, ...rest] = left;
+      setShipment({
+        ...shipment,
+        carrier: first.carrier,
+        trackingNumber: first.trackingNumber,
+        lines: Object.fromEntries(
+          rest.map(({ no, carrier, trackingNumber }) => [
+            no,
+            { isSame: false, carrier, trackingNumber },
+          ])
+        ),
+      });
     }
   };
 
@@ -227,6 +278,7 @@ function OrderSide(props: {
         {task && kind === "SHIPMENT" && (
           <ShipmentForm
             brandName={isMulti ? task.brandName : undefined}
+            items={shipItems}
             draft={shipment}
             error={error}
             onChange={(draft) => {
@@ -237,18 +289,18 @@ function OrderSide(props: {
         )}
         {task && kind === "CANCEL_REQUEST" && (
           <PanelSection
-            title="취소 요청 승인"
+            title="확인 내용"
             note={isMulti ? task.brandName : undefined}
           >
-            <div className="[&>label:first-child]:mt-0">
-              <DialogLabel htmlFor="cancel-note" required>
+            <div>
+              <label htmlFor="cancel-note" className="sr-only">
                 확인 내용
-              </DialogLabel>
+              </label>
               <DialogTextarea
                 id="cancel-note"
                 value={cancelNote}
                 onChange={onChangeCancelNote}
-                placeholder="예: 브랜드 담당자와 통화. 아직 보내지 않음"
+                placeholder={`브랜드에 확인한 내용을 적어 주세요. 예: ${dayjs().format("MM.DD")} 14:10 담당자와 통화, 아직 포장 전`}
                 maxLength={NOTE_MAX}
               />
               <DialogHint>브랜드가 이미 보냈으면 승인하지 않습니다.</DialogHint>
@@ -257,14 +309,16 @@ function OrderSide(props: {
         )}
         {rows.length > 0 && (
           <PanelSection title="운영자 처리">
-            {rows.map(({ kind: action, label, note, group }) => (
-              <OperatorAction
-                key={`${action}-${group.deliveryGroupId}`}
-                label={label}
-                note={isMulti ? `${group.brandName} · ${note}` : note}
-                onClick={() => onOpen({ kind: action, group })}
-              />
-            ))}
+            <div className={ACTION_LIST}>
+              {rows.map(({ kind: action, label, note, group }) => (
+                <OperatorAction
+                  key={`${action}-${group.deliveryGroupId}`}
+                  label={label}
+                  note={isMulti ? `${group.brandName} · ${note}` : note}
+                  onClick={() => onOpen({ kind: action, group })}
+                />
+              ))}
+            </div>
           </PanelSection>
         )}
         <RecordMemoSection
@@ -301,14 +355,15 @@ function OrderSide(props: {
             type="button"
             className={PANEL_BTN_PRIMARY}
             disabled={
-              !shipment.carrier ||
-              trackingNumber === "" ||
+              filled.length === 0 ||
+              filled.some((row) => !row.carrier || !row.trackingNumber) ||
               shipment.note.trim() === "" ||
               registerShipment.isPending
             }
             onClick={handleRegister}
           >
-            송장 대행 등록
+            {isPartOnly && filledCount > 0 && `${filledCount}개 상품 `}송장 대행
+            등록
           </button>
         </PanelActions>
       )}
@@ -324,7 +379,13 @@ function OrderSide(props: {
         </PanelActions>
       )}
       {task && kind === "CANCEL_REQUEST" && (
-        <PanelActions note="PG가 바로 환불">
+        <PanelActions
+          note={
+            requestAmount != null
+              ? `${formatWon(requestAmount)} 바로 환불`
+              : "PG가 바로 환불"
+          }
+        >
           <button
             type="button"
             className={PANEL_BTN_PRIMARY}
@@ -421,15 +482,6 @@ export default function OrderDetail() {
     }
   };
 
-  /** 요청한 상품이 주문 전부일 때만 금액이 확실하다 — 일부면 배송비를 뺄 수 있다(AH-23) */
-  const requestAmount = (group: AdminOrderGroupDetail) => {
-    const ids = group.cancelRequest?.orderProductIds ?? [];
-    const isAll = group.items.every(
-      (item) => item.status === "CANCELLED" || ids.includes(item.orderProductId)
-    );
-    return isAll ? refundAmount : null;
-  };
-
   return (
     <>
       <DetailTitleBar
@@ -466,8 +518,9 @@ export default function OrderDetail() {
         <CancelDialog
           lead={
             <>
-              <b>{detail.orderNumber}</b>의 {modal.group.brandName} 상품을
-              취소합니다. 이 브랜드의 상품 전체가 취소되고 재고가 돌아오며,{" "}
+              <b>{detail.orderNumber}</b>의 <b>{modal.group.brandName}</b>{" "}
+              상품을 취소합니다. 이 브랜드의 상품 전체가 취소되고 재고가
+              돌아오며,{" "}
               <b>
                 {refundText(
                   refundAmount ??
@@ -489,15 +542,14 @@ export default function OrderDetail() {
         <ActionDialog
           title="취소 요청 승인"
           confirmLabel="취소 요청 승인"
-          isDanger
           isSubmitting={approveRequest.isPending}
           onClose={() => !approveRequest.isPending && close()}
           onConfirm={() => handleApprove(modal.group)}
         >
           <DialogLead>
             <b>{detail.orderNumber}</b>의 취소 요청을 승인합니다.{" "}
-            <b>{refundText(requestAmount(modal.group))}</b>을 PG가 바로 환불하고
-            소비자와 브랜드에 알림이 갑니다. 되돌릴 수 없습니다.
+            <b>{refundText(cancelRequestAmount(detail, modal.group))}</b>을 PG가
+            바로 환불하고 소비자와 브랜드에 알림이 갑니다. 되돌릴 수 없습니다.
           </DialogLead>
         </ActionDialog>
       )}

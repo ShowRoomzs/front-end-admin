@@ -18,16 +18,21 @@ import type {
 import {
   formatMonthDay,
   formatWon,
-  itemName,
   toEventTime,
 } from "@/features/order/utils/format";
-import { groupTaskKind, nowTitle } from "@/features/order/utils/view";
+import {
+  cancelRequestAmount,
+  groupTaskKind,
+  nowTitle,
+} from "@/features/order/utils/view";
 
 function NowRows(props: {
   group: AdminOrderGroupDetail;
   stallDueAt: string | null;
+  /** 취소 요청을 승인하면 돌려줄 돈 */
+  requestAmount: number | null;
 }) {
-  const { group, stallDueAt } = props;
+  const { group, stallDueAt, requestAmount } = props;
   const { shipping, cancelRequest, cancel, purchaseConfirm, stallChoice } =
     group;
   const isBeforeShip = group.status === "NEW" || group.status === "PREPARING";
@@ -52,7 +57,7 @@ function NowRows(props: {
           </KvRow>
           <KvRow label="취소 요청">
             {requested
-              .map((item) => `${itemName(item)} ${item.quantity}개`)
+              .map((item) => `${item.productName} ${item.quantity}개`)
               .join(", ") || "주문 전체"}
             <Note>{cancelRequest.reasonLabel}</Note>
             {cancelRequest.reasonDetail && (
@@ -61,10 +66,10 @@ function NowRows(props: {
               </span>
             )}
           </KvRow>
-          <KvRow label="요청 일시">
-            {formatEventTime(cancelRequest.requestedAt)}
-          </KvRow>
         </>
+      )}
+      {cancelRequest && requestAmount !== null && (
+        <KvRow label="환불 예정">{formatWon(requestAmount)}</KvRow>
       )}
       {isBeforeShip && !cancelRequest && shipping.shipDueAt && (
         <KvRow label="발송 기한">
@@ -74,9 +79,6 @@ function NowRows(props: {
       {isBeforeShip && !cancelRequest && shipping.overdueNoticeCount > 0 && (
         <KvRow label="자동 알림">
           {shipping.overdueNoticeCount}회 · 답 없음
-          {shipping.lastOverdueNoticeAt && (
-            <Note>마지막 {formatEventTime(shipping.lastOverdueNoticeAt)}</Note>
-          )}
         </KvRow>
       )}
       {stallDueAt && (
@@ -132,7 +134,6 @@ function NowRows(props: {
           {doneRefund > 0 && (
             <KvRow label="환불">{formatWon(doneRefund)}</KvRow>
           )}
-          <KvRow label="취소 종류">{cancel.cancelTypeLabel}</KvRow>
           <KvRow label="사유">
             {[cancel.reasonLabel, cancel.reasonDetail]
               .filter(Boolean)
@@ -143,7 +144,7 @@ function NowRows(props: {
       )}
       {(groupTaskKind(group) !== null ||
         stallChoice?.state === "CHOSEN" ||
-        shipping.trackingAlert !== null) && (
+        (shipping.trackingAlert !== null && stallChoice?.state !== "OPEN")) && (
         <BrandContactRow marketId={group.marketId} />
       )}
     </KvList>
@@ -169,13 +170,14 @@ export function OrderNow(props: {
           {groups.length > 1 ? (
             <p className="mb-1 text-[14px] leading-6">
               <b className="mr-2.5 font-semibold">{group.brandName}</b>
-              {titleOf(group)}
+              {titleOf(group).replace(/^브랜드 /, "")}
             </p>
           ) : (
             <NowTitle>{titleOf(group)}</NowTitle>
           )}
           <NowRows
             group={group}
+            requestAmount={cancelRequestAmount(props.detail, group)}
             stallDueAt={
               stallTask?.deliveryGroupId === group.deliveryGroupId
                 ? stallTask.dueAt

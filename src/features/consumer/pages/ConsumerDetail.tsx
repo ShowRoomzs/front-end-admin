@@ -73,6 +73,7 @@ function ConsumerSide(props: {
           />
         )}
         <HistorySection
+          isCollapsible
           items={histories.items.map(consumerHistoryEntry)}
           total={histories.total}
           onLoadMore={histories.onLoadMore}

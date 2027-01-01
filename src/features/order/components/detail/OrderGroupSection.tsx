@@ -1,5 +1,6 @@
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { KvList, KvRow } from "@/common/components/Panel/PanelSide";
+import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import { PanelLink, StepTrail } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
 import { claimDetailPath } from "@/features/claim/constants/params";
@@ -8,21 +9,33 @@ import {
   Note,
   ProductTable,
 } from "@/features/order/components/shared/detailParts";
-import {
-  issueLabel,
-  STALL_CHOICE_TEXT,
-} from "@/features/order/constants/labels";
+import { trackingUrlOf } from "@/features/order/constants/labels";
 import type {
   AdminOrderDetail,
   AdminOrderGroupDetail,
   AdminOrderItem,
+  DeliveryCarrier,
 } from "@/features/order/types";
-import { formatMonthDay } from "@/features/order/utils/format";
+import {
+  formatInvoice,
+  formatMonthDay,
+  formatWon,
+  toEventTime,
+} from "@/features/order/utils/format";
 import { orderSteps } from "@/features/order/utils/view";
+import { cn } from "@/lib/utils";
+import dayjs from "dayjs";
 
 /** 상품 옆에 적는 상태 — 취소 · 반품된 것과 진행 중인 반품·교환만 */
 function itemNote(item: AdminOrderItem, group: AdminOrderGroupDetail) {
-  if (item.status === "CANCELLED") return item.cancelTypeLabel ?? "취소";
+  if (group.cancelRequest?.orderProductIds.includes(item.orderProductId)) {
+    return <b className="font-semibold text-sz-warning-text">취소 요청</b>;
+  }
+  if (item.status === "CANCELLED") {
+    return group.status === "CANCELLED"
+      ? null
+      : (item.cancelTypeLabel ?? "취소");
+  }
   if (item.returnedQuantity > 0) return `반품 ${item.returnedQuantity}개`;
   const claim = group.activeClaims.find(
     (row) => row.orderProductId === item.orderProductId
@@ -33,13 +46,53 @@ function itemNote(item: AdminOrderItem, group: AdminOrderGroupDetail) {
   );
 }
 
+/** 송장 한 장 — 택배사 이름 · 번호 · [복사] · 택배사 조회 */
+function InvoiceText(props: {
+  carrier: DeliveryCarrier | null;
+  carrierLabel: string | null;
+  trackingNumber: string;
+}) {
+  const { carrier, carrierLabel, trackingNumber } = props;
+  const url = trackingUrlOf(carrier, trackingNumber);
+  return (
+    <>
+      {carrierLabel} {formatInvoice(trackingNumber)}
+      <CopyButton text={trackingNumber} />
+      {url && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(LINK_CLASS, "ml-2 text-[12px]")}
+        >
+          택배사 조회 ↗
+        </a>
+      )}
+    </>
+  );
+}
+
+const daysSince = (at: string) =>
+  toEventTime(dayjs().toISOString())
+    .startOf("day")
+    .diff(toEventTime(at).startOf("day"), "day");
+
+/** 취소 요청으로 멈춘 발송 기한에 남은 시간 — 「 · 남은 2일 12시간」 */
+function remainingText(dueAt: string | null, pausedAt: string | undefined) {
+  if (!dueAt || !pausedAt) return " · 취소 요청 중";
+  const hours = toEventTime(dueAt).diff(toEventTime(pausedAt), "hour");
+  if (hours < 0) return " · 취소 요청 중";
+  return ` · 남은 ${[
+    hours >= 24 && `${Math.floor(hours / 24)}일`,
+    `${hours % 24}시간`,
+  ]
+    .filter(Boolean)
+    .join(" ")}`;
+}
+
 function ShippingInfo(props: { group: AdminOrderGroupDetail }) {
   const { group } = props;
-  const { shipping, stallChoice, purchaseConfirm } = group;
-  const issue = issueLabel({
-    status: group.status,
-    trackingAlert: shipping.trackingAlert,
-  });
+  const { shipping, purchaseConfirm, cancelRequest, cancel } = group;
   const isBeforeShip = group.status === "NEW" || group.status === "PREPARING";
 
   return (
@@ -47,10 +100,13 @@ function ShippingInfo(props: { group: AdminOrderGroupDetail }) {
       {isBeforeShip && (
         <KvRow label="발송 기한">
           {shipping.shipDuePaused
-            ? "멈춤 · 취소 요청 중"
+            ? `멈춤${remainingText(shipping.shipDueAt, cancelRequest?.requestedAt)}`
             : shipping.shipDueAt
               ? formatEventTime(shipping.shipDueAt)
               : "공구가 끝나면 정해짐"}
+          {shipping.shipDueAt && shipping.shipDuePaused && (
+            <Note>원래 {formatEventTime(shipping.shipDueAt)}</Note>
+          )}
           {shipping.shipDueAt && !shipping.shipDuePaused && (
             <Note>
               {shipping.groupBuyClosedAt &&
@@ -60,60 +116,82 @@ function ShippingInfo(props: { group: AdminOrderGroupDetail }) {
           )}
         </KvRow>
       )}
-      <KvRow label="송장">
-        {group.shipments.length > 1 ? (
-          group.shipments.map((row) => (
-            <span key={row.shipmentId} className="block">
-              {row.carrierLabel} {row.trackingNumber}
-              <CopyButton text={row.trackingNumber} />
-              <Note>{row.statusLabel}</Note>
-            </span>
-          ))
-        ) : shipping.trackingNumber ? (
-          <>
-            {shipping.carrierLabel} {shipping.trackingNumber}
-            <CopyButton text={shipping.trackingNumber} />
-          </>
-        ) : (
-          "아직 등록되지 않음"
-        )}
-      </KvRow>
+      {group.status === "CANCELLED" && cancel && (
+        <>
+          <KvRow label="취소">
+            {cancel.cancelTypeLabel} · {formatEventTime(cancel.cancelledAt)}
+          </KvRow>
+          {group.refunds
+            .filter((refund) => refund.status !== "VOID")
+            .map((refund) => (
+              <KvRow key={refund.refundTaskId} label="환불">
+                {formatWon(refund.amount)} · {refund.originLabel}
+              </KvRow>
+            ))}
+        </>
+      )}
+      {(group.status !== "CANCELLED" || shipping.trackingNumber) && (
+        <KvRow label="송장">
+          {group.shipments.length > 1 ? (
+            group.shipments.map((row) => (
+              <span key={row.shipmentId} className="block">
+                <InvoiceText {...row} />
+                <Note>{row.statusLabel}</Note>
+              </span>
+            ))
+          ) : shipping.trackingNumber ? (
+            <InvoiceText
+              {...shipping}
+              trackingNumber={shipping.trackingNumber}
+            />
+          ) : cancelRequest ? (
+            "취소 요청 중에는 등록할 수 없음"
+          ) : (
+            "아직 등록되지 않음"
+          )}
+        </KvRow>
+      )}
       {group.shippedItemCount > 0 &&
         group.shippedItemCount < group.itemCount && (
           <KvRow label="보낸 상품">
             {group.itemCount}개 중 {group.shippedItemCount}개
           </KvRow>
         )}
-      {shipping.trackingNumber && (
+      {shipping.deliveredAt && (
+        <KvRow label="배송완료">
+          {formatEventTime(shipping.deliveredAt)}
+          <Note>
+            {[
+              shipping.deliveredSourceLabel,
+              !!shipping.deliveredAtDisputeCount &&
+                `수정 ${shipping.deliveredAtDisputeCount}회`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Note>
+        </KvRow>
+      )}
+      {shipping.trackingNumber && !shipping.deliveredAt && (
         <KvRow label="마지막 기록">
           {shipping.lastTrackingAt
             ? [
-                shipping.lastTrackingLabel,
                 formatEventTime(shipping.lastTrackingAt),
+                shipping.lastTrackingLabel,
               ]
                 .filter(Boolean)
                 .join(" · ")
             : "아직 기록 없음"}
+          {shipping.trackingAlert === "STALLED" && shipping.lastTrackingAt && (
+            <Note>{daysSince(shipping.lastTrackingAt)}일째 기록 없음</Note>
+          )}
         </KvRow>
       )}
       {shipping.shippedAt && (
         <KvRow label="송장 등록">
           {[
             formatEventTime(shipping.shippedAt),
-            shipping.invoiceSource === "ADMIN" ? "운영자" : group.brandName,
+            shipping.invoiceSource === "ADMIN" ? "운영자" : "브랜드",
           ].join(" · ")}
-        </KvRow>
-      )}
-      {issue && <KvRow label="배송 이상">{issue}</KvRow>}
-      {stallChoice && (
-        <KvRow label="소비자 선택">
-          {stallChoice.state === "WAITING"
-            ? STALL_CHOICE_TEXT.waiting(stallChoice.daysUntilOpen)
-            : stallChoice.state === "OPEN"
-              ? STALL_CHOICE_TEXT.open
-              : [stallChoice.choiceLabel, formatEventTime(stallChoice.chosenAt)]
-                  .filter(Boolean)
-                  .join(" · ")}
         </KvRow>
       )}
       {shipping.returnDetectedAt && (
@@ -121,19 +199,6 @@ function ShippingInfo(props: { group: AdminOrderGroupDetail }) {
           {formatEventTime(shipping.returnDetectedAt)} 감지
           {shipping.returnCompletedAt &&
             ` · ${formatEventTime(shipping.returnCompletedAt)} 완료`}
-        </KvRow>
-      )}
-      {shipping.deliveredAt && (
-        <KvRow label="배송완료">
-          {[
-            formatEventTime(shipping.deliveredAt),
-            shipping.deliveredSourceLabel,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          {!!shipping.deliveredAtDisputeCount && (
-            <Note>수정 {shipping.deliveredAtDisputeCount}회</Note>
-          )}
         </KvRow>
       )}
       {purchaseConfirm?.confirmedAt && (

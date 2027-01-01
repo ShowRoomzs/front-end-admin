@@ -6,8 +6,10 @@ import { POPOVER } from "@/features/order/components/shared/filterStyle";
 import { orderDetailPath } from "@/features/order/constants/params";
 import { ORDER_QUERY_KEYS } from "@/features/order/constants/queryKeys";
 import { useDismiss } from "@/features/order/hooks/useDismiss";
-import type { AdminOrderListItem } from "@/features/order/types";
-import { formatMonthDay } from "@/features/order/utils/format";
+import type {
+  AdminOrderGroupSummary,
+  AdminOrderListItem,
+} from "@/features/order/types";
 import { readRecentOrders } from "@/features/order/utils/recentOrders";
 import {
   MIN_KEYWORD_LENGTH,
@@ -22,8 +24,26 @@ import { useLocation, useNavigate } from "react-router-dom";
 const DEBOUNCE_MS = 300;
 const PREVIEW_COUNT = 6;
 
-const joinBrands = (order: AdminOrderListItem) =>
-  order.groups.map((group) => group.brandName).join(" · ");
+const joinGroups = (
+  order: AdminOrderListItem,
+  pick: (group: AdminOrderGroupSummary) => string | null
+) => [...new Set(order.groups.map(pick).filter(Boolean))].join(" · ");
+
+/** 맞는 글자를 파랑으로 짚는다 */
+function Highlighted({ text, word }: { text: string; word: string }) {
+  const index = text.toLowerCase().indexOf(word.toLowerCase());
+  if (index < 0) return text;
+  const end = index + word.length;
+  return (
+    <>
+      {text.slice(0, index)}
+      <b className="font-semibold text-sz-accent-600">
+        {text.slice(index, end)}
+      </b>
+      {text.slice(end)}
+    </>
+  );
+}
 
 function ResultButton(props: { onClick: () => void; children: ReactNode }) {
   return (
@@ -106,7 +126,7 @@ export function OrderSearch(props: {
       <input
         aria-label="주문 검색"
         autoComplete="off"
-        placeholder="주문번호 · 받는 사람 · 송장번호 · PG 거래번호"
+        placeholder="주문번호 · 받는 사람 · 연락처 뒤 4자리 · 송장번호 · PG 거래번호"
         value={value}
         onFocus={() => setIsOpen(true)}
         onClick={() => setIsOpen(true)}
@@ -142,16 +162,16 @@ export function OrderSearch(props: {
               onClick={() => openOrder(order.orderId)}
             >
               <b className="w-[170px] shrink-0 truncate font-semibold">
-                {order.orderNumber}
+                <Highlighted text={order.orderNumber} word={typed} />
               </b>
               <span className="w-[72px] shrink-0 truncate">
-                {order.recipientName}
+                <Highlighted text={order.recipientName} word={typed} />
               </span>
-              <span className="min-w-0 flex-1 truncate text-sz-n-600">
-                {joinBrands(order)}
+              <span className="min-w-0 flex-1 truncate">
+                {joinGroups(order, (group) => group.groupBuyTitle)}
               </span>
-              <span className="shrink-0 text-[12px] tabular-nums text-sz-n-600">
-                {formatMonthDay(order.paidAt)}
+              <span className="shrink-0 text-[12px] text-sz-n-600">
+                {joinGroups(order, (group) => group.statusLabel)}
               </span>
             </ResultButton>
           ))}
