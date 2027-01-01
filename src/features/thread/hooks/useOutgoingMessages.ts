@@ -1,5 +1,4 @@
 import { ADMIN_THREAD_QUERY_KEYS } from "@/features/thread/constants/queryKeys";
-import { channelMock } from "@/features/thread/services/channelMock";
 import { adminThreadService } from "@/features/thread/services/adminThreadService";
 import { uploadAttachment } from "@/features/thread/services/attachmentUploader";
 import type {
@@ -95,10 +94,13 @@ export function useOutgoingMessages(threadId: number | null) {
         [ADMIN_THREAD_QUERY_KEYS.MESSAGES, targetThreadId],
         (current) => insertMessageIntoCache(current, sent)
       );
-      // 목록의 미리보기(「운영팀: 」) · 정렬이 바뀐다
-      void queryClient.invalidateQueries({
-        queryKey: [ADMIN_THREAD_QUERY_KEYS.LIST],
-      });
+      // 목록의 미리보기(「운영팀: 」) · 정렬, 「답할 것」, 답한 요청의 표시가 바뀐다
+      [
+        [ADMIN_THREAD_QUERY_KEYS.LIST],
+        [ADMIN_THREAD_QUERY_KEYS.SUMMARY],
+        [ADMIN_THREAD_QUERY_KEYS.INFO, targetThreadId],
+        [ADMIN_THREAD_QUERY_KEYS.MESSAGES, targetThreadId],
+      ].forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
     },
     [queryClient]
   );
@@ -146,15 +148,10 @@ export function useOutgoingMessages(threadId: number | null) {
             summaries.length > 0
               ? summaries.map((summary) => summary.attachmentId)
               : undefined,
+          replyToMessageId: message.reply?.messageId,
         });
 
         insertSentMessage(targetThreadId, sent);
-        if (message.reply) {
-          channelMock.addReply(message.reply, sent);
-          void queryClient.invalidateQueries({
-            queryKey: [ADMIN_THREAD_QUERY_KEYS.MOCK],
-          });
-        }
         setOutgoing((prev) =>
           prev.filter((item) => item.clientMessageId !== clientMessageId)
         );
@@ -168,6 +165,12 @@ export function useOutgoingMessages(threadId: number | null) {
           toast.error(reason);
         }
         patchMessage(clientMessageId, { status: "failed", error: reason });
+        if (message.reply) {
+          // 다른 운영자가 먼저 답했을 수 있다
+          void queryClient.invalidateQueries({
+            queryKey: [ADMIN_THREAD_QUERY_KEYS.MESSAGES, targetThreadId],
+          });
+        }
       } finally {
         abortControllers.current.delete(clientMessageId);
       }

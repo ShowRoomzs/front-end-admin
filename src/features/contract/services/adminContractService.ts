@@ -8,6 +8,7 @@ import type {
   AdminContractConsentCardRequest,
   AdminContractConsentCardResponse,
   AdminContractDetail,
+  AdminContractDocumentHtml,
   AdminContractDownloadResponse,
   AdminContractPresignResponse,
   AdminContractProcessResponse,
@@ -36,6 +37,14 @@ export const adminContractService = {
   getDetail: async (contractId: number) => {
     const { data } = await apiInstance.get<AdminContractDetail>(
       `${BASE}/${contractId}`
+    );
+    return data;
+  },
+
+  /** 계약서 전문 — 내려받는 계약서와 같은 글 */
+  getDocumentHtml: async (contractId: number) => {
+    const { data } = await apiInstance.get<AdminContractDocumentHtml>(
+      `${BASE}/${contractId}/document-html`
     );
     return data;
   },

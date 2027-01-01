@@ -47,10 +47,14 @@ export function SideSection(props: { title: string; children: ReactNode }) {
 }
 
 /** 이름 ↗ 아래에 회색 한 줄 */
-export function SideWork(props: { title: string; to: string; note: string }) {
+export function SideWork(props: {
+  title: string;
+  to: string;
+  note: ReactNode;
+}) {
   const { title, to, note } = props;
   return (
-    <li className="border-b border-sz-n-100 py-2 last:border-b-0">
+    <li className="border-b border-sz-n-100 py-2 text-[14px] leading-[22px] first:pt-1 last:border-b-0 last:pb-0">
       <Link
         to={to}
         className={`text-[14px] leading-[22px] text-sz-n-900 ${PLAIN_LINK}`}

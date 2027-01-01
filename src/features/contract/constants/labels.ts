@@ -49,6 +49,11 @@ export const TERMINATION_REASONS: Array<{
   { code: "TERMINATE_OTHER", label: "기타(직접 입력)" },
 ];
 
+/** 인플루언서 거절 사유 — 서버 글과 시안 글이 다른 것만 */
+export const DECLINE_REASON_LABEL: Partial<Record<string, string>> = {
+  CONDITION_RENEGOTIATION: "조건 다시 협의",
+};
+
 export const CANCEL_REQUEST_CHANNELS: Array<{
   code: ContractCancelRequestChannel;
   label: string;
@@ -83,7 +88,7 @@ export const EVENT_LABEL: Partial<Record<ContractEventType, string>> = {
   DOCUMENT_DELETED: "계약 문서 삭제",
   CONCLUDED: "공구 생성",
   DECLINED: "인플루언서 거절",
-  EXPIRED: "서명 기한 만료",
+  EXPIRED: "서명 기한이 지나 만료",
   CANCELED: "운영자 취소",
   FIXED_FEE_PAID: "원고료(고정 지급) 지급 기록",
   TERMINATION_REQUESTED: "해지 요청",

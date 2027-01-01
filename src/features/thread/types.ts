@@ -12,7 +12,10 @@ export type AdminIssueState = "OPEN" | "CLOSED";
 
 /** `AdminChannelMemberStatus` — 인플루언서의 NORMAL은 서버가 ACTIVE로 맞춰 내린다 */
 export type AdminChannelMemberStatus =
-  "ACTIVE" | "DORMANT" | "SUSPENDED" | "WITHDRAWN";
+  | "ACTIVE"
+  | "DORMANT"
+  | "SUSPENDED"
+  | "WITHDRAWN";
 
 export type CreatorBusinessType = "BUSINESS" | "INDIVIDUAL";
 
@@ -172,7 +175,28 @@ export interface ChannelListItem {
    * true인 채널을 서버가 맨 위에 고정한다(20a A7). 개발 서버(main 미배포)는 이 필드가 없다 — 참일 때만 쓴다.
    */
   appealUnconfirmed: boolean;
+  /** 「답할 것」 — 답하지 않은 요청이 있거나, 사람이 쓴 마지막 글이 상대 글이다 */
+  awaiting: boolean;
+  /** 기다리기 시작한 때 */
+  awaitingSince: string | null;
+  /** 가장 오래 기다린 요청 */
+  awaitingRequest: AwaitingRequest | null;
   issue: IssueListItem | null;
+}
+
+export interface AwaitingRequest {
+  messageId: number;
+  label: string;
+  targetName: string | null;
+}
+
+/** 「답할 것」과 확인 완료 — [확인 완료]는 awaiting일 때, [확인 취소]는 confirmed일 때 */
+export interface AwaitingState {
+  awaiting: boolean;
+  awaitingSince: string | null;
+  confirmed: boolean;
+  confirmedAt: string | null;
+  confirmedByName: string | null;
 }
 
 export interface TabSummary {
@@ -180,6 +204,8 @@ export interface TabSummary {
   unreadCount: number;
   /** 운영팀 확인을 기다리는 재발송 요청 카드 수 */
   pendingCardCount: number;
+  /** 「답할 것」 채널 수 — 탭 숫자. 이슈 탭에는 없다 */
+  awaitingCount?: number;
 }
 
 export interface IssueTabSummary extends TabSummary {
@@ -342,6 +368,41 @@ export interface ChannelInfo {
   openIssueThreads: Array<OpenIssueThread> | null;
   issue: IssuePanel | null;
   pair: PairInfo | null;
+  /** [운영팀 채널] 「답할 것」과 확인 완료 — 그 밖의 스레드는 null */
+  awaiting: AwaitingState | null;
+  /** [운영팀 채널] 진행 중인 일 — 그 밖의 스레드는 null */
+  ongoing: Ongoing | null;
+  /** [탈퇴 회원의 운영팀 채널] 탈퇴한 때와 대화가 지워지는 날 — 그 밖은 null */
+  withdrawal: {
+    withdrawnAt: string;
+    /** KST 날짜 */
+    deletesOn: string;
+    deletedAt: string | null;
+  } | null;
+}
+
+/** `AdminThreadDto.Ongoing` — 빈 묶음은 제목째 그리지 않는다 */
+export interface Ongoing {
+  requests: Array<OngoingItem>;
+  contracts: Array<OngoingItem>;
+  groupBuys: Array<OngoingItem>;
+  settlements: Array<OngoingItem>;
+}
+
+export interface OngoingItem {
+  id: number;
+  /** 공구명. 요청이면 요청 이름 */
+  title: string;
+  /** 상대 이름 — 요청은 null */
+  counterpart: string | null;
+  /** 단계 코드 — 요청이면 요청 유형 */
+  stage: string;
+  stageLabel: string | null;
+  dueAt: string | null;
+  /** [정산] 지급일(KST 날짜) */
+  payDate: string | null;
+  /** [계약] 이용 정지로 멈췄을 때 — 기한 대신 적는다 */
+  note: string | null;
 }
 
 // ── 메시지 ────────────────────────────────────────────────────────────
@@ -499,6 +560,39 @@ export interface MessageItem {
   attachments: Array<AttachmentSummary>;
   card: MessageCard | null;
   createdAt: string;
+  /** 글 위에 붙는 요청 이름 · 대상과 완료 표시 — 요청이 아니면 null */
+  request: MessageRequest | null;
+  /** 어느 요청 · 카드에 답한 글인가 */
+  replyTo: {
+    messageId: number;
+    label: string;
+    targetName: string | null;
+  } | null;
+}
+
+export type MessageTargetType =
+  | "PRODUCT"
+  | "PRODUCT_INQUIRY"
+  | "CONTRACT"
+  | "GROUP_BUY"
+  | "POST"
+  | "CLAIM";
+
+export interface MessageRequest {
+  label: string;
+  targetType: MessageTargetType | null;
+  targetId: number | null;
+  targetName: string | null;
+  targetNumber: string | null;
+  completion: {
+    /** REPLIED 답변 · HANDLED 관리 화면에서 처리 · CONFIRMED 확인 완료 */
+    type: "REPLIED" | "HANDLED" | "CONFIRMED";
+    completedAt: string;
+    operatorName: string | null;
+    /** 「계약을 취소함」 */
+    resultLabel: string | null;
+    answerMessageId: number | null;
+  } | null;
 }
 
 export interface MessageListResponse {
@@ -506,6 +600,8 @@ export interface MessageListResponse {
   content: Array<MessageItem>;
   nextCursor: number | null;
   hasNext: boolean;
+  /** 상대가 마지막으로 읽은 메시지 번호 — 읽은 적 없으면 null */
+  counterpartLastReadMessageId: number | null;
 }
 
 export interface SendMessageRequest {
@@ -513,6 +609,8 @@ export interface SendMessageRequest {
   clientMessageId: string;
   content?: string;
   attachmentIds?: Array<number>;
+  /** 답하는 요청 — 보내면 그 요청이 완료된다 */
+  replyToMessageId?: number;
 }
 
 export interface ResendNoticeResponse {
@@ -543,7 +641,7 @@ export interface ReplyTarget {
 /** 아직 서버에 저장되지 않은 운영자 메시지 — 실패해도 [다시 보내기]/[지우기] 전까지 남는다 */
 export interface OutgoingMessage {
   threadId: number;
-  /** 어느 요청에 대한 답변인지 — 서버 대기(AJ-51) */
+  /** 어느 요청에 대한 답변인지 */
   reply: ReplyTarget | null;
   clientMessageId: string;
   content: string | null;

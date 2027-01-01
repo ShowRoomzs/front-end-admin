@@ -21,7 +21,7 @@ import type {
   ContractReviewRejectReason,
   ContractTerminationReasonCode,
 } from "@/features/contract/types";
-import { monthDayTime } from "@/features/contract/utils/datetime";
+import { yearDateTime } from "@/features/contract/utils/datetime";
 import { useState } from "react";
 
 interface DialogProps {
@@ -91,7 +91,7 @@ export function CreateGroupBuyDialog(
       <dl className="my-2 grid grid-cols-[92px_minmax(0,1fr)] gap-x-2 text-[13px] leading-5">
         <dt className="text-sz-n-600">공구 기간</dt>
         <dd className="tabular-nums text-sz-n-900">
-          {monthDayTime(contract.startAt)} ~ {monthDayTime(contract.endAt)}
+          {yearDateTime(contract.startAt)} ~ {yearDateTime(contract.endAt)}
         </dd>
       </dl>
       <p>

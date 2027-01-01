@@ -9,10 +9,14 @@ import {
   CONTRACT_DETAIL_PATH,
   GROUP_BUY_DETAIL_PATH,
   PARTY_LABEL,
+  REQUEST_TARGET_LINK,
   SETTLEMENT_DETAIL_PATH,
 } from "@/features/thread/constants/params";
-import type { ChannelAnswer } from "@/features/thread/services/channelMock";
-import type { MessageCard, MessageItem } from "@/features/thread/types";
+import type {
+  MessageCard,
+  MessageItem,
+  MessageRequest,
+} from "@/features/thread/types";
 import {
   formatKstMonthDay,
   formatKstMonthDayTime,
@@ -226,6 +230,8 @@ export default function ChannelCard(props: {
   card: MessageCard;
   role: "BRAND" | "INFLUENCER";
   memberPath: string | null;
+  /** 「읽음」 · 「안 읽음」 */
+  readMark: ReactNode;
   isResending: boolean;
   onResend: (messageId: number) => void;
 }) {
@@ -261,7 +267,12 @@ export default function ChannelCard(props: {
   return (
     <CardFrame
       title={card.title}
-      right={join(card.detail?.processedByName, time)}
+      right={
+        <>
+          {join(card.detail?.processedByName, time)}
+          {props.readMark && <> · {props.readMark}</>}
+        </>
+      }
       lines={lines}
       link={link}
       foot={foot}
@@ -271,25 +282,43 @@ export default function ChannelCard(props: {
   );
 }
 
-/** 요청 이름이 붙어 온 글(AJ-51) — 개발 서버에서만 */
+/** 요청 이름이 붙어 온 글 — 답하거나 관리 화면에서 처리하면 아래에 그 기록이 남는다 */
 export function RequestCard(props: {
-  title: string;
-  text: string;
+  request: MessageRequest;
   message: MessageItem;
-  answer: ChannelAnswer | undefined;
+  role: "BRAND" | "INFLUENCER";
+  memberPath: string | null;
   /** 이 요청에 답변을 쓰는 중 */
   isAnswering: boolean;
   onAnswer: (() => void) | null;
 }) {
-  const { title, text, message, answer, isAnswering, onAnswer } = props;
+  const { request, message, role, memberPath, isAnswering, onAnswer } = props;
+  const { completion, targetType, targetId } = request;
+  // 확인 완료로 뺀 요청에는 나중에라도 답할 수 있다
+  const isDone = !!completion && completion.type !== "CONFIRMED";
+  const target = join(request.targetName, request.targetNumber);
+  const link = targetType ? REQUEST_TARGET_LINK[targetType] : null;
+  const linkTo =
+    link && targetId !== null ? `${link.path}/${targetId}` : memberPath;
   return (
     <CardFrame
-      title={title}
+      title={request.label}
       right={formatTime(message.createdAt)}
-      lines={[text]}
+      lines={[
+        target && <span className="text-sz-n-600">{target}</span>,
+        message.content,
+      ]}
+      link={
+        linkTo && (
+          <PanelLink to={linkTo}>
+            {link?.label ??
+              (role === "BRAND" ? "브랜드 상세" : "인플루언서 상세")}
+          </PanelLink>
+        )
+      }
       isOn={isAnswering}
       action={
-        !answer &&
+        !isDone &&
         !isAnswering &&
         onAnswer && (
           <button
@@ -302,10 +331,10 @@ export function RequestCard(props: {
         )
       }
       foot={
-        answer &&
+        isDone &&
         join(
-          `${formatMonthDayTime(answer.answeredAt)}에 답변함`,
-          answer.answeredBy
+          `${formatMonthDayTime(completion.completedAt)}에 ${completion.resultLabel ?? "답변함"}`,
+          completion.operatorName
         )
       }
     >

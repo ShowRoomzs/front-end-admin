@@ -8,6 +8,7 @@ import {
   sampleText,
   secondaryUseText,
 } from "@/features/contract/utils/view";
+import ContractDocument from "@/features/contract/components/detail/ContractDocument";
 import ContractPaperV19 from "@/features/contract/components/detail/ContractPaperV19";
 import {
   Article,
@@ -18,6 +19,7 @@ import {
   PAPER,
   TABLE,
 } from "@/features/contract/components/detail/paperStyle";
+import { useGetContractDocumentHtml } from "@/features/contract/hooks/useAdminContractQueries";
 import type { AdminContractDetail } from "@/features/contract/types";
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import { longDate } from "@/features/contract/utils/datetime";
@@ -30,7 +32,7 @@ const number = (value: number | null) => value?.toLocaleString() ?? "–";
 
 const count = (value: number | null) => `${value ?? 0}건`;
 
-/** v1.9보다 앞 판의 계약 — 적힌 값과 글을 그대로 둔다. 조항 전문을 화면에 주는 API는 아직 없다(AG-25) */
+/** v1.9보다 앞 판의 계약 — 서버에 계약서 글이 없을 때만 적힌 값을 보인다 */
 function Terms({ detail }: { detail: AdminContractDetail }) {
   const { contract, review, items, content, fixedFee, settlement } = detail;
   const hasFee = !!fixedFee.amount;
@@ -292,6 +294,11 @@ export default function ContractPaper(props: {
 }) {
   const { detail, activeKey, scrollRef, canDownload, onDownload } = props;
   const isNew = isV19(detail);
+  const { data, isPending } = useGetContractDocumentHtml(
+    detail.contract.contractId,
+    detail.review.requestedAt
+  );
+  const html = data?.html ?? null;
   return (
     <div className="flex min-h-0 min-w-0 flex-col bg-sz-n-100">
       <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-sz-n-200 bg-white px-5 text-[13px] text-sz-n-900">
@@ -317,13 +324,28 @@ export default function ContractPaper(props: {
         aria-label="계약서"
         className="min-h-0 flex-1 overflow-y-auto p-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sz-accent-500"
       >
-        <p className="mx-auto mb-3 max-w-[640px] text-center text-[12px] text-sz-n-600">
-          {isNew
-            ? "대표자, 사업자등록번호, 주소, SNS 계정, 전화번호는 다운로드한 계약서에서 볼 수 있습니다."
-            : `조항 전문을 여기에서 보는 기능은 준비 중입니다.${canDownload ? " 다운로드한 계약서에서 볼 수 있습니다." : ""}`}
-        </p>
+        {!html && !isPending && (
+          <p className="mx-auto mb-3 max-w-[640px] text-center text-[12px] text-sz-n-600">
+            {isNew
+              ? "대표자, 사업자등록번호, 주소, SNS 계정, 전화번호는 다운로드한 계약서에서 볼 수 있습니다."
+              : `계약에서 정한 값만 보입니다.${canDownload ? " 조항 전문은 다운로드한 계약서에서 볼 수 있습니다." : ""}`}
+          </p>
+        )}
         <ActiveKey.Provider value={activeKey}>
-          {isNew ? (
+          {html ? (
+            <ContractDocument
+              html={html}
+              detail={detail}
+              activeKey={activeKey}
+            />
+          ) : isPending ? (
+            <p
+              role="status"
+              className={cn(PAPER, "py-10 text-center text-sz-n-600")}
+            >
+              불러오는 중
+            </p>
+          ) : isNew ? (
             <ContractPaperV19 detail={detail} />
           ) : (
             <Terms detail={detail} />

@@ -4,7 +4,6 @@ import {
   SideNote,
   SideRow,
 } from "@/common/components/Panel/SideList";
-import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
 import type { ChannelListItem } from "@/features/thread/types";
 import { formatListTime } from "@/features/thread/utils/format";
 
@@ -14,6 +13,12 @@ function ChannelRow(props: {
   onSelect: (item: ChannelListItem) => void;
 }) {
   const { item, isOn, onSelect } = props;
+  const request = item.awaiting ? item.awaitingRequest : null;
+  const preview = request
+    ? [request.label, request.targetName].filter(Boolean).join(" · ")
+    : item.lastMessageAt
+      ? `${item.lastMessageByOperator ? "운영팀: " : ""}${item.lastMessagePreview ?? ""}`
+      : "아직 나눈 대화가 없습니다";
   return (
     <SideRow
       isOn={isOn}
@@ -25,13 +30,14 @@ function ChannelRow(props: {
           {item.name}
         </b>
         <span className="shrink-0 text-[13px] tabular-nums text-sz-n-700">
-          {formatListTime(item.lastMessageAt)}
+          {/* 답할 것은 기다리기 시작한 때를 보인다 */}
+          {formatListTime(
+            (item.awaiting && item.awaitingSince) || item.lastMessageAt
+          )}
         </span>
       </span>
       <span className="block truncate text-[13px] leading-[21px] text-sz-n-700">
-        {item.lastMessageAt
-          ? `${item.lastMessageByOperator ? "운영팀: " : ""}${item.lastMessagePreview ?? ""}`
-          : "아직 나눈 대화가 없습니다"}
+        {preview}
       </span>
     </SideRow>
   );
@@ -46,13 +52,15 @@ export interface ChannelGroups {
 export function ChannelList(props: {
   tab: string;
   groups: ChannelGroups;
+  /** 이어 받기 전까지의 수가 아니라 기다리는 채널 전체 수 */
+  waitingCount: number;
   selectedId: number | null;
   onSelect: (item: ChannelListItem) => void;
   hasMore: boolean;
   isLoadingMore: boolean;
   onLoadMore: () => void;
 }) {
-  const { tab, groups, selectedId, onSelect, ...more } = props;
+  const { tab, groups, waitingCount, selectedId, onSelect, ...more } = props;
   const renderRow = (item: ChannelListItem) => (
     <ChannelRow
       key={item.threadId}
@@ -63,16 +71,10 @@ export function ChannelList(props: {
   );
   return (
     <SideList scrollKey={tab} {...more}>
-      {/* 「답할 것」은 서버가 가려 줘야 한다(AJ-50). 배포본은 읽지 않은 대화를 위에 모은다 */}
-      <SideGroup
-        title={DEV_MOCK_ENABLED ? "답할 것" : "안 읽은 대화"}
-        count={groups.waiting.length}
-      >
+      <SideGroup title="답할 것" count={waitingCount}>
         {groups.waiting.length === 0 && (
           <p className="px-5 pb-3.5 pt-1 text-[13px] leading-5 text-sz-n-600">
-            {DEV_MOCK_ENABLED
-              ? "답할 것이 없습니다"
-              : "안 읽은 대화가 없습니다"}
+            답할 것이 없습니다
           </p>
         )}
         {groups.waiting.map(renderRow)}
