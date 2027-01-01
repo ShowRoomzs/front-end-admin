@@ -31,3 +31,20 @@ export function useGetAdminContractDetail(contractId: number) {
     enabled: Number.isFinite(contractId) && contractId > 0,
   });
 }
+
+/** 계약서 전문 — 다시 제출하면 글이 바뀌므로 제출 시각을 함께 본다 */
+export function useGetContractDocumentHtml(
+  contractId: number,
+  requestedAt: string | null
+) {
+  return useQuery({
+    queryKey: [
+      ADMIN_CONTRACT_QUERY_KEYS.DOCUMENT_HTML,
+      contractId,
+      requestedAt,
+    ],
+    queryFn: () => adminContractService.getDocumentHtml(contractId),
+    staleTime: Infinity,
+    retry: 1,
+  });
+}

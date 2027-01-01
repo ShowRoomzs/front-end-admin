@@ -248,13 +248,19 @@ export function isSignatureOverdue(detail: AdminContractDetail): boolean {
 export const isStartPast = (startAt: string | null) =>
   !!startAt && parseServerDateTime(startAt).isBefore(dayjs());
 
-/** 이력에서 그 일을 한 사람(가장 나중 것) */
-export function actorOf(detail: AdminContractDetail, eventType: string) {
-  return detail.history
+/** 이력에서 그 일 가운데 가장 나중 것 */
+const lastEvent = (detail: AdminContractDetail, eventType: string) =>
+  detail.history
     .filter((entry) => entry.eventType === eventType)
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0]
-    ?.actorDisplayName;
-}
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0];
+
+/** 그 일을 한 사람 */
+export const actorOf = (detail: AdminContractDetail, eventType: string) =>
+  lastEvent(detail, eventType)?.actorDisplayName;
+
+/** 그 일을 한 때 */
+export const lastEventAt = (detail: AdminContractDetail, eventType: string) =>
+  lastEvent(detail, eventType)?.occurredAt;
 
 /** 「A · B」 — 빈 값은 뺀다 */
 export const joinDot = (

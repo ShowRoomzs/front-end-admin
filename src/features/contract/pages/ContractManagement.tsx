@@ -55,6 +55,8 @@ export default function ContractManagement() {
     CONCLUDED: data?.counts.concluded,
     CLOSED: data?.counts.closed,
   };
+  // 보일 줄이 없으면 정렬 · 개수를 고를 것도 없다
+  const isBlank = board.isError || rows?.content.length === 0;
   const openTab = (next: AdminContractBoardGroup) =>
     setParams({ tab: next, sort: CONTRACT_LIST_DEFAULTS.sort });
   const markSearched = useOpenTabWithResults({
@@ -96,7 +98,7 @@ export default function ContractManagement() {
               { value: "CLOSED", label: "종료", count: counts.CLOSED },
             ]}
           >
-            {hasDoneSort ? (
+            {isBlank ? null : hasDoneSort ? (
               <PanelSelect
                 ariaLabel="정렬"
                 value={sort}
@@ -111,10 +113,12 @@ export default function ContractManagement() {
                 onChange={() => undefined}
               />
             )}
-            <PanelSizeSelect
-              value={size}
-              onChange={(value) => setParams({ size: value })}
-            />
+            {!isBlank && (
+              <PanelSizeSelect
+                value={size}
+                onChange={(value) => setParams({ size: value })}
+              />
+            )}
           </PanelToolbar>
           <PanelTable
             selectedKey={null}
