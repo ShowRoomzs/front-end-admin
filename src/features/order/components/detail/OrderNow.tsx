@@ -21,6 +21,10 @@ import {
   toEventTime,
 } from "@/features/order/utils/format";
 import {
+  getShipItems,
+  isSplitShipping,
+} from "@/features/order/utils/shipItems";
+import {
   cancelRequestAmount,
   groupTaskKind,
   nowTitle,
@@ -39,6 +43,11 @@ function NowRows(props: {
   const requested = group.items.filter((item) =>
     cancelRequest?.orderProductIds.includes(item.orderProductId)
   );
+  const isSplit = isSplitShipping(group);
+  const left = isSplit && isBeforeShip ? getShipItems(group) : [];
+  const stalled = isSplit
+    ? group.shipments.filter((row) => row.stall).flatMap((row) => row.items)
+    : [];
   const doneRefund = group.refunds.reduce(
     (sum, refund) => sum + (refund.status === "VOID" ? 0 : refund.amount),
     0
@@ -70,6 +79,18 @@ function NowRows(props: {
       )}
       {cancelRequest && requestAmount !== null && (
         <KvRow label="환불 예정">{formatWon(requestAmount)}</KvRow>
+      )}
+      {left.length > 0 && !cancelRequest && (
+        <KvRow label="남은 상품">
+          {left
+            .map((item) => `${item.productName} ${item.quantity}개`)
+            .join(", ")}
+        </KvRow>
+      )}
+      {stalled.length > 0 && (
+        <KvRow label="멈춘 상품">
+          {stalled.map((item) => item.productName).join(", ")}
+        </KvRow>
       )}
       {isBeforeShip && !cancelRequest && shipping.shipDueAt && (
         <KvRow label="발송 기한">
