@@ -437,14 +437,14 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
               </span>
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[690px] table-fixed border-separate border-spacing-0 text-[12px] tabular-nums text-sz-n-900">
+              <table className="w-full min-w-[590px] table-fixed border-separate border-spacing-0 text-[12px] tabular-nums text-sz-n-900">
                 <colgroup>
-                  <col style={{ width: 46 }} />
-                  <col style={{ width: 150 }} />
-                  <col style={{ width: 84 }} />
+                  <col style={{ width: 42 }} />
+                  <col style={{ width: 132 }} />
+                  <col style={{ width: 72 }} />
                   <col />
                   <col style={{ width: 156 }} />
-                  <col style={{ width: 160 }} />
+                  <col style={{ width: 120 }} />
                 </colgroup>
                 <thead>
                   <tr>
