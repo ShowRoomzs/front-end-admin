@@ -480,6 +480,7 @@ export interface ClaimInspectNotice {
 
 export interface ClaimDispute {
   inquiryId: number;
+  inquiryNumber?: string;
   content: string;
   imageUrls: Array<string>;
   createdAt: string;

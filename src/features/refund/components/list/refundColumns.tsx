@@ -1,6 +1,10 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
-import { formatShortDateTime, formatWon } from "@/features/order/utils/format";
+import {
+  formatMonthDay,
+  formatShortDateTime,
+  formatWon,
+} from "@/features/order/utils/format";
 import { LastMemo } from "@/features/recordMemo/components/LastMemo";
 import type { RefundItem, RefundView } from "@/features/refund/types";
 import { refundStateLabel } from "@/features/refund/utils/view";
@@ -24,12 +28,19 @@ const brand: RefundColumn = {
 const reason: RefundColumn = {
   key: "reason",
   header: "환불 사유",
-  render: ({ reasonLabel, sourceLabel, sourceRef }) => {
+  render: ({ reasonLabel, sourceLabel, sourceRef, delayCompensation }) => {
     const label = reasonLabel ?? sourceLabel;
+    const delay =
+      delayCompensation && `지연배상금 ${formatWon(delayCompensation)}`;
     return (
-      <span title={label}>
+      <span title={delay ? `${label} · ${delay}` : label}>
         {label}
         {sourceRef && <span className="ml-2 text-sz-n-600">{sourceRef}</span>}
+        {!!delay && (
+          <small className="block text-[12px] leading-4 text-sz-n-600">
+            {delay}
+          </small>
+        )}
       </span>
     );
   },
@@ -145,12 +156,21 @@ export const REFUND_COLUMNS: Record<RefundView, Array<RefundColumn>> = {
     {
       key: "next",
       header: "다음에 일어날 일",
-      width: 260,
-      narrowWidth: 230,
-      render: ({ todoKind }) =>
-        todoKind === "PG_CHECKING"
-          ? "결과가 오면 완료나 실패로 바뀜"
-          : "소비자가 계좌를 등록하면 처리할 일로",
+      width: 330,
+      narrowWidth: 310,
+      render: ({ todoKind, nextNoticeDate }) =>
+        todoKind === "PG_CHECKING" ? (
+          "결과가 오면 완료나 실패로 바뀜"
+        ) : (
+          <>
+            소비자가 계좌를 등록하면 처리할 일로
+            {nextNoticeDate && (
+              <small className="ml-2 text-[12px] text-sz-n-600">
+                다음 알림 {formatMonthDay(nextNoticeDate)}
+              </small>
+            )}
+          </>
+        ),
     },
   ],
   DONE,

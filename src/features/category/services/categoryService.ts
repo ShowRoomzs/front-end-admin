@@ -1,9 +1,18 @@
 import { apiInstance } from "@/common/lib/apiInstance";
+import type { NoticeType } from "@/features/category/constants/notice";
 import type { Filter } from "@/features/filter/services/filterService";
 
 export interface CategoryFilter {
   filterId: number;
   selectedValueIds: number[];
+}
+/** 소분류의 고시 양식 */
+export interface CategoryNotice {
+  type: NoticeType;
+  /** 기본 양식 이름 */
+  label: string;
+  /** 브랜드가 바꿀 수 있는 양식 */
+  alternativeType: NoticeType | null;
 }
 export interface Category {
   categoryId: number | string; // 실제 타입은 number
@@ -14,6 +23,8 @@ export interface Category {
   filters?: Array<Filter | CategoryFilter>;
   /** 옛 카테고리인가(12-22) — 상품이 남아 있는 동안만 목록에 나온다. 화면에서 새로 만든 행에는 없다 */
   legacy?: boolean;
+  /** 소분류에만 있다 */
+  notice?: CategoryNotice | null;
 }
 
 /** 카테고리 상품 이동 결과 — 백엔드 `CategoryDto.MoveProductsResponse` */

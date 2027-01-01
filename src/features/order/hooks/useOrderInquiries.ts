@@ -14,7 +14,7 @@ const NO_FILTER: InquiryDetailParams = {
   userId: "",
 };
 
-/** 주문 상세는 문의의 번호 · 글 · 사진을 주지 않아 문의마다 따로 받는다 */
+/** 주문 상세는 문의의 글 · 사진을 주지 않아 문의마다 따로 받는다 */
 export function useOrderInquiries(inquiries: Array<AdminOrderInquiry>) {
   return useQueries({
     queries: inquiries.map(({ inquiryId }) => ({

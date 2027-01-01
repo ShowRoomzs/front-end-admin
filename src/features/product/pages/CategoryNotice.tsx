@@ -9,19 +9,16 @@ import {
   FOCUS_RING_INSET,
   PANEL_BTN,
 } from "@/common/components/Panel/panelStyle";
+import { NOTICE_LABEL } from "@/features/category/constants/notice";
 import { useGetCategory } from "@/features/category/hooks/useGetCategory";
 import type { Category } from "@/features/category/services/categoryService";
 import { PRODUCT_LIST_PATH } from "@/features/product/constants/params";
-import { getCategoryNotice } from "@/features/product/mocks/categoryNoticeMock";
+import { NOTICE_FIELDS } from "@/features/product/mocks/categoryNoticeMock";
 import { cn } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import toast from "@/common/lib/toast";
 import { useLocation, useNavigate } from "react-router-dom";
-
-const LEAF_GRID = getCategoryNotice
-  ? "grid grid-cols-[minmax(0,1fr)_118px_118px]"
-  : "";
 
 function Column(props: { head: ReactNode; children: ReactNode }) {
   return (
@@ -64,6 +61,7 @@ function Item(props: {
 interface CategoryNode {
   id: Category["categoryId"];
   name: string;
+  notice: Category["notice"];
   children: Array<CategoryNode>;
 }
 
@@ -80,6 +78,7 @@ export default function CategoryNotice() {
     const build = (category: Category): CategoryNode => ({
       id: category.categoryId,
       name: category.name,
+      notice: category.notice,
       children: (categoryMap.byParentId.get(category.categoryId) ?? [])
         .filter((child) => !child.legacy)
         .map(build),
@@ -95,8 +94,15 @@ export default function CategoryNotice() {
   const leaf =
     middle?.children.find((node) => node.id === picked[2]) ??
     middle?.children[0];
-  const notice =
-    leaf && getCategoryNotice ? getCategoryNotice(leaf.name) : null;
+  const notice = leaf?.notice;
+  const fields = notice && NOTICE_FIELDS[notice.type];
+  const hasNotice =
+    tree?.some((a) =>
+      a.children.some((b) => b.children.some((c) => c.notice))
+    ) ?? false;
+  const leafGrid = hasNotice
+    ? "grid grid-cols-[minmax(0,1fr)_118px_118px]"
+    : "";
 
   const leafCount = (node: CategoryNode) =>
     node.children.reduce((sum, child) => sum + child.children.length, 0);
@@ -144,6 +150,12 @@ export default function CategoryNotice() {
             대분류 <b>{tree?.length ?? "–"}</b> · 중분류{" "}
             <b>{tree ? middleCount : "–"}</b> · 소분류{" "}
             <b>{tree ? smallCount : "–"}</b>
+            {hasNotice && (
+              <>
+                {" "}
+                · 고시 양식 <b>{Object.keys(NOTICE_LABEL).length}</b>종
+              </>
+            )}
           </span>
           <span className="mr-auto">
             보기 전용입니다. 이름 · 순서 · 양식을 바꾸려면 개발팀에 요청합니다.
@@ -226,9 +238,9 @@ export default function CategoryNotice() {
             </Column>
             <Column
               head={
-                <span className={LEAF_GRID}>
+                <span className={leafGrid}>
                   <span>소분류</span>
-                  {getCategoryNotice && (
+                  {hasNotice && (
                     <>
                       <span>기본 고시 양식</span>
                       <span>바꿀 수 있는 양식</span>
@@ -239,29 +251,28 @@ export default function CategoryNotice() {
             >
               {main &&
                 middle?.children.map((node) => {
-                  const info = getCategoryNotice?.(node.name);
+                  const info = node.notice;
+                  const alternative = info?.alternativeType;
                   return (
                     <Item
                       key={node.id}
                       isOn={node.id === leaf?.id}
                       onClick={() => setPicked([main.id, middle.id, node.id])}
-                      className={LEAF_GRID}
+                      className={leafGrid}
                     >
                       <span>{node.name}</span>
                       {info && (
                         <>
                           <span className="text-[12px] font-normal text-sz-n-700">
-                            {info.form.label}
+                            {info.label}
                           </span>
                           <span
                             className={cn(
                               "text-[12px] font-normal",
-                              info.alternativeLabel
-                                ? "text-sz-n-700"
-                                : "text-sz-n-500"
+                              alternative ? "text-sz-n-700" : "text-sz-n-500"
                             )}
                           >
-                            {info.alternativeLabel ?? "없음"}
+                            {alternative ? NOTICE_LABEL[alternative] : "—"}
                           </span>
                         </>
                       )}
@@ -273,24 +284,22 @@ export default function CategoryNotice() {
               head={
                 notice ? (
                   <span className="flex justify-between">
-                    <span>{notice.form.label} 양식</span>
-                    <span>
-                      {notice.form.fields.length}칸 · 필수{" "}
-                      {
-                        notice.form.fields.filter((field) => field.isRequired)
-                          .length
-                      }
-                      칸
-                    </span>
+                    <span>{notice.label} 양식</span>
+                    {fields && (
+                      <span>
+                        {fields.length}칸 · 필수{" "}
+                        {fields.filter((field) => field.isRequired).length}칸
+                      </span>
+                    )}
                   </span>
                 ) : (
                   "고시 양식"
                 )
               }
             >
-              {notice ? (
+              {fields ? (
                 <ul className="px-4 pb-4 pt-1.5">
-                  {notice.form.fields.map((field) => (
+                  {fields.map((field) => (
                     <li
                       key={field.label}
                       className="flex justify-between gap-2.5 border-b border-sz-n-100 py-2 text-[12px] text-sz-n-900 last:border-b-0"
@@ -311,8 +320,9 @@ export default function CategoryNotice() {
                 </ul>
               ) : (
                 <p className="break-keep px-4 py-4 text-[12px] leading-[1.6] text-sz-n-600">
-                  소분류마다 정해진 고시 양식과 적어야 할 칸을 보여 주는 기능은
-                  준비 중입니다.
+                  {notice
+                    ? "이 양식에 적어야 할 칸을 보여 주는 기능은 준비 중입니다."
+                    : "소분류마다 정해진 고시 양식과 적어야 할 칸을 보여 주는 기능은 준비 중입니다."}
                 </p>
               )}
             </Column>

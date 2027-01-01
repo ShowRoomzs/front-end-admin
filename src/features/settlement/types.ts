@@ -327,6 +327,11 @@ export interface ClawbackListItem {
   appliedSettlementNumber: string | null;
   unrecoverableReasonLabel: string | null;
   createdAt: string;
+  /** 탈퇴한 브랜드에게 청구한 날(yyyy-MM-dd) */
+  claimedOn?: string | null;
+  claimMethod?: string | null;
+  /** 입금이 없으면 처리할 일로 다시 나오는 날 */
+  recheckOn?: string | null;
 }
 
 /** AdminSettlementSummary */
@@ -477,9 +482,10 @@ export interface Breakdown {
    * 1개당 금액으로 정한 계약은 null이고 화면이 「1개당 리워드 × 확정 수량」을 적는다(AJ-70).
    */
   rewardRateLabel: string | null;
-  /** 1개당 금액으로 서명한 계약의 정산만 — 지금 서버에는 없다(이름은 스튜디오와 같다 · 확정 전) */
+  /** 1개당 금액으로 서명한 계약의 정산만 — 옵션마다 한 줄 */
   unitRewards?: Array<{
     productName: string;
+    optionName: string | null;
     unitReward: number;
     quantity: number;
   }>;
@@ -601,6 +607,12 @@ export interface TaxDocument {
   rejectReason: string | null;
   rejectReasonLabel: string | null;
   fileName: string | null;
+  /** 현금영수증을 브랜드가 확인했는지 자동으로 확인됐는지 — 확인 전이면 null */
+  confirmedBy?: "BRAND" | "AUTO" | null;
+  /** 현금영수증이 자동으로 확인되는 때 */
+  autoConfirmAt?: string | null;
+  /** 인플루언서 세금계산서의 공급자 등록번호 */
+  supplierRegistrationNumber?: string | null;
   actions: {
     canVerify: boolean;
     canRegister: boolean;

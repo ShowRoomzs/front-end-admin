@@ -60,17 +60,21 @@ function claimNumbers(items: Array<FreightItem>) {
 
 /**
  * 리워드 옆 계산 — %로 서명한 계약은 서명한 비율, 아니면 「1개당 2,060원 × 200개」(AJ-70).
- * 금액이 여러 가지이거나 명세가 다 오지 않아 하나인지 모르면 「1개당 리워드 × 확정 수량」.
+ * 옵션마다 금액이 다르거나 명세가 없으면 「1개당 리워드 × 확정 수량」.
  */
 function rewardNote({ breakdown }: SettlementDetail) {
   const { rewardRateLabel, creator, unitRewards } = breakdown;
   if (rewardRateLabel === "상품별") return "상품마다 비율이 다름";
   if (rewardRateLabel) return `확정 거래액의 ${rewardRateLabel}`;
   if (creator.rewardAmount === 0) return undefined;
-  // 주문은 최근 5건만 내려와 화면에서 수량을 더할 수 없다. 금액이 여러 가지면 서버가 비워 준다
-  if (unitRewards?.length !== 1) return "1개당 리워드 × 확정 수량";
-  const [{ unitReward, quantity }] = unitRewards;
-  return `1개당 ${won(unitReward)} × ${quantity.toLocaleString()}개`;
+  const [first, ...others] = unitRewards ?? [];
+  if (!first || others.some((row) => row.unitReward !== first.unitReward))
+    return "1개당 리워드 × 확정 수량";
+  const quantity = others.reduce(
+    (sum, row) => sum + row.quantity,
+    first.quantity
+  );
+  return `1개당 ${won(first.unitReward)} × ${quantity.toLocaleString()}개`;
 }
 
 /** 확정 거래액 · 인플루언서에게 보낼 금액 | 브랜드에게 보낼 금액(시안 B1). 0원인 줄은 그리지 않는다 */

@@ -8,7 +8,7 @@ import {
 import { NowTitle } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
 import { Note } from "@/features/order/components/shared/detailParts";
-import { formatWon } from "@/features/order/utils/format";
+import { formatMonthDay, formatWon } from "@/features/order/utils/format";
 import type { RefundDetail } from "@/features/refund/types";
 import {
   isAccountWaiting,
@@ -73,6 +73,11 @@ export function RefundNow(props: { detail: RefundDetail }) {
           <KvRow label="등록 요청">
             {formatEventTime(request.requestedAt)} · {request.noticeCount}번
             {request.reasonLabel && <Note>{request.reasonLabel}</Note>}
+          </KvRow>
+        )}
+        {isAccountWaiting(detail) && detail.nextNoticeDate && (
+          <KvRow label="다음 알림">
+            {formatMonthDay(detail.nextNoticeDate)}
           </KvRow>
         )}
         {execution && !record && (

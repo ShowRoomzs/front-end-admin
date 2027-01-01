@@ -429,6 +429,7 @@ export interface AdminOrderPayment {
 /** `AdminOrderInquiry` — 이 주문을 가리키는 1:1 문의 */
 export interface AdminOrderInquiry {
   inquiryId: number;
+  inquiryNumber?: string;
   typeLabel: string;
   createdAt: string;
   answered: boolean;

@@ -23,6 +23,7 @@ import { useInquiryRows } from "@/features/inquiry/hooks/useInquiryQueries";
 import type { InquiryDetail } from "@/features/inquiry/types/inquiry";
 import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
 import type { AdminOrderGroupDetail } from "@/features/order/types";
+import { itemName } from "@/features/order/utils/format";
 import { useRecordMemos } from "@/features/recordMemo/hooks/useRecordMemos";
 import { useGetRefundDetail } from "@/features/refund/hooks/useAdminRefund";
 import { cn } from "@/lib/utils";
@@ -272,6 +273,8 @@ function GroupRows(props: { group: AdminOrderGroupDetail }) {
   const { group } = props;
   const { shipping, purchaseConfirm } = group;
   const confirmDate = purchaseConfirm?.confirmedAt ?? purchaseConfirm?.dueAt;
+  // 상품을 나눠 보냈으면 송장마다 적는다
+  const isSplit = group.shipments.length > 1;
   return (
     <>
       <KvRow label="상품">{getItemsText(group)}</KvRow>
@@ -282,14 +285,24 @@ function GroupRows(props: { group: AdminOrderGroupDetail }) {
           <ShipDue group={group} />
         </KvRow>
       )}
-      {!shipping.deliveredAt && !group.cancel && (
+      {isSplit &&
+        group.shipments.map((row) => (
+          <KvRow key={row.shipmentId} label="송장">
+            {row.items.map(itemName).join(", ")}
+            {`\n${row.carrierLabel} ${row.trackingNumber}\n`}
+            {row.deliveredAt
+              ? `배송완료 ${formatEventTime(row.deliveredAt)}`
+              : row.statusLabel}
+          </KvRow>
+        ))}
+      {!isSplit && !shipping.deliveredAt && !group.cancel && (
         <KvRow label="송장">
           {shipping.trackingNumber
             ? `${shipping.carrierLabel}\n${shipping.trackingNumber}`
             : "아직 등록되지 않음"}
         </KvRow>
       )}
-      {!shipping.deliveredAt && shipping.lastTrackingAt && (
+      {!isSplit && !shipping.deliveredAt && shipping.lastTrackingAt && (
         <KvRow label="마지막 기록">
           {[
             formatEventTime(shipping.lastTrackingAt),
@@ -299,7 +312,7 @@ function GroupRows(props: { group: AdminOrderGroupDetail }) {
             .join(" · ")}
         </KvRow>
       )}
-      {shipping.deliveredAt && (
+      {!isSplit && shipping.deliveredAt && (
         <KvRow label="배송완료">{formatEventTime(shipping.deliveredAt)}</KvRow>
       )}
       {confirmDate && (

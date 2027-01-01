@@ -17,7 +17,6 @@ import {
   type CreatorApplicationDetailInfo,
 } from "@/features/creator/services/creatorService";
 import { markDummy } from "@/features/creator/utils/dummyField";
-import { getInvitedBrandName } from "@/features/creator/utils/invitation";
 import { DueLabel } from "@/common/components/Panel/DueText";
 import { PanelMain } from "@/common/components/Panel/SplitPanel";
 import {
@@ -202,7 +201,10 @@ export default function CreatorApplicationReview(props: {
     value: detail.channelUrl && <ChannelLink url={detail.channelUrl} />,
   };
 
-  const invitedBrand = getInvitedBrandName(detail.applicationId);
+  const invitedBrand = detail.invitingBrands
+    ?.map(({ brandName }) => brandName)
+    .filter(Boolean)
+    .join(", ");
   const channelFields: Array<ReviewField> = [
     {
       label: "플랫폼",

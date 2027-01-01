@@ -132,6 +132,15 @@ export function NowPanel(props: {
         <NowTitle>입금 기다리는 중</NowTitle>
         <KvList labelWidth={116}>
           <KvRow label="청구한 금액">{won(task.clawback.brandAmount)}</KvRow>
+          {task.clawback.claimedOn && (
+            <KvRow label="청구한 날">{md(task.clawback.claimedOn)}</KvRow>
+          )}
+          {task.clawback.claimMethod && (
+            <KvRow label="청구한 방법">{task.clawback.claimMethod}</KvRow>
+          )}
+          {task.clawback.recheckOn && (
+            <KvRow label="다시 확인할 날">{md(task.clawback.recheckOn)}</KvRow>
+          )}
         </KvList>
       </PanelSection>
     );
@@ -411,10 +420,18 @@ function nextDay(dueAt: string) {
 
 /** 지급한 뒤의 현금영수증 — 누가 언제까지 무엇을 하는지 */
 function receiptText(receipt: TaxDocument) {
-  if (receipt.status === "SUBMITTED" && receipt.dueDate)
-    return `브랜드가 ${md(receipt.dueDate)}까지 확인`;
-  if (receipt.status === "VERIFIED" && receipt.verifiedAt)
-    return `${md(receipt.verifiedAt)}에 ${receipt.verifiedByName ? "브랜드가 확인" : "확인"}`;
+  const confirmDueAt = receipt.autoConfirmAt ?? receipt.dueDate;
+  if (receipt.status === "SUBMITTED" && confirmDueAt)
+    return `브랜드가 ${md(confirmDueAt)}까지 확인`;
+  if (receipt.status === "VERIFIED" && receipt.verifiedAt) {
+    const word =
+      receipt.confirmedBy === "AUTO"
+        ? "자동 확인"
+        : receipt.confirmedBy || receipt.verifiedByName
+          ? "브랜드가 확인"
+          : "확인";
+    return `${md(receipt.verifiedAt)}에 ${word}`;
+  }
   if (receipt.submitOverdue && receipt.receiptRequestedAt)
     return `${md(receipt.receiptRequestedAt)}에 요청함`;
   return documentStateText(receipt);
