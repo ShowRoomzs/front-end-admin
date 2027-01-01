@@ -15,7 +15,10 @@ export type AdminOrderTab = "ALL" | "DELIVERY_ISSUE" | "CANCEL";
 
 /** `AdminOrderSort` */
 export type AdminOrderSort =
-  "PAID_DESC" | "PAID_ASC" | "AMOUNT_DESC" | "ISSUE_OLDEST";
+  | "PAID_DESC"
+  | "PAID_ASC"
+  | "AMOUNT_DESC"
+  | "ISSUE_OLDEST";
 
 /** `FulfillmentStatus` — PENDING(결제 대기)은 목록에 오지 않는다 */
 export type FulfillmentStatus =
@@ -33,7 +36,11 @@ export type TrackingAlert = "PICKUP_UNCONFIRMED" | "STALLED";
 
 /** `OrderBadgeTone` */
 export type OrderBadgeTone =
-  "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER";
+  | "NEUTRAL"
+  | "INFO"
+  | "WARNING"
+  | "SUCCESS"
+  | "DANGER";
 
 /** `PaymentMethod` */
 export type PaymentMethod = "CARD" | "EASY_PAY";
@@ -74,7 +81,11 @@ export type RefundTaskOrigin = "PG_AUTO" | "OPERATOR";
 
 /** `RefundTaskStatus` */
 export type RefundTaskStatus =
-  "PENDING" | "EXECUTING" | "DONE" | "FAILED" | "VOID";
+  | "PENDING"
+  | "EXECUTING"
+  | "DONE"
+  | "FAILED"
+  | "VOID";
 
 /** `OperatorRefundReason` — 06a는 RECALL · POST_CONFIRM_DEFECT · NOT_RECEIVED만 받는다(나머지 둘은 06b 전용) */
 export type OperatorRefundReason =
@@ -86,7 +97,10 @@ export type OperatorRefundReason =
 
 /** `SellerCancelReason` */
 export type SellerCancelReason =
-  "SOLD_OUT" | "DEFECT" | "UNDELIVERABLE_AREA" | "ETC";
+  | "SOLD_OUT"
+  | "DEFECT"
+  | "UNDELIVERABLE_AREA"
+  | "ETC";
 
 /** `ClaimReason` — B6은 DAMAGED_OR_DEFECTIVE · WRONG_OR_LATE_DELIVERY만 받는다 */
 export type ClaimReason =
@@ -105,11 +119,19 @@ export type ClaimType = "RETURN" | "EXCHANGE";
  * (재발송 배송비 + 착불 운임 · 1021 기-17)
  */
 export type ClaimChargeType =
-  "EXCHANGE_RESHIP" | "REJECT_RESHIP" | "OVERTURN_RESHIP";
+  | "EXCHANGE_RESHIP"
+  | "REJECT_RESHIP"
+  | "OVERTURN_RESHIP";
 
 /** `ClaimChargeStatus` */
 export type ClaimChargeStatus =
-  "PENDING" | "PAID" | "DEDUCTED" | "COVERED" | "VOID" | "REFUNDED" | "WAIVED";
+  | "PENDING"
+  | "PAID"
+  | "DEDUCTED"
+  | "COVERED"
+  | "VOID"
+  | "REFUNDED"
+  | "WAIVED";
 
 /** `ClaimStatus` */
 export type ClaimStatus =
@@ -641,6 +663,21 @@ export interface AdminOrderShipment {
   lastLocation: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;
+  /** 이 송장으로 보낸 상품 — 보낸 뒤 취소된 상품도 들어 있다 */
+  items: Array<AdminOrderShipmentItem>;
+  /** 이 송장의 배송 멈춤과 소비자 선택. 없으면 null */
+  stall: AdminOrderStallChoice | null;
+}
+
+/** `ShipmentItem` */
+export interface AdminOrderShipmentItem {
+  /** 하위주문 안의 순번(1부터) — 송장 등록의 `itemNos`와 같은 번호 */
+  itemNo: number;
+  orderProductId: number;
+  productOrderNumber: string | null;
+  productName: string;
+  optionName: string | null;
+  quantity: number;
 }
 
 /** `AdminOrderDetailResponse` */
@@ -738,7 +775,12 @@ export type OrderListTab =
   | "ALL";
 
 export type OrderPeriod =
-  "TODAY" | "WEEK" | "MONTH" | "QUARTER" | "CUSTOM" | "ALL";
+  | "TODAY"
+  | "WEEK"
+  | "MONTH"
+  | "QUARTER"
+  | "CUSTOM"
+  | "ALL";
 
 /** 그 칸에만 있는 상세 조건 */
 export type OrderOnly =

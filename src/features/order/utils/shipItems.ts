@@ -11,7 +11,9 @@ import type {
 export interface ShipItem {
   /** 하위주문 안의 순번(1부터) — 서버가 송장을 상품에 붙일 때 쓰는 번호. 취소된 상품도 센다 */
   itemNo: number;
+  /** 옵션까지 적은 이름 */
   name: string;
+  productName: string;
   quantity: number;
 }
 
@@ -26,25 +28,39 @@ export interface Parcel {
 export const onlyDigits = (value: string) => value.replace(/\D/g, "");
 
 /**
- * 송장을 나눠 적을 수 있는 상품.
- * 어느 상품을 보냈는지는 상세 응답에 없어, 이 화면에서 보낸 것(`sentNos`)과 수가 맞을 때만 나눈다. 모르면 빈 배열이다.
+ * 송장을 나눠 적을 수 있는 상품 — 서버 송장에 든 상품과 이 화면에서 방금 보낸 것(`sentNos`)을 뺀다.
+ * 보냈다는 수보다 아는 상품이 적으면(상품이 연결되지 않은 옛 송장) 나누지 않도록 빈 배열을 준다.
  */
 export function getShipItems(
   group: AdminOrderGroupDetail,
   sentNos: Array<number> = []
 ): Array<ShipItem> {
-  if (group.shippedItemCount !== sentNos.length) return [];
+  const sent = new Set([
+    ...sentNos,
+    ...group.shipments.flatMap((row) => row.items.map((item) => item.itemNo)),
+  ]);
+  const knownCount = group.items.filter(
+    (item, index) => item.status !== "CANCELLED" && sent.has(index + 1)
+  ).length;
+  if (knownCount < group.shippedItemCount) return [];
   return group.items
     .map((item, index) => ({
       itemNo: index + 1,
+      productName: item.productName,
       name: [item.productName, item.optionName !== "단품" && item.optionName]
         .filter(Boolean)
         .join(" "),
       quantity: item.quantity,
-      isLeft: item.status !== "CANCELLED" && !sentNos.includes(index + 1),
+      isLeft: item.status !== "CANCELLED" && !sent.has(index + 1),
     }))
     .filter((item) => item.isLeft);
 }
+
+/** 상품마다 송장이 다르거나 일부만 보낸 주문 — 배송을 송장마다 나눠 보여 준다. 송장에 든 상품을 모르면 나누지 않는다 */
+export const isSplitShipping = (group: AdminOrderGroupDetail) =>
+  group.shipments.length > 0 &&
+  group.shipments.every((row) => row.items.length > 0) &&
+  (group.shipments.length > 1 || group.shippedItemCount < group.itemCount);
 
 /** 상품마다 적은 칸을 송장 단위로 묶는다 — 「위와 같은 송장」은 바로 위 상품의 값을 쓴다 */
 export function toParcels(
