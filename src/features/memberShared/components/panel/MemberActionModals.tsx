@@ -359,8 +359,7 @@ export function MemberRejectModal(
   return (
     <ActionDialog
       title="탈퇴 반려"
-      confirmLabel="탈퇴 반려"
-      isDanger
+      confirmLabel="반려"
       canConfirm={!!selected && (!isNoteRequired || note.trim() !== "")}
       isSubmitting={isSubmitting}
       onClose={onClose}
