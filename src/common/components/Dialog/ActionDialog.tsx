@@ -6,6 +6,7 @@ import {
 } from "@/common/components/Panel/panelStyle";
 import { MODAL_SELECT_CHEVRON_STYLE } from "@/common/constants/selectStyle";
 import { cn } from "@/lib/utils";
+import { TriangleAlert } from "lucide-react";
 import type { ReactNode, SelectHTMLAttributes } from "react";
 
 /**
@@ -158,13 +159,16 @@ export function DialogBox(props: { isDanger?: boolean; children: ReactNode }) {
   return (
     <div
       className={cn(
-        "mt-3 break-keep rounded-[6px] px-3 py-2.5 text-[11px] font-medium leading-[1.6]",
+        "mt-3 flex gap-2 break-keep rounded-[6px] px-3 py-2.5 text-[11px] font-medium leading-[1.6]",
         isDanger
           ? "bg-sz-danger-bg text-sz-danger-text [&_b]:!text-sz-danger-text"
           : "bg-sz-n-100 text-sz-n-700"
       )}
     >
-      {children}
+      {isDanger && (
+        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      )}
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

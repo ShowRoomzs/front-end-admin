@@ -114,6 +114,9 @@ export default function ChangeRequestReviewPage() {
     };
   };
 
+  // 이 탭에 요청이 하나도 없으면 나눠 볼 것도 없다(시안 E1 · E2)
+  const hasRequests =
+    !!requesterType || !typeCounts || typeCounts.BRAND + typeCounts.CREATOR > 0;
   const isFilteredEmpty =
     !!requesterType &&
     !keyword &&
@@ -135,13 +138,15 @@ export default function ChangeRequestReviewPage() {
           toRow={toRow}
           noun={NOUN}
           filter={
-            <RequesterFilter
-              value={requesterType}
-              counts={typeCounts}
-              onChange={(next) =>
-                go(null, { status: tab, [REQUESTER_PARAM]: next ?? "" })
-              }
-            />
+            hasRequests && (
+              <RequesterFilter
+                value={requesterType}
+                counts={typeCounts}
+                onChange={(next) =>
+                  go(null, { status: tab, [REQUESTER_PARAM]: next ?? "" })
+                }
+              />
+            )
           }
         />
       }

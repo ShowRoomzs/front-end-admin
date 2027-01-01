@@ -33,6 +33,7 @@ export function HideModal(props: HideModalProps) {
   return (
     <ActionDialog
       title="미진열 처리"
+      width={480}
       confirmLabel="미진열 처리"
       isDanger
       canConfirm={canSubmit}
@@ -40,7 +41,7 @@ export function HideModal(props: HideModalProps) {
       onClose={onClose}
       onConfirm={() => reasonType && onSubmit(reasonType, detail.trim())}
     >
-      <p>
+      <p className="break-keep">
         <b>{productName}</b> 상품을 미진열합니다. 소비자 화면에서 바로
         내려갑니다.
       </p>
@@ -101,13 +102,14 @@ export function KeepHiddenModal(props: KeepHiddenModalProps) {
   return (
     <ActionDialog
       title="미진열 유지"
+      width={480}
       confirmLabel="미진열 유지"
       canConfirm={detail.trim() !== ""}
       isSubmitting={isSubmitting}
       onClose={onClose}
       onConfirm={() => onSubmit(detail.trim())}
     >
-      <p>
+      <p className="break-keep">
         <b>{productName}</b> 상품을 미진열로 둡니다. 브랜드가 다시 고치면 재검토
         대기로 돌아옵니다.
       </p>

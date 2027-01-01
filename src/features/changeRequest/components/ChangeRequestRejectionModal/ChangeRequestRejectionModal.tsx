@@ -101,7 +101,6 @@ export default function ChangeRequestRejectionModal(props: {
         value={reasonDetail}
         onChange={setReasonDetail}
         maxLength={REASON_DETAIL_MAX}
-        isInvalid={isDetailMissing}
         placeholder="어떤 점을 고쳐 다시 요청하면 되는지 적어 주세요."
       />
       <DialogHint>

@@ -12,6 +12,7 @@ export default function ApplicationApprovalModal(props: {
     <ActionDialog
       title="입점 신청 승인"
       confirmLabel="승인"
+      width={400}
       isSubmitting={isSubmitting}
       onClose={onClose}
       onConfirm={onApprove}

@@ -83,6 +83,9 @@ export default function ProductManagement() {
     if (isPastEnd) setParams({ page: Math.max(1, totalPages) });
   }, [isPastEnd, setParams, totalPages]);
 
+  // 보일 상품이 없으면 거르고 줄 세울 것도 없다(시안 A7 · A8 · E1). 공구 상태로 걸러서 빈 때는 되돌릴 수 있게 둔다
+  const hasFilters = rows.length > 0 || list.isPending || groupBuyStatus !== "";
+
   const columns = useMemo(() => productColumns(sortType), [sortType]);
 
   /** 재검토 대기를 처리한 뒤 — 이 쪽에 남은 것을 먼저, 없으면 전체에서 찾는다 */
@@ -227,22 +230,26 @@ export default function ProductManagement() {
               { value: "DISPLAY", label: "진열", count: counts?.display },
             ]}
           >
-            <PanelSelect
-              ariaLabel="공구 상태"
-              value={groupBuyStatus}
-              options={PRODUCT_GROUP_BUY_OPTIONS}
-              onChange={(value) => setParams({ groupBuyStatus: value })}
-            />
-            <PanelSelect
-              ariaLabel="정렬"
-              value={sortType}
-              options={PRODUCT_SORT_OPTIONS}
-              onChange={(value) => setParams({ sortType: value })}
-            />
-            <PanelSizeSelect
-              value={size}
-              onChange={(value) => setParams({ size: value })}
-            />
+            {hasFilters && (
+              <>
+                <PanelSelect
+                  ariaLabel="공구 상태"
+                  value={groupBuyStatus}
+                  options={PRODUCT_GROUP_BUY_OPTIONS}
+                  onChange={(value) => setParams({ groupBuyStatus: value })}
+                />
+                <PanelSelect
+                  ariaLabel="정렬"
+                  value={sortType}
+                  options={PRODUCT_SORT_OPTIONS}
+                  onChange={(value) => setParams({ sortType: value })}
+                />
+                <PanelSizeSelect
+                  value={size}
+                  onChange={(value) => setParams({ size: value })}
+                />
+              </>
+            )}
           </PanelToolbar>
           <PanelTable
             columns={columns}

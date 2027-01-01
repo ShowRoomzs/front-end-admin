@@ -235,7 +235,7 @@ export default function ChangeRequestReview(props: {
           )}
 
           {isPending && others.length > 0 && (
-            <PanelSection title="처리할 다른 요청">
+            <PanelSection title="다른 대기 요청">
               {others.map((other) => (
                 <p
                   key={other.requestId}

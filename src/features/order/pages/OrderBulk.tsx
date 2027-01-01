@@ -443,7 +443,7 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
                   <col style={{ width: 132 }} />
                   <col style={{ width: 72 }} />
                   <col />
-                  <col style={{ width: 144 }} />
+                  <col style={{ width: 156 }} />
                   <col style={{ width: 132 }} />
                 </colgroup>
                 <thead>
@@ -711,10 +711,10 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
           onClose={() => setOpen(null)}
           onConfirm={handleCancel}
         >
-          <ul className="mt-3 rounded-[6px] bg-sz-n-50 px-3.5 py-2.5 text-[12px] leading-6 tabular-nums">
+          <ul className="mt-2.5 rounded-[6px] bg-sz-n-100 px-3 py-2.5 text-[12px] leading-[1.7] tabular-nums">
             {toCancel.slice(0, PREVIEW_COUNT).map((task) => (
-              <li key={task.deliveryGroupId} className="flex gap-4">
-                <span className="font-medium">{task.orderNumber}</span>
+              <li key={task.deliveryGroupId} className="flex gap-3.5">
+                <span>{task.orderNumber}</span>
                 <span>{task.recipientName}</span>
                 <span className="ml-auto">{formatWon(task.amount)}</span>
               </li>

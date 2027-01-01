@@ -40,11 +40,16 @@ interface Viewer {
   index: number;
 }
 
+interface ChangeImage {
+  url: string;
+  mark: ProductChange["images"][number]["type"] | null;
+}
+
 interface ChangeView {
   label: string;
   before: string | null;
   after: string | null;
-  images?: ProductChange["images"];
+  images?: Record<"before" | "after", Array<ChangeImage>>;
 }
 
 /** 상품 설명은 HTML로 온다 — 글만 견준다 */
@@ -55,8 +60,39 @@ const plainText = (html: string | null) =>
         .parseFromString(html, "text/html")
         .body.textContent?.trim() ?? "");
 
+/**
+ * 서버는 빠지고 더해진 이미지만 준다. 상품 이미지는 지금 이미지를 함께 놓아 전체가 어떻게 바뀌었는지 보인다.
+ * 뺀 이미지가 몇 번째였는지는 몰라 맨 뒤에 놓는다.
+ */
+function toChangeImages(
+  { field, images }: ProductChange,
+  currentUrls: Array<string>
+): ChangeView["images"] {
+  const changed = images.map(({ type, url }) => ({ url, mark: type }));
+  const removed = changed.filter(({ mark }) => mark === "REMOVED");
+  const added = changed.filter(({ mark }) => mark === "ADDED");
+  if (field !== "IMAGES") return { before: removed, after: added };
+
+  const isAdded = (url: string) => added.some((image) => image.url === url);
+  return {
+    before: [
+      ...currentUrls
+        .filter((url) => !isAdded(url))
+        .map((url) => ({ url, mark: null })),
+      ...removed,
+    ],
+    after: currentUrls.map((url) => ({
+      url,
+      mark: isAdded(url) ? "ADDED" : null,
+    })),
+  };
+}
+
 /** 옵션 · 고시는 달라진 줄마다 「고시 · 전성분」처럼 나눠 적는다 */
-function toChangeViews(change: ProductChange): Array<ChangeView> {
+function toChangeViews(
+  change: ProductChange,
+  currentUrls: Array<string>
+): Array<ChangeView> {
   const { field, label, before, after, rows, images } = change;
   if (rows.length > 0) {
     const prefix = field === "NOTICE" ? "고시" : "옵션";
@@ -68,7 +104,14 @@ function toChangeViews(change: ProductChange): Array<ChangeView> {
   return [
     ...(from !== to ? [{ label, before: from, after: to }] : []),
     ...(images.length > 0
-      ? [{ label, before: null, after: null, images }]
+      ? [
+          {
+            label,
+            before: null,
+            after: null,
+            images: toChangeImages(change, currentUrls),
+          },
+        ]
       : []),
   ];
 }
@@ -76,10 +119,13 @@ function toChangeViews(change: ProductChange): Array<ChangeView> {
 /** 시안 A2 — 브랜드가 고친 내용(전 · 후) */
 function ChangesSection(props: {
   changes: Array<ProductChange> | null;
+  /** 지금 상품 이미지 */
+  currentUrls: Array<string>;
   onOpenImage: (viewer: Viewer) => void;
 }) {
-  const { changes, onOpenImage } = props;
-  const views = changes?.flatMap(toChangeViews) ?? [];
+  const { changes, currentUrls, onOpenImage } = props;
+  const views =
+    changes?.flatMap((change) => toChangeViews(change, currentUrls)) ?? [];
 
   return (
     <PanelSection title="브랜드가 고친 내용">
@@ -92,12 +138,11 @@ function ChangesSection(props: {
       ) : (
         <dl className="mt-2 text-[13px] leading-5">
           {views.map((view, viewIndex) => (
-            <div key={viewIndex} className="mb-2.5">
+            <div key={viewIndex} className="mb-2.5 last:mb-0">
               <dt className="text-[12px] text-sz-n-600">{view.label}</dt>
               {(["before", "after"] as const).map((side) => {
                 const isAfter = side === "after";
-                const mark = isAfter ? "ADDED" : "REMOVED";
-                const images = view.images?.filter(({ type }) => type === mark);
+                const images = view.images?.[side];
                 if (images?.length === 0) return null;
                 return (
                   <dd
@@ -115,7 +160,8 @@ function ChangesSection(props: {
                             url={image.url}
                             index={index}
                             size={56}
-                            mark={mark}
+                            mark={image.mark}
+                            isOrderUnknown={!isAfter}
                             onOpen={() =>
                               onOpenImage({
                                 urls: images.map((item) => item.url),
@@ -346,7 +392,11 @@ export default function ProductSummary(props: ProductSummaryProps) {
 
       <PanelSideBody key={detail.productId}>
         {!isDeleted && isReview && (
-          <ChangesSection changes={detail.changes} onOpenImage={setViewer} />
+          <ChangesSection
+            changes={detail.changes}
+            currentUrls={images}
+            onOpenImage={setViewer}
+          />
         )}
         {!isDeleted && !isDisplayed && <HideReasonSection detail={detail} />}
 
@@ -356,7 +406,7 @@ export default function ProductSummary(props: ProductSummaryProps) {
               등록된 이미지가 없습니다
             </p>
           ) : (
-            <div className="mt-1 flex flex-wrap gap-2">
+            <div className="mt-1 grid grid-cols-[repeat(4,minmax(0,76px))] gap-2">
               {images.map((url, index) => (
                 <ProductThumb
                   key={url}
@@ -395,9 +445,6 @@ export default function ProductSummary(props: ProductSummaryProps) {
               {formatDateOnly(detail.createdAt)}
               {modifiedAt && ` · ${formatDateOnly(modifiedAt)}`}
             </KvRow>
-            {isDeleted && (
-              <KvRow label="삭제">{formatDateOnly(detail.deletedAt)}</KvRow>
-            )}
           </KvList>
         </PanelSection>
 

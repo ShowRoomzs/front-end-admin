@@ -1,3 +1,4 @@
+import { withParticle } from "@/common/utils/particle";
 import { withholdingRateOf } from "@/common/utils/withholding";
 import type { ChangeRequestDetailInfo } from "@/features/changeRequest/services/changeRequestService";
 import {
@@ -16,6 +17,15 @@ function retainedSentence(detail: ChangeRequestDetailInfo) {
   }
   const numbers = retained.map((item) => item.settlementNumber).join(", ");
   return ` 이미 확정된 정산 ${retained.length}건(${numbers})은 그대로 지급합니다.`;
+}
+
+/** 과세유형이 바뀌어도 이미 확정된 정산의 증빙은 그대로다 */
+function keptEvidenceSentence(detail: ChangeRequestDetailInfo, kept: string) {
+  const retained = detail.approvalImpact?.retainedSettlements ?? [];
+  const numbers = retained.map((item) => item.settlementNumber).join(", ");
+  return retained.length > 0
+    ? ` 이미 확정된 정산 ${retained.length}건(${numbers})은 ${kept} 그대로입니다.`
+    : "";
 }
 
 /** 지금 계좌가 상호 명의라 비사업자가 되면 지급이 멈춘다 */
@@ -68,8 +78,13 @@ export function getApprovalEffect(detail: ChangeRequestDetailInfo): string {
         return `승인 뒤 확정되는 정산부터 새 과세유형을 적용합니다. 정산 증빙은 ${toReceipt ? "지출증빙용 현금영수증" : "세금계산서"} 그대로입니다.`;
       }
       return toReceipt
-        ? "승인 뒤 확정되는 정산부터 세금계산서 대신 지출증빙용 현금영수증을 받습니다. 이미 확정된 정산은 그대로입니다."
-        : `승인 뒤 확정되는 정산부터 ${row?.currentValue ? "지출증빙용 현금영수증 대신 " : ""}세금계산서를 받습니다. 이미 확정된 정산은 그대로입니다.`;
+        ? "승인 뒤 확정되는 정산부터 세금계산서 대신 지출증빙용 현금영수증을 받습니다." +
+            keptEvidenceSentence(detail, "세금계산서")
+        : `승인 뒤 확정되는 정산부터 ${row?.currentValue ? "지출증빙용 현금영수증 대신 " : ""}세금계산서를 받습니다.` +
+            keptEvidenceSentence(
+              detail,
+              row?.currentValue ? "현금영수증" : "지금 증빙"
+            );
     }
     default:
       return "바뀌는 값이 바로 반영됩니다.";
@@ -193,7 +208,10 @@ function getBusinessInfoChecks(
   const skipsBirthdate = isCorporation && has("REPRESENTATIVE_BIRTHDATE");
   const labels = changed
     .filter(
-      (row) => !(skipsBirthdate && row.fieldKey === "REPRESENTATIVE_BIRTHDATE")
+      (row) =>
+        // 신고번호는 사업자등록증이 아니라 신고증에 있다
+        row.fieldKey !== "MAIL_ORDER_REG_NUMBER" &&
+        !(skipsBirthdate && row.fieldKey === "REPRESENTATIVE_BIRTHDATE")
     )
     .map((row) =>
       row.fieldKey === "BUSINESS_TYPE"
@@ -204,21 +222,24 @@ function getBusinessInfoChecks(
             ? "주소"
             : row.label
     );
-  // 신고번호는 사업자등록증이 아니라 신고증에 있다
-  const source = has("MAIL_ORDER_REG_NUMBER") ? "제출 서류" : "사업자등록증";
   const birthdateNote = "생년월일은 법인 등록증에 없어 비교하지 않습니다.";
 
   const joined = labels.join(" · ");
-  const first =
-    labels.length > 0 ? (
-      <>
-        {source}의 <b>{joined}</b>
-        {withSubjectParticle(joined).slice(joined.length)} 바뀌는 값과 같은지
-        {skipsBirthdate && `. ${birthdateNote}`}
-      </>
-    ) : (
-      <>{birthdateNote}</>
-    );
+  const first = has("MAIL_ORDER_REG_NUMBER") ? (
+    <>
+      {joined && `등록증의 ${joined}${withParticle(joined)} `}신고증의{" "}
+      <b>신고번호</b>가 바뀌는 값과 같은지
+      {skipsBirthdate && `. ${birthdateNote}`}
+    </>
+  ) : labels.length > 0 ? (
+    <>
+      사업자등록증의 <b>{joined}</b>
+      {withSubjectParticle(joined).slice(joined.length)} 바뀌는 값과 같은지
+      {skipsBirthdate && `. ${birthdateNote}`}
+    </>
+  ) : (
+    <>{birthdateNote}</>
+  );
 
   if (has("BUSINESS_TYPE")) {
     return [
