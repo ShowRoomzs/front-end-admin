@@ -11,7 +11,6 @@ import type {
   RefundManualCompleteRequest,
   RefundSummary,
   RefundTransferCompleteRequest,
-  RefundUserQuery,
   RefundVoidRequest,
 } from "@/features/refund/types";
 
@@ -19,7 +18,7 @@ const BASE = "/admin/refunds";
 
 /** 어드민 환불 API — 백엔드 `AdminRefundController`와 1:1 */
 export const adminRefundService = {
-  getList: async (params: RefundListQuery | RefundUserQuery) => {
+  getList: async (params: RefundListQuery) => {
     const { data } = await apiInstance.get<PageResponse<RefundItem>>(BASE, {
       params: paramsToSearchParams(params),
       // 화면이 실패를 본문에 그린다

@@ -13,7 +13,6 @@ import type {
   RefundManualCompleteRequest,
   RefundTransferCompleteRequest,
 } from "@/features/refund/types";
-import { fetchConsumerRefunds } from "@/features/refund/utils/consumerRefunds";
 import { SETTLEMENT_QUERY_KEYS } from "@/features/settlement/constants/params";
 import {
   keepPreviousData,
@@ -22,12 +21,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-export function useGetRefundList(query: RefundListQuery, enabled = true) {
+export function useGetRefundList(query: RefundListQuery) {
   return useQuery({
     queryKey: [REFUND_QUERY_KEYS.LIST, query],
     queryFn: () => adminRefundService.getList(query),
     placeholderData: keepPreviousData,
-    enabled,
   });
 }
 
@@ -37,15 +35,6 @@ export function useGetRefundSummary(query: RefundFilterQuery) {
     queryKey: [REFUND_QUERY_KEYS.SUMMARY, query],
     queryFn: () => adminRefundService.getSummary(query),
     placeholderData: keepPreviousData,
-  });
-}
-
-/** 소비자 상세에서 넘어왔을 때 — 그 소비자의 환불 전부 */
-export function useGetConsumerRefunds(userId: string) {
-  return useQuery({
-    queryKey: [REFUND_QUERY_KEYS.LIST, "consumer", userId],
-    queryFn: () => fetchConsumerRefunds(Number(userId)),
-    enabled: userId !== "",
   });
 }
 

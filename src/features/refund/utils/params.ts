@@ -1,5 +1,6 @@
 import { todayInKst } from "@/common/utils/dueText";
 import {
+  REFUND_ALL_FROM,
   REFUND_PERIODS,
   REFUND_ROUTE_OPTIONS,
   REFUND_SORT_OPTIONS,
@@ -50,9 +51,12 @@ export function resolveRefundParams(params: RefundListParams): RefundListState {
 export function toFilterQuery(state: RefundListState): RefundFilterQuery {
   if (state.keyword) return { q: state.keyword };
   const today = todayInKst();
+  if (state.userId)
+    return { userId: Number(state.userId), from: REFUND_ALL_FROM };
   const days = REFUND_PERIODS.find((item) => item.value === state.period)?.days;
   return {
-    route: state.route || undefined,
+    route: state.route === "DELAY" ? undefined : state.route || undefined,
+    delayedOnly: state.route === "DELAY" || undefined,
     marketId: state.marketId ? Number(state.marketId) : undefined,
     from: today.subtract(days ?? 30, "day").format("YYYY-MM-DD"),
     to: today.format("YYYY-MM-DD"),
