@@ -7,10 +7,6 @@ import ChannelCard, {
   RequestCard,
 } from "@/features/thread/components/ChannelCard";
 import { DayMark } from "@/features/thread/components/MessageScroll";
-import {
-  channelMock,
-  type ChannelExtras,
-} from "@/features/thread/services/channelMock";
 import type {
   MessageItem,
   OutgoingMessage,
@@ -70,7 +66,8 @@ export default function ChannelMessages(props: {
   outgoing: Array<OutgoingMessage>;
   role: "BRAND" | "INFLUENCER";
   memberPath: string | null;
-  extras: ChannelExtras | undefined;
+  /** 상대가 마지막으로 읽은 메시지 번호 */
+  lastReadId: number | null;
   reply: ReplyTarget | null;
   /** 보낼 수 없는 채널이면 null */
   onReply: ((reply: ReplyTarget) => void) | null;
@@ -79,8 +76,21 @@ export default function ChannelMessages(props: {
   onRetry: (clientMessageId: string) => void;
   onCancel: (clientMessageId: string) => void;
 }) {
-  const { messages, outgoing, role, memberPath, extras, reply, onReply } =
+  const { messages, outgoing, role, memberPath, lastReadId, reply, onReply } =
     props;
+
+  // 「읽음」은 상대가 읽은 운영팀 글 가운데 마지막 것에만, 「안 읽음」은 맨 마지막 글에만 붙인다
+  const sentIds = messages
+    .filter((message) => message.senderType === "ADMIN")
+    .map((message) => message.messageId);
+  const readId = sentIds.filter((id) => id <= (lastReadId ?? 0)).at(-1);
+  const lastSentId = sentIds.at(-1);
+  const readMark = ({ messageId }: MessageItem) =>
+    messageId === readId ? (
+      "읽음"
+    ) : messageId === lastSentId ? (
+      <b className="font-semibold text-sz-n-900">안 읽음</b>
+    ) : null;
 
   const renderMessage = (message: MessageItem) => {
     if (message.card) {
@@ -90,34 +100,35 @@ export default function ChannelMessages(props: {
           card={message.card}
           role={role}
           memberPath={memberPath}
+          readMark={readMark(message)}
           isResending={props.resendingId === message.messageId}
           onResend={props.onResend}
         />
       );
     }
-    const request = channelMock.parseRequest(message);
+    const { request } = message;
     if (request) {
       return (
         <RequestCard
-          title={request.title}
-          text={request.text}
+          request={request}
           message={message}
-          answer={extras?.answers[message.messageId]}
+          memberPath={memberPath}
+          role={role}
           isAnswering={reply?.messageId === message.messageId}
           onAnswer={
             onReply &&
             (() =>
-              onReply({ messageId: message.messageId, title: request.title }))
+              onReply({ messageId: message.messageId, title: request.label }))
           }
         />
       );
     }
     const isMine = message.senderType === "ADMIN";
-    const replied = extras?.replies[message.messageId];
+    const mark = readMark(message);
     return (
       <Bubble
         isMine={isMine}
-        label={replied && `${replied}에 답변`}
+        label={message.replyTo ? `${message.replyTo.label}에 답변` : undefined}
         text={message.content}
         files={
           <Attachments
@@ -125,12 +136,17 @@ export default function ChannelMessages(props: {
             className={isMine ? "justify-end" : undefined}
           />
         }
-        meta={[
-          isMine ? operatorLabel(message.operatorName) : null,
-          formatTime(message.createdAt),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        meta={
+          <>
+            {[
+              isMine ? operatorLabel(message.operatorName) : null,
+              formatTime(message.createdAt),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            {mark && <> · {mark}</>}
+          </>
+        }
       />
     );
   };

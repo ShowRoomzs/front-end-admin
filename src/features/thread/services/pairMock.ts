@@ -127,6 +127,8 @@ export const pairMock = {
           content,
           attachments: [],
           card: null,
+          request: null,
+          replyTo: null,
           createdAt,
         })
       )

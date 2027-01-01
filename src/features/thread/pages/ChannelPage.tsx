@@ -34,7 +34,6 @@ import { useBroadcastDraft } from "@/features/thread/hooks/useBroadcastDraft";
 import {
   useBroadcastRecipients,
   useBroadcasts,
-  useChannelExtras,
 } from "@/features/thread/hooks/useChannelExtras";
 import { useGetThreadSummary } from "@/features/thread/hooks/useGetThreadSummary";
 import { useOutgoingMessages } from "@/features/thread/hooks/useOutgoingMessages";
@@ -42,9 +41,7 @@ import {
   useGetChannelInfo,
   useGetChannelList,
 } from "@/features/thread/hooks/useThreadQueries";
-import { channelMock } from "@/features/thread/services/channelMock";
-import type { ChannelListItem } from "@/features/thread/types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 
@@ -134,12 +131,15 @@ export default function ChannelPage() {
         {
           value: "BRAND",
           label: "브랜드",
-          count: summary?.brand.unreadCount,
+          // 답할 것이 없으면 숫자를 적지 않는다
+          count: summary?.brand.awaitingCount,
+          isCountHidden: summary?.brand.awaitingCount === 0,
         },
         {
           value: "INFLUENCER",
           label: "인플루언서",
-          count: summary?.influencer.unreadCount,
+          count: summary?.influencer.awaitingCount,
+          isCountHidden: summary?.influencer.awaitingCount === 0,
         },
       ]}
       value={(isBroadcast ? "" : tab) as ChannelTab}
@@ -213,9 +213,9 @@ export default function ChannelPage() {
             }
             keyword={keyword}
             threadParam={threadParam}
-            totalUnread={
+            waitingCount={
               (tab === "BRAND" ? summary?.brand : summary?.influencer)
-                ?.unreadCount ?? 0
+                ?.awaitingCount
             }
             onSelect={(id) => update({ tab, threadId: String(id) }, true)}
           />
@@ -232,7 +232,7 @@ function ChannelPanels(props: {
   isTabKnown: boolean;
   keyword: string;
   threadParam: number | null;
-  totalUnread: number;
+  waitingCount: number | undefined;
   onSelect: (threadId: number) => void;
 }) {
   const { toolbar, tab, isTabKnown, keyword, threadParam, onSelect } = props;
@@ -250,42 +250,15 @@ function ChannelPanels(props: {
     enabled: isTabKnown && (isSearch || tab === "INFLUENCER"),
   });
   const current = tab === "BRAND" ? brands : influencers;
-  const extras = useChannelExtras();
 
   const groups = useMemo<ChannelGroups>(() => {
     const talked = current.items.filter((item) => item.lastMessageAt !== null);
-    const isWaiting = (item: ChannelListItem) =>
-      channelMock.isWaiting(item, extras) ?? item.unreadCount > 0;
+    // 서버가 「답할 것」(오래 기다린 순) → 최근 대화 순으로 준다
     return {
-      waiting: talked
-        .filter(isWaiting)
-        .sort((a, b) =>
-          (a.lastMessageAt ?? "").localeCompare(b.lastMessageAt ?? "")
-        ),
-      recent: talked.filter((item) => !isWaiting(item)),
+      waiting: talked.filter((item) => item.awaiting),
+      recent: talked.filter((item) => !item.awaiting),
     };
-  }, [current.items, extras]);
-
-  // 읽지 않은 대화가 뒤쪽에 남아 있으면 위로 모을 수 있게 마저 받는다
-  const loadedUnread = current.items.reduce(
-    (sum, item) => sum + item.unreadCount,
-    0
-  );
-  const { hasNextPage, isFetchingNextPage, fetchNextPage, isError } = current;
-  const isUnreadLeft = loadedUnread < props.totalUnread;
-  useEffect(() => {
-    if (isSearch || isError) return;
-    if (isUnreadLeft && hasNextPage && !isFetchingNextPage) {
-      void fetchNextPage();
-    }
-  }, [
-    isSearch,
-    isError,
-    isUnreadLeft,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  ]);
+  }, [current.items]);
 
   // 저절로 연 첫 채널은 목록이 다시 정렬돼도 그대로 둔다
   const [auto, setAuto] = useState<{ tab: ChannelTab; id: number } | null>(
@@ -360,6 +333,7 @@ function ChannelPanels(props: {
           <ChannelList
             tab={tab}
             groups={groups}
+            waitingCount={props.waitingCount ?? groups.waiting.length}
             selectedId={selectedId}
             onSelect={(item) => onSelect(item.threadId)}
             {...more}
