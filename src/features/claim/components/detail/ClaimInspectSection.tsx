@@ -9,6 +9,7 @@ import { FOCUS_RING, PANEL_BTN_SM } from "@/common/components/Panel/panelStyle";
 import { ChoiceButtons } from "@/features/claim/components/detail/ChoiceButtons";
 import {
   CLAIM_REJECT_REASONS,
+  IS_OPERATOR_REJECT_OPEN,
   REJECT_PHOTO_MAX,
   REJECT_PHOTO_MAX_BYTES,
 } from "@/features/claim/constants/params";
@@ -91,7 +92,11 @@ export function ClaimInspectSection(props: {
         value={draft.result}
         options={[
           { value: "PASS", label: "통과" },
-          { value: "REJECT", label: "반려" },
+          {
+            value: "REJECT",
+            label: "반려",
+            isPending: !IS_OPERATOR_REJECT_OPEN,
+          },
         ]}
         disabled={isBlocked}
         onChange={(result) => set({ result })}

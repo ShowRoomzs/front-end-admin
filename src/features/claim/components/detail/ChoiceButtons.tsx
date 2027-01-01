@@ -6,7 +6,8 @@ const CHOICE =
 /** 시안 `.jsg` — 둘 중 하나를 고르는 나란한 버튼 */
 export function ChoiceButtons<T extends string>(props: {
   value: T | null;
-  options: Array<{ value: T; label: string }>;
+  /** `isPending` — 아직 열지 않은 것. 「준비 중」을 붙이고 누를 수 없다 */
+  options: Array<{ value: T; label: string; isPending?: boolean }>;
   disabled?: boolean;
   onChange: (value: T) => void;
 }) {
@@ -18,7 +19,8 @@ export function ChoiceButtons<T extends string>(props: {
           key={option.value}
           type="button"
           aria-pressed={value === option.value}
-          disabled={disabled}
+          disabled={disabled || option.isPending}
+          title={option.isPending ? "준비 중" : undefined}
           onClick={() => onChange(option.value)}
           className={cn(
             CHOICE,
@@ -28,6 +30,7 @@ export function ChoiceButtons<T extends string>(props: {
           )}
         >
           {option.label}
+          {option.isPending && " · 준비 중"}
         </button>
       ))}
     </div>

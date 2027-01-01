@@ -90,6 +90,8 @@ export const EMPTY_INSPECT: InspectDraft = {
   photos: [],
   message: "",
 };
+/** 탈퇴 브랜드 검수의 [반려] — 서버가 운영자의 CLAIM 사진을 받지 않아 막아 둔다. 받기 시작하면 true로 연다 */
+export const IS_OPERATOR_REJECT_OPEN: boolean = false;
 export const REJECT_PHOTO_MAX = 5;
 export const REJECT_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
