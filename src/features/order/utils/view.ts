@@ -41,6 +41,27 @@ export function groupTaskKind(
 const claimText = (claim: AdminOrderActiveClaim) =>
   `${claim.type === "RETURN" ? "반품" : "교환"} · ${claim.statusLabel}`;
 
+/** 반품·교환에서 다음에 누가 할 일 — 지금 단계로 정해지는 것만 */
+export function claimNextStep(claim: AdminOrderActiveClaim): string | null {
+  switch (claim.status) {
+    case "REQUESTED":
+      return "소비자 회수 송장 입력";
+    case "COLLECTING":
+      return "브랜드 검수";
+    case "ARRIVED":
+    case "RECEIVED":
+      return claim.type === "RETURN" ? "환불" : "브랜드 재발송";
+    default:
+      return null;
+  }
+}
+
+/** 「교환 상품 회수 중」 */
+const claimTitle = (claim: AdminOrderActiveClaim) =>
+  claim.status === "COLLECTING"
+    ? `${claim.type === "RETURN" ? "반품" : "교환"} 상품 회수 중`
+    : claimText(claim);
+
 /** 「지금」의 제목 — 누구 차례인지 */
 export function nowTitle(group: AdminOrderGroupDetail): string {
   const { shipping, stallChoice } = group;
@@ -58,7 +79,7 @@ export function nowTitle(group: AdminOrderGroupDetail): string {
       ? "브랜드 취소 응답 없음"
       : "브랜드 취소 응답 대기";
   }
-  if (group.activeClaims.length > 0) return claimText(group.activeClaims[0]);
+  if (group.activeClaims.length > 0) return claimTitle(group.activeClaims[0]);
   switch (group.status) {
     case "PENDING":
       return "결제 대기";
@@ -72,6 +93,9 @@ export function nowTitle(group: AdminOrderGroupDetail): string {
       if (stallChoice?.state === "OPEN") return "소비자 선택 대기";
       if (stallChoice?.state === "CHOSEN") {
         return `브랜드 처리 대기 · ${stallChoice.choiceLabel ?? ""}`;
+      }
+      if (group.status === "SHIPPING" && shipping.trackingAlert === "STALLED") {
+        return "배송 멈춤";
       }
       return (
         issueLabel({

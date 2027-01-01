@@ -7,7 +7,6 @@ import {
   QuoteBox,
 } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
-import { claimDetailPath } from "@/features/claim/constants/params";
 import { UnmaskModal } from "@/features/consumer/components/UnmaskModal";
 import { formatCountdown } from "@/features/consumer/utils/view";
 import {
@@ -19,7 +18,7 @@ import { consumerPath, inquiryPath } from "@/features/order/constants/params";
 import { useRecipientUnmask } from "@/features/order/hooks/useRecipientUnmask";
 import type { AdminOrderDetail } from "@/features/order/types";
 import { formatFullDateTime, formatWon } from "@/features/order/utils/format";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 /** 받는 곳 — 연락처 · 주소 · 배송 메모는 가려져 오고 최고관리자가 이유를 고르면 10분 동안 열린다 */
 function RecipientSection(props: { detail: AdminOrderDetail }) {
@@ -133,6 +132,26 @@ export function RecipientAndPayment(props: { detail: AdminOrderDetail }) {
               {payment.paymentId}
               <CopyButton text={payment.paymentId} />
             </KvRow>
+            {additionalPayments.map((extra) => (
+              <Fragment key={extra.chargeId}>
+                <KvRow label="추가 결제">
+                  {[
+                    formatWon(extra.amount),
+                    extra.typeLabel,
+                    extra.paidAt && formatEventTime(extra.paidAt),
+                    extra.status !== "PAID" && extra.statusLabel,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </KvRow>
+                {extra.pgTxId && (
+                  <KvRow label="추가 거래번호">
+                    {extra.pgTxId}
+                    <CopyButton text={extra.pgTxId} />
+                  </KvRow>
+                )}
+              </Fragment>
+            ))}
             <KvRow label="취소 가능 잔액">
               {formatWon(payment.amount - payment.cancelledAmount)}
             </KvRow>
@@ -142,25 +161,6 @@ export function RecipientAndPayment(props: { detail: AdminOrderDetail }) {
                 payment.cancelledAmount > 0 &&
                 ` · ${formatWon(payment.cancelledAmount)} 취소`}
             </KvRow>
-            {additionalPayments.map((extra) => (
-              <KvRow key={extra.chargeId} label="추가 결제">
-                {extra.typeLabel} {formatWon(extra.amount)} ·{" "}
-                {extra.statusLabel}
-                <span className="block text-[12px] text-sz-n-600">
-                  <PanelLink to={claimDetailPath(extra.claimId)}>
-                    {extra.claimNumber}
-                  </PanelLink>{" "}
-                  · {extra.methodLabel}
-                  {extra.paidAt && ` · ${formatEventTime(extra.paidAt)}`}
-                </span>
-                {extra.pgTxId && (
-                  <span className="block text-[12px] text-sz-n-600">
-                    PG 거래번호 {extra.pgTxId}
-                    <CopyButton text={extra.pgTxId} />
-                  </span>
-                )}
-              </KvRow>
-            ))}
           </KvList>
         ) : (
           <p className="text-[13px] text-sz-n-600">결제 정보가 없습니다</p>

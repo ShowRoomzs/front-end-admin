@@ -96,18 +96,19 @@ export function useGetOrderBrandOptions(enabled: boolean) {
   });
 }
 
-/** 상세 조건 「공구」 — 브랜드에 종속(`GET /v1/admin/group-buys?marketId=`) */
+/** 「공구」 — 브랜드를 골랐으면 그 브랜드의 것만(`GET /v1/admin/group-buys?marketId=`) */
 export function useGetOrderGroupBuyOptions(marketId: string) {
   return useQuery({
     queryKey: [ORDER_QUERY_KEYS.GROUP_BUY_OPTIONS, marketId],
     queryFn: async () => {
-      const content = await orderService.getGroupBuyOptions(Number(marketId));
+      const content = await orderService.getGroupBuyOptions(
+        marketId ? Number(marketId) : undefined
+      );
       return content.map((groupBuy) => ({
         id: String(groupBuy.groupBuyId),
         title: groupBuy.title,
       }));
     },
-    enabled: Boolean(marketId),
     staleTime: 5 * 60_000,
     retry: false,
   });

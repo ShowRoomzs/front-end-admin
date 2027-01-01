@@ -159,7 +159,8 @@ export function OrderFilterBar(props: {
   const count = [state.creatorId, state.paymentMethod, state.only].filter(
     Boolean
   ).length;
-  const hasCondition = count > 0 || !!state.marketId || !!state.userId;
+  const hasCondition =
+    count > 0 || !!state.marketId || !!state.groupBuyId || !!state.userId;
 
   return (
     <FilterRow>
@@ -209,8 +210,6 @@ export function OrderFilterBar(props: {
           id,
           name: title,
         }))}
-        disabled={!state.marketId}
-        title={state.marketId ? undefined : "브랜드를 먼저 고릅니다"}
         onChange={(groupBuyId) => onChange({ groupBuyId })}
       />
       <div ref={rootRef} className="relative">

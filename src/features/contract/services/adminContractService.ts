@@ -29,7 +29,8 @@ export const adminContractService = {
   getBoard: async (params: AdminContractBoardParams) => {
     const { data } = await apiInstance.get<AdminContractBoard>(
       `${BASE}/board`,
-      { params: paramsToSearchParams(params) }
+      // 화면이 빈자리에서 직접 안내한다
+      { params: paramsToSearchParams(params), suppressErrorToast: true }
     );
     return data;
   },
