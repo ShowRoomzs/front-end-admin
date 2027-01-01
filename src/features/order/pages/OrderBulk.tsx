@@ -443,8 +443,8 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
                   <col style={{ width: 132 }} />
                   <col style={{ width: 72 }} />
                   <col />
-                  <col style={{ width: 156 }} />
-                  <col style={{ width: 120 }} />
+                  <col style={{ width: 144 }} />
+                  <col style={{ width: 132 }} />
                 </colgroup>
                 <thead>
                   <tr>
