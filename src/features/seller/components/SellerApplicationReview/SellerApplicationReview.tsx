@@ -10,10 +10,10 @@ import {
   PanelSide,
   PanelSideBody,
 } from "@/common/components/Panel/PanelSide";
-import { PanelLink } from "@/common/components/Panel/StatusBlocks";
 import {
   PreviousRejectionSection,
   ReviewActions,
+  ReviewDetailLink,
   ReviewFields,
   ReviewHead,
   ReviewHistory,
@@ -242,12 +242,15 @@ export default function SellerApplicationReview(props: {
             isPending &&
               !!detail.previousRejections?.length &&
               `이전 반려 ${detail.previousRejections.length}건`,
-            !isPending && row?.marketId && (
-              <PanelLink to={`/market/list/${row.marketId}`}>
-                브랜드 상세
-              </PanelLink>
-            ),
           ]}
+          action={
+            !isPending &&
+            row?.marketId && (
+              <ReviewDetailLink to={`/market/list/${row.marketId}`}>
+                브랜드 상세
+              </ReviewDetailLink>
+            )
+          }
         />
         {documentIndex !== null ? (
           <DocumentReader

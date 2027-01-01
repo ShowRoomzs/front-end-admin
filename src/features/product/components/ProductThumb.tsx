@@ -8,15 +8,17 @@ export default function ProductThumb(props: {
   size: 76 | 56;
   /** 뺀 이미지 「지움」 · 넣은 이미지 「추가」 */
   mark?: "REMOVED" | "ADDED" | null;
+  /** 순서를 모르는 묶음 — 첫 이미지를 「대표」로 적지 않는다 */
+  isOrderUnknown?: boolean;
   onOpen: () => void;
 }) {
-  const { url, index, size, mark, onOpen } = props;
+  const { url, index, size, mark, isOrderUnknown, onOpen } = props;
   const label =
     mark === "REMOVED"
       ? "지움"
       : mark === "ADDED"
         ? "추가"
-        : index === 0
+        : index === 0 && !isOrderUnknown
           ? "대표"
           : null;
 
@@ -25,7 +27,7 @@ export default function ProductThumb(props: {
       type="button"
       aria-label={`${index + 1}번째 이미지 크게 보기`}
       onClick={onOpen}
-      style={{ width: size, height: size }}
+      style={{ width: size, maxWidth: "100%", height: size }}
       className={cn(
         "relative shrink-0 cursor-zoom-in overflow-hidden rounded-[6px] border bg-sz-n-200",
         FOCUS_RING,

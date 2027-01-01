@@ -152,6 +152,7 @@ export default function CategoryNotice() {
             keyword={keyword}
             ariaLabel="소분류 검색"
             placeholder="소분류 이름 검색"
+            width={200}
             onSearch={handleSearch}
           />
         </div>

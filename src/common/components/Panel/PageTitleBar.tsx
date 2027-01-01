@@ -41,9 +41,11 @@ export function PanelSearch(props: {
   keyword: string;
   placeholder: string;
   ariaLabel: string;
+  /** 목록 머리 안에 놓는 짧은 칸은 200 */
+  width?: number;
   onSearch: (keyword: string) => void;
 }) {
-  const { keyword, placeholder, ariaLabel, onSearch } = props;
+  const { keyword, placeholder, ariaLabel, width = 360, onSearch } = props;
   const [value, setValue] = useState(keyword);
 
   return (
@@ -57,7 +59,8 @@ export function PanelSearch(props: {
     >
       <input
         aria-label={ariaLabel}
-        className="h-[34px] w-[360px] max-w-[40vw] rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500"
+        className="h-[34px] max-w-[40vw] rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500"
+        style={{ width }}
         placeholder={placeholder}
         value={value}
         onChange={(event) => {

@@ -16,6 +16,7 @@ import type { PreviousRejection, ReviewStatus } from "@/features/review/types";
 import { cn } from "@/lib/utils";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 const STATUS_LABELS: Record<Exclude<ReviewStatus, "PENDING">, string> = {
   APPROVED: "승인",
@@ -29,34 +30,48 @@ export function ReviewHead(props: {
   status: ReviewStatus;
   /** 빈 값은 빼고 「 · 」로 잇는다 */
   meta: Array<ReactNode>;
+  /** 오른쪽 버튼 — 승인한 신청의 [브랜드 상세 ↗] */
+  action?: ReactNode;
 }) {
-  const { name, status, meta } = props;
+  const { name, status, meta, action } = props;
   return (
-    <header className="min-h-[77px] shrink-0 border-b border-sz-n-200 px-5 py-3.5">
-      <h2 className="flex flex-wrap items-center gap-2 text-[17px] font-semibold leading-6 text-sz-n-900">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
-        {status !== "PENDING" && (
-          <span
-            className={cn(
-              "rounded-[10px] px-2 text-[12px] font-medium leading-5",
-              status === "APPROVED"
-                ? "bg-sz-success-bg text-sz-success-text"
-                : "bg-sz-neutral-bg text-sz-neutral-text"
-            )}
-          >
-            {STATUS_LABELS[status]}
-          </span>
-        )}
-      </h2>
-      <p className="mt-0.5 break-keep text-[12px] leading-[18px] text-sz-n-600">
-        {meta.filter(Boolean).map((item, index) => (
-          <Fragment key={index}>
-            {index > 0 && " · "}
-            {item}
-          </Fragment>
-        ))}
-      </p>
+    <header className="flex min-h-[77px] shrink-0 items-center justify-between gap-3 border-b border-sz-n-200 px-5 py-3.5">
+      <div className="min-w-0">
+        <h2 className="flex flex-wrap items-center gap-2 text-[17px] font-semibold leading-6 text-sz-n-900">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+          {status !== "PENDING" && (
+            <span
+              className={cn(
+                "rounded-[10px] px-2 text-[12px] font-medium leading-5",
+                status === "APPROVED"
+                  ? "bg-sz-success-bg text-sz-success-text"
+                  : "bg-sz-neutral-bg text-sz-neutral-text"
+              )}
+            >
+              {STATUS_LABELS[status]}
+            </span>
+          )}
+        </h2>
+        <p className="mt-0.5 break-keep text-[12px] leading-[18px] text-sz-n-600">
+          {meta.filter(Boolean).map((item, index) => (
+            <Fragment key={index}>
+              {index > 0 && " · "}
+              {item}
+            </Fragment>
+          ))}
+        </p>
+      </div>
+      {action}
     </header>
+  );
+}
+
+/** 승인한 신청의 회원 상세로 가는 버튼 */
+export function ReviewDetailLink(props: { to: string; children: ReactNode }) {
+  return (
+    <Link to={props.to} className={cn(PANEL_BTN, "shrink-0")}>
+      {props.children} ↗
+    </Link>
   );
 }
 

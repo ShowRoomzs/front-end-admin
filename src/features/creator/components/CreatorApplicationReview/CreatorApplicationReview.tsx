@@ -26,10 +26,10 @@ import {
   PanelSideBody,
 } from "@/common/components/Panel/PanelSide";
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
-import { PanelLink } from "@/common/components/Panel/StatusBlocks";
 import {
   PreviousRejectionSection,
   ReviewActions,
+  ReviewDetailLink,
   ReviewFields,
   ReviewHead,
   ReviewHistory,
@@ -233,12 +233,14 @@ export default function CreatorApplicationReview(props: {
             isPending &&
               !!detail.previousRejections?.length &&
               `이전 반려 ${detail.previousRejections.length}건`,
-            creatorId !== undefined && (
-              <PanelLink to={`/showroom/list/${creatorId}`}>
-                인플루언서 상세
-              </PanelLink>
-            ),
           ]}
+          action={
+            creatorId !== undefined && (
+              <ReviewDetailLink to={`/showroom/list/${creatorId}`}>
+                인플루언서 상세
+              </ReviewDetailLink>
+            )
+          }
         />
         <PanelSideBody>
           {isRejected && <RejectionSection detail={detail} />}

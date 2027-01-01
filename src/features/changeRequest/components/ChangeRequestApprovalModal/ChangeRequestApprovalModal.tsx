@@ -25,6 +25,7 @@ export default function ChangeRequestApprovalModal(props: {
     <ActionDialog
       title="변경 요청 승인"
       confirmLabel="승인"
+      width={400}
       isSubmitting={isSubmitting}
       onClose={onClose}
       onConfirm={onApprove}
@@ -34,7 +35,9 @@ export default function ChangeRequestApprovalModal(props: {
         승인하시겠습니까?
       </p>
       {hold ? (
-        <div className={`${NOTICE_WARN_CLASS} mt-4 flex gap-2 font-medium`}>
+        <div
+          className={`${NOTICE_WARN_CLASS} mt-4 flex gap-2 break-keep font-medium`}
+        >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>
             지금 계좌가 상호{holder && `(${holder})`} 명의입니다. 인플루언서가{" "}

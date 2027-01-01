@@ -28,12 +28,14 @@ export default function EvidenceViewer(props: {
     );
   }
 
-  const documents = files.map((file, position): ReviewDocument => ({
-    key: String(position),
-    label: file.documentLabel,
-    url: file.fileUrl!,
-    extension: file.extension || undefined,
-  }));
+  const documents = files.map(
+    (file, position): ReviewDocument => ({
+      key: String(position),
+      label: file.documentLabel,
+      url: file.fileUrl!,
+      extension: file.extension || undefined,
+    })
+  );
   const file = files[index];
   const info = [
     file.extension?.toUpperCase(),
@@ -46,12 +48,14 @@ export default function EvidenceViewer(props: {
     <>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-sz-n-200 bg-white px-5 text-[13px]">
         {documents.length > 1 ? (
-          <DocumentTabs
-            documents={documents}
-            index={index}
-            onChange={setIndex}
-            isPaused={isPaused}
-          />
+          <div className="-ml-2.5 min-w-0">
+            <DocumentTabs
+              documents={documents}
+              index={index}
+              onChange={setIndex}
+              isPaused={isPaused}
+            />
+          </div>
         ) : (
           <b className="font-semibold text-sz-n-900">{documents[0].label}</b>
         )}
