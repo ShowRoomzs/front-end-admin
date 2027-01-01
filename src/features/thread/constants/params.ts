@@ -11,6 +11,7 @@ export const THREAD_PAGE_PATH = "/monitoring/threads";
   회원 상세는 브랜드 회원 관리(15) `/market/list/:marketId` · 인플루언서 회원 관리(18) `/showroom/list/:creatorId`
   — 채널의 `memberId`가 곧 마켓 id · 크리에이터 id다(서버 `AdminChannelMemberNumber`).
 */
+export const INQUIRY_PATH = "/support/inquiry";
 export const CONTRACT_DETAIL_PATH = "/contract";
 export const GROUP_BUY_DETAIL_PATH = "/group-buy";
 export const SETTLEMENT_DETAIL_PATH = "/settlement/group-buy";

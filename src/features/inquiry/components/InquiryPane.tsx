@@ -18,16 +18,11 @@ import BrandCheckDialog from "@/features/inquiry/components/BrandCheckDialog";
 import { ANSWER_MAX_LENGTH } from "@/features/inquiry/constants/params";
 import { INQUIRIES_QUERY_KEY } from "@/features/inquiry/constants/queryKey";
 import {
-  useBrandCheck,
   useInquiryDetail,
   useRegisterAnswer,
 } from "@/features/inquiry/hooks/useInquiryQueries";
-import {
-  BRAND_CHECK_ENABLED,
-  type BrandCheck,
-  type BrandCheckMessage,
-} from "@/features/inquiry/services/brandCheckService";
 import type {
+  BrandCheck,
   InquiryDetail,
   InquiryThreadMessage,
 } from "@/features/inquiry/types/inquiry";
@@ -50,7 +45,7 @@ export default function InquiryPane(props: {
   const { inquiryId } = inquiry;
   const queryClient = useQueryClient();
   const holidays = useBusinessHolidays();
-  const { data: brandCheck } = useBrandCheck(inquiryId);
+  const { brandCheck } = inquiry;
   const { refetch, isFetching } = useInquiryDetail(inquiryId);
   const { mutate: register, isPending } = useRegisterAnswer();
   const draft = useDraftText(`inquiry:${inquiryId}`);
@@ -140,7 +135,7 @@ export default function InquiryPane(props: {
     <>
       <InquiryHeader
         inquiry={inquiry}
-        due={isWaiting ? getAnswerDue(inquiry, holidays, !!brandCheck) : null}
+        due={isWaiting ? getAnswerDue(inquiry, holidays) : null}
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-5">
         {inquiry.thread.map((message, index) => (
@@ -197,17 +192,13 @@ export default function InquiryPane(props: {
                   정지 해제 ↗
                 </Link>
               ) : (
-                inquiry.orderId !== null &&
-                !brandCheck && (
+                inquiry.canRequestBrandCheck && (
                   <button
                     type="button"
                     className={PANEL_BTN}
-                    disabled={!BRAND_CHECK_ENABLED}
-                    title={BRAND_CHECK_ENABLED ? undefined : "준비 중"}
                     onClick={() => setDialog("brand")}
                   >
                     브랜드 확인 요청
-                    {!BRAND_CHECK_ENABLED && " · 준비 중"}
                   </button>
                 )
               )}
@@ -241,12 +232,8 @@ export default function InquiryPane(props: {
           )}
         </ActionDialog>
       )}
-      {dialog === "brand" && inquiry.orderId !== null && (
-        <BrandCheckDialog
-          inquiry={inquiry}
-          orderId={inquiry.orderId}
-          onClose={() => setDialog(null)}
-        />
+      {dialog === "brand" && (
+        <BrandCheckDialog inquiry={inquiry} onClose={() => setDialog(null)} />
       )}
     </>
   );
@@ -345,25 +332,37 @@ function BrandCheckBox(props: { check: BrandCheck }) {
           소비자에게 보이지 않음
         </span>
       </h3>
-      <BrandCheckText message={check.request} />
-      {check.reply && (
+      <BrandCheckText
+        content={check.content}
+        by={check.requestedByName}
+        at={check.requestedAt}
+      />
+      {check.answerContent && (
         <div className="mt-2.5 border-t border-sz-n-200 pt-2.5">
-          <BrandCheckText message={check.reply} />
+          <BrandCheckText
+            content={check.answerContent}
+            by={[check.brandName, check.managerName].filter(Boolean).join(" ")}
+            at={check.answeredAt}
+          />
         </div>
       )}
     </section>
   );
 }
 
-function BrandCheckText(props: { message: BrandCheckMessage }) {
-  const { message } = props;
+function BrandCheckText(props: {
+  content: string;
+  by: string | null;
+  at: string | null;
+}) {
+  const { content, by, at } = props;
   return (
     <>
       <p className="whitespace-pre-line break-keep text-[13px] leading-5 text-sz-n-900 [overflow-wrap:anywhere]">
-        {message.content}
+        {content}
       </p>
       <p className="text-[12px] leading-5 tabular-nums text-sz-n-600">
-        {message.authorName} · {formatEventTime(message.sentAt)}
+        {[by, at && formatEventTime(at)].filter(Boolean).join(" · ")}
       </p>
     </>
   );

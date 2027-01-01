@@ -1,14 +1,13 @@
 import {
   ActionDialog,
   DialogLabel,
-  DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
+import { EDITOR_INPUT_CLASS } from "@/common/components/Panel/EditorParts";
 import { ModalShell } from "@/common/components/ModalShell/ModalShell";
 import {
   FOCUS_RING_INSET,
   LINK_CLASS,
   PANEL_BTN,
-  PANEL_BTN_DANGER,
   PANEL_BTN_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
 import toast from "@/common/lib/toast";
@@ -17,20 +16,17 @@ import {
   TITLE_MAX_LENGTH,
 } from "@/features/thread/constants/params";
 import {
-  useMockAction,
+  useDeleteQuickReply,
   useQuickReplies,
-} from "@/features/thread/hooks/useChannelExtras";
-import {
-  channelMock,
-  type QuickReply,
-} from "@/features/thread/services/channelMock";
+  useSaveQuickReply,
+} from "@/features/thread/hooks/useQuickReplies";
 import { useEffect, useRef, useState } from "react";
 
-type Editing = { id: number | null; title: string; content: string };
+type Editing = { id: number | null; name: string; content: string };
 
 /**
  * 자주 쓰는 답변(시안 20a A3) — 입력칸 위에 뜨고, 누르면 쓰던 글 뒤에 붙는다.
- * 서버 대기(AJ-53)라 개발 서버에서만 열린다.
+ * 모든 운영자가 같은 목록을 쓴다(AJ-53).
  */
 export default function QuickReplies(props: {
   /** 쓰고 있던 글 — 추가 창의 내용에 채운다 */
@@ -39,7 +35,7 @@ export default function QuickReplies(props: {
   onClose: () => void;
 }) {
   const { text, onPick, onClose } = props;
-  const replies = useQuickReplies();
+  const { data: replies, isError, refetch } = useQuickReplies();
   const [editing, setEditing] = useState<Editing | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const isEditing = editing !== null;
@@ -77,12 +73,27 @@ export default function QuickReplies(props: {
           <button
             type="button"
             className={LINK_CLASS}
-            onClick={() => setEditing({ id: null, title: "", content: text })}
+            onClick={() => setEditing({ id: null, name: "", content: text })}
           >
             추가
           </button>
         </div>
         <ul className="min-h-0 overflow-y-auto py-1">
+          {!replies && (
+            <li className="px-4 py-6 text-center text-[13px] text-sz-n-600">
+              {isError ? (
+                <button
+                  type="button"
+                  className={LINK_CLASS}
+                  onClick={() => void refetch()}
+                >
+                  불러오지 못했습니다. 다시 시도
+                </button>
+              ) : (
+                "불러오는 중"
+              )}
+            </li>
+          )}
           {replies?.length === 0 && (
             <li className="px-4 py-6 text-center text-[13px] text-sz-n-600">
               저장한 답변이 없습니다
@@ -90,7 +101,7 @@ export default function QuickReplies(props: {
           )}
           {replies?.map((item) => (
             <li
-              key={item.id}
+              key={item.quickReplyId}
               className="flex items-center hover:bg-sz-n-50 focus-within:bg-sz-n-50"
             >
               <button
@@ -99,7 +110,7 @@ export default function QuickReplies(props: {
                 onClick={() => onPick(item.content)}
               >
                 <span className="block truncate text-[14px] font-semibold leading-[22px] text-sz-n-900">
-                  {item.title}
+                  {item.name}
                 </span>
                 <span className="block truncate text-[13px] leading-[21px] text-sz-n-700">
                   {item.content}
@@ -107,9 +118,15 @@ export default function QuickReplies(props: {
               </button>
               <button
                 type="button"
-                aria-label={`${item.title} 수정`}
+                aria-label={`${item.name} 수정`}
                 className={`shrink-0 cursor-pointer px-4 py-2 text-[12px] text-sz-n-600 hover:text-sz-n-900 ${FOCUS_RING_INSET}`}
-                onClick={() => setEditing(item)}
+                onClick={() =>
+                  setEditing({
+                    id: item.quickReplyId,
+                    name: item.name,
+                    content: item.content,
+                  })
+                }
               >
                 수정
               </button>
@@ -126,38 +143,35 @@ export default function QuickReplies(props: {
 
 function QuickReplyDialog(props: { initial: Editing; onClose: () => void }) {
   const { initial, onClose } = props;
-  const [title, setTitle] = useState(initial.title);
+  const { id } = initial;
+  const [name, setName] = useState(initial.name);
   const [content, setContent] = useState(
     initial.content.slice(0, QUICK_REPLY_MAX_LENGTH)
   );
   const [isDeleting, setIsDeleting] = useState(false);
-  const { mutate, isPending } = useMockAction<void>();
-  const isNew = initial.id === null;
+  const save = useSaveQuickReply();
+  const remove = useDeleteQuickReply();
 
-  const run = (action: () => Promise<void>, message: string) =>
-    mutate(action, {
-      onSuccess: () => {
-        toast.success(message);
-        onClose();
-      },
-    });
+  const finish = (message: string) => ({
+    onSuccess: () => {
+      toast.success(message);
+      onClose();
+    },
+  });
 
-  if (isDeleting) {
+  if (isDeleting && id !== null) {
     return (
       <ActionDialog
         title="자주 쓰는 답변 삭제"
         confirmLabel="삭제"
         isDanger
-        isSubmitting={isPending}
+        isSubmitting={remove.isPending}
         onClose={() => setIsDeleting(false)}
         onConfirm={() =>
-          run(
-            () => channelMock.deleteQuickReply((initial as QuickReply).id),
-            "자주 쓰는 답변을 삭제했습니다."
-          )
+          remove.mutate(id, finish("자주 쓰는 답변을 삭제했습니다."))
         }
       >
-        「{initial.title}」을(를) 모든 운영자의 목록에서 삭제합니다.
+        「{initial.name}」을(를) 모든 운영자의 목록에서 삭제합니다.
       </ActionDialog>
     );
   }
@@ -165,14 +179,14 @@ function QuickReplyDialog(props: { initial: Editing; onClose: () => void }) {
   return (
     <ModalShell
       isOpen
-      title={isNew ? "자주 쓰는 답변 추가" : "자주 쓰는 답변 수정"}
+      title={id === null ? "자주 쓰는 답변 추가" : "자주 쓰는 답변 수정"}
       onClose={onClose}
       footer={
         <>
-          {!isNew && (
+          {id !== null && (
             <button
               type="button"
-              className={`${PANEL_BTN_DANGER} mr-auto`}
+              className={`${PANEL_BTN} mr-auto`}
               onClick={() => setIsDeleting(true)}
             >
               삭제
@@ -184,53 +198,43 @@ function QuickReplyDialog(props: { initial: Editing; onClose: () => void }) {
           <button
             type="button"
             className={PANEL_BTN_PRIMARY}
-            disabled={!title.trim() || !content.trim() || isPending}
+            disabled={!name.trim() || !content.trim() || save.isPending}
             onClick={() =>
-              run(
-                () =>
-                  channelMock.saveQuickReply({
-                    id: initial.id,
-                    title: title.trim(),
-                    content: content.trim(),
-                  }),
-                isNew
-                  ? "자주 쓰는 답변을 추가했습니다."
-                  : "자주 쓰는 답변을 저장했습니다."
+              save.mutate(
+                { id, name: name.trim(), content: content.trim() },
+                finish(
+                  id === null
+                    ? "자주 쓰는 답변을 추가했습니다."
+                    : "자주 쓰는 답변을 저장했습니다."
+                )
               )
             }
           >
-            {isNew ? "추가" : "저장"}
+            {id === null ? "추가" : "저장"}
           </button>
         </>
       }
     >
       <div className="[&>label:first-child]:mt-0">
-        <DialogLabel
-          htmlFor="quick-title"
-          required
-          counter={`${title.length} / ${TITLE_MAX_LENGTH}`}
-        >
+        <DialogLabel htmlFor="quick-title" required>
           이름
         </DialogLabel>
         <input
           id="quick-title"
-          value={title}
+          value={name}
           maxLength={TITLE_MAX_LENGTH}
-          onChange={(event) => setTitle(event.target.value)}
-          className="h-8 w-full rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500"
+          onChange={(event) => setName(event.target.value)}
+          className={`${EDITOR_INPUT_CLASS} w-full px-3`}
         />
-        <DialogLabel
-          htmlFor="quick-content"
-          required
-          counter={`${content.length.toLocaleString()} / ${QUICK_REPLY_MAX_LENGTH.toLocaleString()}`}
-        >
+        <DialogLabel htmlFor="quick-content" required>
           내용
         </DialogLabel>
-        <DialogTextarea
+        <textarea
           id="quick-content"
           value={content}
           maxLength={QUICK_REPLY_MAX_LENGTH}
-          onChange={setContent}
+          onChange={(event) => setContent(event.target.value)}
+          className="block h-[152px] w-full resize-none break-keep rounded-[6px] border border-sz-n-300 bg-white px-3 py-2.5 text-[14px] leading-[22px] text-sz-n-900 outline-none focus:border-sz-accent-500"
         />
       </div>
     </ModalShell>

@@ -5,12 +5,9 @@ import {
   SideRow,
 } from "@/common/components/Panel/SideList";
 import type { BroadcastDraft } from "@/features/thread/hooks/useBroadcastDraft";
-import type {
-  Broadcast,
-  Recipient,
-} from "@/features/thread/services/broadcastMock";
+import type { BroadcastItem } from "@/features/thread/broadcastTypes";
 import { formatListTime } from "@/features/thread/utils/format";
-import { countRecipients } from "@/features/thread/utils/recipients";
+import { formatRecipientCount } from "@/features/thread/utils/recipients";
 
 function Row(props: {
   title: string;
@@ -43,17 +40,20 @@ function Row(props: {
 
 /** 전체 메시지의 왼쪽 목록 — 쓰는 중 · 보낸 메시지 */
 export default function BroadcastList(props: {
-  broadcasts: Array<Broadcast>;
+  broadcasts: Array<BroadcastItem>;
   draft: BroadcastDraft | null;
-  recipients: Array<Recipient>;
+  /** 쓰는 중인 글의 받는 사람 — 「브랜드 7곳」 */
+  draftRecipients: string;
   keyword: string;
   isWriting: boolean;
   selectedId: number | null;
   onSelect: (id: number) => void;
   onWrite: () => void;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
 }) {
-  const { broadcasts, draft, recipients, keyword, isWriting, selectedId } =
-    props;
+  const { broadcasts, draft, keyword, isWriting, selectedId } = props;
   if (broadcasts.length === 0 && !draft) {
     return (
       <SideNote>
@@ -64,18 +64,17 @@ export default function BroadcastList(props: {
     );
   }
   return (
-    <SideList scrollKey={keyword}>
+    <SideList
+      scrollKey={keyword}
+      hasMore={props.hasMore}
+      isLoadingMore={props.isLoadingMore}
+      onLoadMore={props.onLoadMore}
+    >
       {draft && (
         <SideGroup title="쓰는 중">
           <Row
             title={draft.title || "제목 없음"}
-            note={
-              countRecipients(
-                recipients.filter((item) =>
-                  draft.recipientIds.includes(item.id)
-                )
-              ) || "받는 사람 없음"
-            }
+            note={props.draftRecipients || "받는 사람 없음"}
             isOn={isWriting}
             onSelect={props.onWrite}
           />
@@ -85,18 +84,18 @@ export default function BroadcastList(props: {
         <SideGroup title="보낸 메시지">
           {broadcasts.map((item) => (
             <Row
-              key={item.id}
+              key={item.broadcastId}
               title={item.title}
               date={formatListTime(item.sentAt)}
               note={[
-                countRecipients([...item.readers, ...item.nonReaders]),
-                item.nonReaders.length > 0 &&
-                  `안 읽음 ${item.nonReaders.length.toLocaleString()}`,
+                formatRecipientCount(item.brandCount, item.influencerCount),
+                item.unreadCount > 0 &&
+                  `안 읽음 ${item.unreadCount.toLocaleString()}`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
-              isOn={!isWriting && item.id === selectedId}
-              onSelect={() => props.onSelect(item.id)}
+              isOn={!isWriting && item.broadcastId === selectedId}
+              onSelect={() => props.onSelect(item.broadcastId)}
             />
           ))}
         </SideGroup>

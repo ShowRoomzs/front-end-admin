@@ -4,7 +4,6 @@ import {
   PANEL_BTN_PRIMARY,
 } from "@/common/components/Panel/panelStyle";
 import { useDraftText } from "@/common/hooks/useDraftText";
-import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
 import {
   FileButton,
   PickedFiles,
@@ -93,11 +92,9 @@ export default function Composer(props: {
           data-quick-toggle
           aria-expanded={isQuickOpen}
           className={`${PANEL_BTN} ${isQuickOpen ? "bg-sz-n-100" : ""}`}
-          disabled={!DEV_MOCK_ENABLED}
-          title={DEV_MOCK_ENABLED ? undefined : "준비 중"}
           onClick={() => setIsQuickOpen((prev) => !prev)}
         >
-          자주 쓰는 답변{!DEV_MOCK_ENABLED && " · 준비 중"}
+          자주 쓰는 답변
         </button>
         <button
           type="button"

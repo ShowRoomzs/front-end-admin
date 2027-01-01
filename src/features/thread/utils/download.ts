@@ -25,13 +25,16 @@ function triggerDownload(url: string) {
  * CDN 키가 UUID라 파일명이 깨지고, Content-Disposition이 없어 새 탭 미리보기로 열린다.
  * 실패 사유는 apiInstance 인터셉터가 토스트로 띄운다.
  */
-export async function downloadAttachments(attachmentIds: Array<number>) {
+export async function downloadAttachments(
+  attachmentIds: Array<number>,
+  getUrls = adminThreadService.getDownloadUrls
+) {
   if (attachmentIds.length === 0) {
     return;
   }
   let files: Awaited<ReturnType<typeof adminThreadService.getDownloadUrls>>;
   try {
-    files = await adminThreadService.getDownloadUrls(attachmentIds);
+    files = await getUrls(attachmentIds);
   } catch {
     return;
   }

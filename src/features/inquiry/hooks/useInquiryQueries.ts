@@ -1,16 +1,12 @@
 import {
-  BRAND_CHECK_QUERY_KEY,
   INQUIRIES_QUERY_KEY,
   INQUIRY_DETAIL_QUERY_KEY,
   INQUIRY_TYPES_QUERY_KEY,
 } from "@/features/inquiry/constants/queryKey";
 import { INQUIRY_STEP } from "@/features/inquiry/constants/params";
-import {
-  brandCheckService,
-  type BrandCheckRequest,
-} from "@/features/inquiry/services/brandCheckService";
 import { inquiryService } from "@/features/inquiry/services/inquiryService";
 import type {
+  BrandCheckRequest,
   InquiryAnswerRequest,
   InquiryListItem,
   InquiryListParams,
@@ -135,21 +131,17 @@ export function useRegisterAnswer() {
   });
 }
 
-export function useBrandCheck(inquiryId: number) {
-  return useQuery({
-    queryKey: [BRAND_CHECK_QUERY_KEY, inquiryId],
-    queryFn: () => brandCheckService.get(inquiryId),
-  });
-}
-
+/** 다른 운영자가 먼저 요청했을 수 있어 실패해도 다시 읽는다 */
 export function useRequestBrandCheck(inquiryId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: BrandCheckRequest) =>
-      brandCheckService.request(inquiryId, data),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: [BRAND_CHECK_QUERY_KEY, inquiryId],
-      }),
+      inquiryService.requestBrandCheck(inquiryId, data),
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: [INQUIRY_DETAIL_QUERY_KEY, inquiryId],
+      });
+      void queryClient.invalidateQueries({ queryKey: [INQUIRIES_QUERY_KEY] });
+    },
   });
 }

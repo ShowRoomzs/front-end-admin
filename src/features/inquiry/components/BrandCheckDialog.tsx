@@ -3,25 +3,21 @@ import {
   DialogLabel,
   DialogSelect,
 } from "@/common/components/Dialog/ActionDialog";
-import { useAdminMe } from "@/common/hooks/useAdminMe";
 import { useBusinessHolidays } from "@/common/hooks/useDue";
 import toast from "@/common/lib/toast";
 import { BRAND_CHECK_MAX_LENGTH } from "@/features/inquiry/constants/params";
 import { useRequestBrandCheck } from "@/features/inquiry/hooks/useInquiryQueries";
 import type { InquiryDetail } from "@/features/inquiry/types/inquiry";
 import { getReviewDueDate } from "@/features/inquiry/utils/answerDue";
-import { useGetOrderDetail } from "@/features/order/hooks/useOrderQueries";
 import { useState } from "react";
 
 /** 시안 B1 · B2 — 브랜드 확인 요청. 보낼 글을 미리 채우고 고칠 수 있다 */
 export default function BrandCheckDialog(props: {
   inquiry: InquiryDetail;
-  orderId: number;
   onClose: () => void;
 }) {
-  const { inquiry, orderId, onClose } = props;
-  const { data: me } = useAdminMe();
-  const { data: order } = useGetOrderDetail(orderId);
+  const { inquiry, onClose } = props;
+  const order = inquiry.linked?.order;
   const holidays = useBusinessHolidays();
   const { mutate, isPending } = useRequestBrandCheck(inquiry.inquiryId);
 
@@ -36,9 +32,11 @@ export default function BrandCheckDialog(props: {
 
   const brands = [
     ...new Map(
-      (order?.groups ?? []).map((group) => [group.marketId, group.brandName])
+      (order?.lines ?? []).map((line) => [line.marketId, line.brandName])
     ),
-  ].map(([id, name]) => ({ id, name }));
+  ].flatMap(([id, name]) =>
+    id === null ? [] : [{ id, name: name ?? "이름 없는 브랜드" }]
+  );
   const brand =
     brands.length === 1
       ? brands[0]
@@ -47,12 +45,7 @@ export default function BrandCheckDialog(props: {
   const handleConfirm = () => {
     if (!brand) return;
     mutate(
-      {
-        marketId: brand.id,
-        brandName: brand.name,
-        content: content.trim(),
-        operatorName: me?.name ?? "운영자",
-      },
+      { marketId: brand.id, content: content.trim() },
       {
         onSuccess: () => {
           toast.success(`${brand.name}에 확인을 요청했습니다.`);

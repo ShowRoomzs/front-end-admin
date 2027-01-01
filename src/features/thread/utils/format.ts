@@ -99,3 +99,7 @@ export function withSubjectParticle(name: string) {
 export function operatorLabel(operatorName: string | null) {
   return operatorName?.replace(/^운영팀\s*·\s*/, "") || "자동 안내";
 }
+
+/** 빈 줄로 나눈 문단 — 카드에서는 문단 사이를 좁힌다 */
+export const splitParagraphs = (text: string | null) =>
+  (text ?? "").split(/\n\s*\n/);

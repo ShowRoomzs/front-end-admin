@@ -1,5 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance";
 import type {
+  BrandCheckRequest,
+  BrandCheckResponse,
   InquiryAnswerRequest,
   InquiryAnswerResponse,
   InquiryDetail,
@@ -43,6 +45,14 @@ export const inquiryService = {
         params: params && { ...params, userId: params.userId || undefined },
         suppressErrorToast: true,
       }
+    );
+    return response;
+  },
+  /** 브랜드의 운영팀 채널에 「소비자 문의 확인」을 보낸다. 답변 기한은 접수 + 3영업일이 된다 */
+  requestBrandCheck: async (inquiryId: number, data: BrandCheckRequest) => {
+    const { data: response } = await apiInstance.post<BrandCheckResponse>(
+      `${BASE_PATH}/${inquiryId}/brand-check`,
+      data
     );
     return response;
   },

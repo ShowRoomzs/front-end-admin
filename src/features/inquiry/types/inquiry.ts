@@ -1,4 +1,5 @@
 import type { BaseParams, PageInfo } from "@/common/types";
+import type { BrandCheckState } from "@/features/thread/types";
 
 /** 저장되는 상태 2종. 처리중·종료는 두지 않는다(§17-1 운영 확정) */
 export type InquiryStatus = "WAITING" | "ANSWERED";
@@ -38,6 +39,8 @@ export interface InquiryListItem {
   claimId: number | null;
   /** 답변 기한 — 보통 문의는 영업일 24시간, 이의 · 정지 의견은 접수 + 3영업일 */
   dueAt: string;
+  /** 브랜드에 확인을 요청한 문의만 */
+  brandCheckState: BrandCheckState | null;
 }
 
 /** 상태 탭 건수 — 유형·검색어는 반영하고 상태 조건만 뺀 값 */
@@ -82,7 +85,36 @@ export interface InquiryHistoryEvent {
   actorLabel: string;
 }
 
+/** 브랜드에 물은 글과 그 답 — 소비자에게 보이지 않는다 */
+export interface BrandCheck {
+  marketId: number;
+  brandName: string;
+  managerName: string | null;
+  content: string;
+  requestedByName: string | null;
+  requestedAt: string;
+  state: BrandCheckState;
+  answerContent: string | null;
+  answeredAt: string | null;
+  threadId: number | null;
+  messageId: number | null;
+}
+
+export interface BrandCheckRequest {
+  marketId: number;
+  content: string;
+}
+
+export interface BrandCheckResponse {
+  /** 늘어난 답변 기한 */
+  dueAt: string;
+  brandCheck: BrandCheck;
+}
+
 export interface InquiryDetail {
+  brandCheck: BrandCheck | null;
+  /** 주문이 연결된 답변 대기 문의에서 한 번만 */
+  canRequestBrandCheck: boolean;
   inquiryId: number;
   inquiryNumber: string;
   type: CsCategoryCode;
@@ -107,6 +139,7 @@ export interface InquiryDetail {
   linked: {
     /** 주문에 든 줄 — 브랜드가 몇 곳인지 본다 */
     order: {
+      orderNumber: string;
       lines: Array<{ marketId: number | null; brandName: string | null }>;
     } | null;
     /** 문의의 이의 건, 없으면 그 주문에서 진행 중인 건 */
