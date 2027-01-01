@@ -14,11 +14,14 @@ import type { MemberListSort } from "@/features/memberShared/types";
 import { eventDate } from "@/features/memberShared/utils/format";
 
 /** 시안 16 열 폭 */
-const BASE_COLUMNS: Array<PanelColumn<AdminCreatorListItem>> = [
+const baseColumns = (
+  keyword: string
+): Array<PanelColumn<AdminCreatorListItem>> => [
   {
     key: "showroomName",
     header: "쇼룸",
     width: 118,
+    narrowWidth: 100,
     render: (row, isSelected) => (
       <div className="flex min-w-0">
         <PanelRowName
@@ -32,10 +35,12 @@ const BASE_COLUMNS: Array<PanelColumn<AdminCreatorListItem>> = [
     key: "contact",
     header: "이름 · 연락처",
     width: 164,
+    narrowWidth: 158,
     render: (row) => (
       <ContactCell
         name={row.name}
         contact={row.phone}
+        keyword={keyword}
         isPurged={row.listStatus === "WITHDRAWN"}
       />
     ),
@@ -44,6 +49,7 @@ const BASE_COLUMNS: Array<PanelColumn<AdminCreatorListItem>> = [
     key: "status",
     header: "상태",
     width: 74,
+    narrowWidth: 70,
     render: (row) => <MemberStatusText status={row.listStatus} />,
   },
   {
@@ -61,7 +67,7 @@ const BASE_COLUMNS: Array<PanelColumn<AdminCreatorListItem>> = [
 
 /** 맨 오른쪽 칸은 정렬한 값을 보인다 */
 function lastColumn(sort: MemberListSort): PanelColumn<AdminCreatorListItem> {
-  const base = { key: "last", width: 108, align: "right" } as const;
+  const base = { key: "last", width: 114, align: "right" } as const;
   const isQuiet = (row: AdminCreatorListItem) => row.listStatus === "WITHDRAWN";
   switch (sort) {
     case "UNSETTLED_AMOUNT":
@@ -91,6 +97,7 @@ function lastColumn(sort: MemberListSort): PanelColumn<AdminCreatorListItem> {
     default:
       return {
         ...base,
+        narrowWidth: 102,
         header: "판매 중인 공구",
         render: (row) => (
           <AmountCell
@@ -103,7 +110,7 @@ function lastColumn(sort: MemberListSort): PanelColumn<AdminCreatorListItem> {
   }
 }
 
-export const influencerColumns = (sort: MemberListSort) => [
-  ...BASE_COLUMNS,
+export const influencerColumns = (sort: MemberListSort, keyword: string) => [
+  ...baseColumns(keyword),
   lastColumn(sort),
 ];

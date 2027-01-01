@@ -39,12 +39,14 @@ const brand: ClaimColumn = {
   key: "brand",
   header: "브랜드",
   width: 104,
+  narrowWidth: 92,
   render: ({ brandName }) => brandName ?? "—",
 };
 const product: ClaimColumn = {
   key: "product",
   header: "상품",
   width: 160,
+  narrowWidth: 130,
   render: ({ claim }) => (
     <span title={claim.productLabel}>{claim.productLabel}</span>
   ),
@@ -239,6 +241,7 @@ export function claimColumns(
           key: "reject",
           header: "반려 사유",
           width: 130,
+          narrowWidth: 110,
           render: ({ claim }) => claim.rejectReasonLabel ?? "—",
         },
         {
@@ -273,7 +276,7 @@ export function claimColumns(
         {
           key: "amount",
           header: "환불 금액",
-          width: 100,
+          width: 108,
           align: "right",
           render: ({ claim }) =>
             claim.amount === null ? "" : formatWon(claim.amount),

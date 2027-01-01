@@ -27,12 +27,24 @@ import { useState } from "react";
 
 const ORDER_COLUMNS: Array<StatColumn<ConsumerRecentOrder>> = [
   { key: "product", header: "상품", render: orderProduct },
-  { key: "brand", header: "브랜드", width: 132, render: orderBrand },
-  { key: "status", header: "상태", width: 108, render: orderStatus },
+  {
+    key: "brand",
+    header: "브랜드",
+    width: 132,
+    narrowWidth: 104,
+    render: orderBrand,
+  },
+  {
+    key: "status",
+    header: "상태",
+    width: 108,
+    narrowWidth: 84,
+    render: orderStatus,
+  },
   {
     key: "amount",
     header: "결제 금액",
-    width: 108,
+    width: 112,
     align: "right",
     render: (row) => won(row.totalAmount),
   },
@@ -40,6 +52,7 @@ const ORDER_COLUMNS: Array<StatColumn<ConsumerRecentOrder>> = [
     key: "paidAt",
     header: "주문일",
     width: 116,
+    narrowWidth: 104,
     render: (row) => eventDate(row.paidAt),
   },
 ];
@@ -54,18 +67,21 @@ const CLAIM_COLUMNS: Array<StatColumn<ClaimListItem>> = [
     key: "type",
     header: "구분",
     width: 76,
+    narrowWidth: 60,
     render: ({ claim }) => claim.typeLabel,
   },
   {
     key: "reason",
     header: "사유",
     width: 176,
+    narrowWidth: 150,
     render: ({ claim }) => claim.reasonLabel,
   },
   {
     key: "status",
     header: "상태",
     width: 108,
+    narrowWidth: 84,
     // 끝난 건은 「완료」 대신 무엇으로 끝났는지
     render: ({ claim }) => claim.outcome?.label ?? claim.statusLabel,
   },
@@ -73,6 +89,7 @@ const CLAIM_COLUMNS: Array<StatColumn<ClaimListItem>> = [
     key: "requestedAt",
     header: "접수일",
     width: 116,
+    narrowWidth: 104,
     render: ({ claim }) => eventDate(claim.requestedAt),
   },
 ];
@@ -87,24 +104,29 @@ const INQUIRY_COLUMNS: Array<StatColumn<ConsumerRecentInquiry>> = [
     key: "kind",
     header: "구분",
     width: 88,
-    render: (row) => row.kindLabel,
+    narrowWidth: 76,
+    // 서버 이름은 「1:1」 · 「상품」
+    render: (row) => (row.kind === "PRODUCT" ? "상품 문의" : "1:1 문의"),
   },
   {
     key: "type",
     header: "유형",
     width: 132,
+    narrowWidth: 112,
     render: (row) => row.typeLabel ?? "—",
   },
   {
     key: "status",
     header: "상태",
     width: 96,
+    narrowWidth: 84,
     render: inquiryStatus,
   },
   {
     key: "createdAt",
     header: "접수일",
     width: 116,
+    narrowWidth: 104,
     render: (row) => eventDate(row.createdAt),
   },
 ];

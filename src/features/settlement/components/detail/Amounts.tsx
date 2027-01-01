@@ -10,7 +10,8 @@ import {
   signed,
   won,
 } from "@/features/settlement/utils/format";
-import { QuoteBox } from "@/common/components/Panel/StatusBlocks";
+import { PanelLink, QuoteBox } from "@/common/components/Panel/StatusBlocks";
+import { SETTLEMENT_LIST_PATH } from "@/features/settlement/constants/params";
 import type { ReactNode } from "react";
 
 /** 금액 한 줄(37px) — 이름 · 옆 설명 · 금액. 합계 줄은 위에 진한 선 · 14px 굵게 */
@@ -167,14 +168,13 @@ export function AmountSections(props: { detail: SettlementDetail }) {
         {brand.consumerDeliveryFee !== 0 && (
           <AmountRow
             label="배송비"
-            note="소비자가 낸 배송비"
+            note="제주 · 도서산간"
             value={signed(brand.consumerDeliveryFee)}
           />
         )}
         {brand.reshipFee.amount !== 0 && (
           <AmountRow
             label="교환 · 재발송 배송비"
-            note={count(brand.reshipFee.count)}
             value={signed(brand.reshipFee.amount)}
           />
         )}
@@ -198,23 +198,36 @@ export function AmountSections(props: { detail: SettlementDetail }) {
         {brand.clawbackAmount !== 0 && (
           <AmountRow
             label="지급 뒤 환불 차감"
-            note={props.detail.clawbacksApplied
-              .map((row) => row.clawbackNumber)
-              .join(" · ")}
+            note={props.detail.clawbacksApplied.map((row) => (
+              <span key={row.clawbackNumber} className="mr-2">
+                <PanelLink
+                  to={`${SETTLEMENT_LIST_PATH}?keyword=${encodeURIComponent(row.clawbackNumber)}`}
+                >
+                  {row.clawbackNumber}
+                </PanelLink>
+              </span>
+            ))}
             value={minus(brand.clawbackAmount)}
+          />
+        )}
+        {brand.withholdingAmount > 0 && (
+          <AmountRow
+            label="원천세로 낼 돈"
+            note="인플루언서에게서 뗀 세금"
+            value={signed(brand.withholdingAmount)}
           />
         )}
         <AmountRow
           isTotal
           label={overview.brandName}
-          value={won(brand.payoutAmount)}
+          value={won(brand.depositAmount)}
         />
       </AmountGroup>
     </div>
   );
 }
 
-/** 비사업자만 뗀다. 서버는 세금 합계와 두 세율을 주고, 소득세 · 지방소득세 금액은 나눠 주지 않는다 */
+/** 비사업자만 뗀다 */
 function WithholdingRows(props: { detail: SettlementDetail }) {
   const { businessType, withholding } = props.detail.breakdown.creator;
   if (businessType === "BUSINESS") {
@@ -222,11 +235,18 @@ function WithholdingRows(props: { detail: SettlementDetail }) {
   }
   if (!withholding) return null;
   return (
-    <AmountRow
-      label="원천징수"
-      note={`소득세 ${rate(withholding.incomeRate)} · 지방소득세 ${rate(withholding.localRate)}`}
-      value={minus(withholding.amount)}
-    />
+    <>
+      <AmountRow
+        label="소득세"
+        note={rate(withholding.incomeRate)}
+        value={minus(withholding.incomeTaxAmount)}
+      />
+      <AmountRow
+        label="지방소득세"
+        note={rate(withholding.localRate)}
+        value={minus(withholding.localTaxAmount)}
+      />
+    </>
   );
 }
 

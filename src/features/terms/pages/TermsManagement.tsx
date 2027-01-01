@@ -58,6 +58,10 @@ import {
 import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+/** 가입 화면이 읽는 문서는 본문이 없으면 무엇이 비는지 적는다 */
+const EMPTY_TEXT: Record<string, string> = {
+  "consumer-ad": "소비자 앱 가입 화면의 [보기]에 보여 줄 본문이 없습니다",
+};
 const NO_ROWS: Array<TermsDocumentRow> = [];
 
 /** 가장 최근에 등록한 버전이 있는 문서 — 처음 열 때 보인다 */
@@ -197,7 +201,7 @@ function DocumentPane(props: {
   return (
     <VersionPane
       row={row}
-      versions={activeVersions(versions)}
+      versions={versions}
       canRegister={detail?.canRegisterNewVersion ?? false}
       versionParam={props.versionParam}
       onSelectVersion={onSelectVersion}
@@ -228,13 +232,13 @@ function VersionPane(props: {
   const [tab, setTab] = useState<"body" | "diff">("body");
   const [isCanceling, setIsCanceling] = useState(false);
 
-  // 시행일 최신순이라 첫 줄이 가장 최근 버전이다
-  const index = Math.max(
-    0,
-    versions.findIndex((item) => item.versionId === versionParam)
-  );
-  const selected = versions.at(index);
-  const previous = versions.at(index + 1);
+  // 시행일 최신순이라 첫 줄이 가장 최근 버전이다. 등록을 취소한 버전은 눌렀을 때만 연다
+  const selected =
+    versions.find((item) => item.versionId === versionParam) ??
+    activeVersions(versions).at(0);
+  const previous =
+    selected &&
+    activeVersions(versions.slice(versions.indexOf(selected) + 1)).at(0);
   const documentId = row.item?.documentId;
   const current = useGetTermsVersion(documentId, selected?.versionId);
   const before = useGetTermsVersion(documentId, previous?.versionId);
@@ -272,7 +276,9 @@ function VersionPane(props: {
       <>
         <PanelMain hasLeftLine>
           <TermsBodyHeader name={row.name} />
-          <PanelEmpty>등록된 버전이 없습니다</PanelEmpty>
+          <PanelEmpty>
+            {EMPTY_TEXT[row.id] ?? "등록된 버전이 없습니다"}
+          </PanelEmpty>
         </PanelMain>
         <PanelSide>
           <div className="flex-1" />
@@ -289,7 +295,8 @@ function VersionPane(props: {
         <TermsBodyHeader
           name={row.name}
           sub={selected.version}
-          tab={isDiffOpen ? "diff" : "body"}
+          // 첫 버전은 견줄 앞 버전이 없어 탭도 없다
+          tab={previous && (isDiffOpen ? "diff" : "body")}
           diffCount={diff?.count}
           onTabChange={setTab}
         />
@@ -307,7 +314,7 @@ function VersionPane(props: {
         <TermsVersions
           versions={versions}
           selectedId={selected.versionId}
-          isUnfavorable={current.data?.unfavorableChange ?? false}
+          detail={current.data}
           onSelect={onSelectVersion}
         />
         <PanelActions>
@@ -337,7 +344,7 @@ function VersionPane(props: {
               {
                 onSuccess: () => {
                   setIsCanceling(false);
-                  toast.success("등록을 취소했습니다");
+                  toast.success("등록을 취소했습니다.");
                 },
               }
             )
@@ -435,7 +442,7 @@ function DraftPane(props: {
         replaceHtml(content);
         setTab("body");
         toast.info(
-          "저장할 수 없는 부분을 지웠습니다. 본문을 다시 확인해 주세요"
+          "저장할 수 없는 부분을 지웠습니다. 본문을 다시 확인해 주세요."
         );
         return;
       }
@@ -461,7 +468,7 @@ function DraftPane(props: {
     } catch {
       return; // 창과 쓰던 글을 그대로 둔다. 이유는 공용 알림이 띄운다
     }
-    toast.success(isRevision ? "등록하고 알림을 보냈습니다" : "등록했습니다");
+    toast.success(isRevision ? "등록하고 알림을 보냈습니다." : "등록했습니다.");
     onRegistered();
   };
 

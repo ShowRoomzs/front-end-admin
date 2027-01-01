@@ -25,7 +25,7 @@ export const adminGroupBuyService = {
   getList: async (params: AdminGroupBuyListParams) => {
     const { data } = await apiInstance.get<PageResponse<AdminGroupBuyListItem>>(
       BASE,
-      { params: paramsToSearchParams(params) }
+      { params: paramsToSearchParams(params), suppressErrorToast: true }
     );
     return data;
   },
@@ -33,14 +33,15 @@ export const adminGroupBuyService = {
   getTodos: async (params: { keyword: string; page: number; size: number }) => {
     const { data } = await apiInstance.get<PageResponse<AdminGroupBuyTodoItem>>(
       `${BASE}/todos`,
-      { params: paramsToSearchParams(params) }
+      { params: paramsToSearchParams(params), suppressErrorToast: true }
     );
     return data;
   },
 
   getSummary: async () => {
     const { data } = await apiInstance.get<AdminGroupBuySummary>(
-      `${BASE}/summary`
+      `${BASE}/summary`,
+      { suppressErrorToast: true }
     );
     return data;
   },

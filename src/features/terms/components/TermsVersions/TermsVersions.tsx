@@ -2,7 +2,10 @@ import { KvList, KvRow } from "@/common/components/Panel/PanelSide";
 import { FOCUS_RING_INSET } from "@/common/components/Panel/panelStyle";
 import { formatDateTimeShort } from "@/common/utils/formatDate";
 import { TERMS_UNFAVORABLE_NOTICE_DAYS } from "@/features/terms/constants/params";
-import type { TermsVersionHistoryItem } from "@/features/terms/types/terms";
+import type {
+  TermsVersionDetail,
+  TermsVersionHistoryItem,
+} from "@/features/terms/types/terms";
 import { versionPeriod } from "@/features/terms/utils/termsVersion";
 import { cn } from "@/lib/utils";
 
@@ -10,11 +13,11 @@ import { cn } from "@/lib/utils";
 export default function TermsVersions(props: {
   versions: Array<TermsVersionHistoryItem>;
   selectedId: number | undefined;
-  /** 고른 버전이 불리한 변경이었는지 — 버전 본문과 함께 온다 */
-  isUnfavorable: boolean;
+  /** 고른 버전의 본문과 함께 오는 값 — 불리한 변경 · 등록 취소한 때 */
+  detail: TermsVersionDetail | undefined;
   onSelect: (versionId: number) => void;
 }) {
-  const { versions, selectedId, isUnfavorable, onSelect } = props;
+  const { versions, selectedId, detail, onSelect } = props;
   const selected = versions.find((item) => item.versionId === selectedId);
 
   return (
@@ -42,14 +45,17 @@ export default function TermsVersions(props: {
             </span>
             <span
               className={cn(
-                "text-[13px] font-semibold",
-                item.status === "SCHEDULED"
-                  ? "text-sz-accent-600"
-                  : "text-sz-n-900"
+                "text-[13px]",
+                item.status === "CANCELED"
+                  ? "text-sz-n-600"
+                  : item.status === "SCHEDULED"
+                    ? "font-semibold text-sz-accent-600"
+                    : "font-semibold text-sz-n-900"
               )}
             >
               {item.status === "EFFECTIVE" && "시행 중"}
               {item.status === "SCHEDULED" && "시행 예정"}
+              {item.status === "CANCELED" && "등록 취소"}
             </span>
           </button>
         ))}
@@ -61,9 +67,16 @@ export default function TermsVersions(props: {
               {formatDateTimeShort(selected.registeredAt)} ·{" "}
               {selected.registrantName}
             </KvRow>
-            {isUnfavorable && (
+            {detail?.unfavorableChange && (
               <KvRow label="고지 기간">
                 {TERMS_UNFAVORABLE_NOTICE_DAYS}일 · 이용자에게 불리한 변경
+              </KvRow>
+            )}
+            {detail?.canceledAt && (
+              <KvRow label="등록 취소">
+                {[formatDateTimeShort(detail.canceledAt), detail.canceledByName]
+                  .filter(Boolean)
+                  .join(" · ")}
               </KvRow>
             )}
           </KvList>

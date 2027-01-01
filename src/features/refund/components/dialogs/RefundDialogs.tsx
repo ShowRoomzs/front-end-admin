@@ -54,20 +54,17 @@ export function VoidDialog(
     >
       <DialogLead>
         <RefundNo refundNo={refundNo} /> 거절합니다. 돈은 나가지 않고, 사유는
-        처리 이력에 남습니다. 주문은 그대로이며, 다시 환불하려면 주문 관리에서
-        새로 요청합니다.
+        「환불 거절」에 남습니다. 주문은 그대로이며, 다시 환불하려면 주문
+        관리에서 새로 요청합니다.
       </DialogLead>
-      <DialogLabel
-        htmlFor="void-reason"
-        required
-        counter={`${reason.length} / ${VOID_MAX}`}
-      >
+      <DialogLabel htmlFor="void-reason" required>
         사유
       </DialogLabel>
       <DialogTextarea
         id="void-reason"
         value={reason}
         onChange={setReason}
+        placeholder="왜 거절하는지 적습니다"
         maxLength={VOID_MAX}
       />
     </ActionDialog>
@@ -139,9 +136,7 @@ export function ManualCompleteDialog(
         <RefundNo refundNo={refundNo} /> PG에서 이미 환불했을 때만 누릅니다.
         여기서는 돈이 나가지 않습니다. 되돌릴 수 없습니다.
       </DialogLead>
-      <DialogLabel htmlFor="manual-pg" note="(선택)">
-        PG 취소 번호
-      </DialogLabel>
+      <DialogLabel htmlFor="manual-pg">PG 취소 번호</DialogLabel>
       <input
         id="manual-pg"
         autoComplete="off"
@@ -150,11 +145,7 @@ export function ManualCompleteDialog(
         value={pgNumber}
         onChange={(event) => setPgNumber(event.target.value)}
       />
-      <DialogLabel
-        htmlFor="manual-note"
-        required
-        counter={`${note.length} / ${NOTE_MAX}`}
-      >
+      <DialogLabel htmlFor="manual-note" required>
         확인한 내용
       </DialogLabel>
       <DialogTextarea

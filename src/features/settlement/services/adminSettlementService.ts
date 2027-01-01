@@ -7,7 +7,7 @@ import type {
   BrandInvoicePayload,
   CashReceiptOverdueItem,
   ClawbackListItem,
-  EvidenceListItem,
+  PaidItem,
   RedistributePayload,
   SettlementDetail,
   SettlementListItem,
@@ -15,6 +15,7 @@ import type {
   SettlementListResponse,
   SettlementSummary,
   SettlementTodo,
+  SettlementUpcoming,
   VerifyPayload,
 } from "@/features/settlement/types";
 
@@ -61,9 +62,26 @@ export const adminSettlementService = {
   },
 
   /** 처리할 일 — 지급 실패 → 기한이 이른 순 */
-  getTodos: async (params: PageParams) => {
+  getTodos: async (params: PageParams & { marketId?: number }) => {
     const { data } = await apiInstance.get<PageResponse<SettlementTodo>>(
       `${BASE}/todo`,
+      { params }
+    );
+    return data;
+  },
+
+  /** 지급할 정산 — 지급일별 묶음 */
+  getUpcoming: async () => {
+    const { data } = await apiInstance.get<SettlementUpcoming>(
+      `${BASE}/upcoming`
+    );
+    return data;
+  },
+
+  /** 지급 내역 — 최근에 지급한 순 */
+  getPaid: async (params: PageParams) => {
+    const { data } = await apiInstance.get<PageResponse<PaidItem>>(
+      `${BASE}/paid`,
       { params }
     );
     return data;
@@ -82,13 +100,6 @@ export const adminSettlementService = {
     const { data } = await apiInstance.get<
       SettlementListResponse<SettlementListItem>
     >(BASE, { params: listQuery(params) });
-    return data;
-  },
-
-  getEvidenceList: async (params: SettlementListParams) => {
-    const { data } = await apiInstance.get<
-      SettlementListResponse<EvidenceListItem>
-    >(BASE, { params: listQuery({ ...params, tab: "EVIDENCE" }) });
     return data;
   },
 

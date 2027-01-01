@@ -1,6 +1,5 @@
 import {
   ActionDialog,
-  DialogHint,
   DialogLabel,
   DialogSelect,
   DialogTextarea,
@@ -29,7 +28,10 @@ interface DialogProps {
   onDone: () => void;
 }
 
-const TEXT = "break-keep text-[14px] leading-[22px] text-sz-n-900";
+/** 시안 `.modal-b` 본문 */
+const TEXT = "break-keep text-[12px] leading-[1.7] text-sz-n-700";
+/** 시안 `.nt` — 칸 아래 알림 글 */
+const NOTE = "mt-1.5 break-keep text-[12px] leading-[18px] text-sz-n-600";
 
 function useSubmit(onDone: () => void) {
   const { mutate, isPending } = usePostAction();
@@ -178,7 +180,7 @@ function SuspendDialog(props: DialogProps) {
         maxLength={NOTE_MAX_LENGTH}
         onChange={setDetail}
       />
-      <DialogHint>
+      <p className={NOTE}>
         {isGroupBuy
           ? "소비자 앱에서 바로 사라져 새 주문이 들어오지 않습니다. 이미 들어온 주문은 그대로 배송합니다. 인플루언서가 고치면 공구 관리의 처리할 일에 올라옵니다."
           : `소비자 앱에서 바로 사라집니다. ${
@@ -186,7 +188,7 @@ function SuspendDialog(props: DialogProps) {
                 ? `인플루언서가 ${deadline}까지 이의를 신청하지 않으면 삭제됩니다.`
                 : "인플루언서가 기한까지 이의를 신청하지 않으면 삭제됩니다."
             }`}
-      </DialogHint>
+      </p>
     </ActionDialog>
   );
 }
@@ -270,10 +272,10 @@ function AppealDialog(props: DialogProps & { isApprove: boolean }) {
           onChange={setComment}
         />
         {!isApprove && (
-          <DialogHint>
+          <p className={NOTE}>
             게시물이 삭제되고 되돌릴 수 없습니다. 반려 사유는 인플루언서에게
             그대로 보냅니다.
-          </DialogHint>
+          </p>
         )}
       </div>
     </ActionDialog>

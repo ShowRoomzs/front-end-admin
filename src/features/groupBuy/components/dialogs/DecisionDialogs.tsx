@@ -61,7 +61,7 @@ export function SuspendResult({ detail }: { detail: Detail }) {
   return (
     <ResultNote>
       신규 주문이 바로 막히고 게시물이 내려갑니다. 다시 열 수 없습니다. 접수된
-      주문{orders !== null && <b> {count(orders)}건</b>}은 브랜드가 배송하고
+      주문{orders !== null && <> {count(orders)}건</>}은 브랜드가 배송하고
       환불하며, 리워드는 중단 전 정상 주문만큼 정산됩니다.
     </ResultNote>
   );
@@ -122,8 +122,8 @@ export function OpenRejectDialog(
       />
       {!startOverdue && (
         <ResultNote>
-          시작일(<b>{parseServerDateTime(startAt).format("MM.DD")}</b>) 전에
-          다시 등록하고 승인받아야 예정대로 열립니다.
+          시작일({parseServerDateTime(startAt).format("MM.DD")}) 전에 다시
+          등록하고 승인받아야 예정대로 열립니다.
         </ResultNote>
       )}
     </ActionDialog>
@@ -163,9 +163,8 @@ export function HidePostDialog(
       <p>
         <b>{detail.groupBuy.title}</b>의 게시물을{" "}
         {isKeeping
-          ? "계속 소비자 화면에서 내려 둡니다."
-          : "소비자 화면에서 내립니다."}{" "}
-        이미 들어온 주문은 그대로 배송합니다.
+          ? "계속 숨깁니다. 인플루언서가 다시 고치면 처리할 일에 올라옵니다."
+          : "소비자 화면에서 내립니다. 이미 들어온 주문은 그대로 배송합니다."}
       </p>
       <SelectField
         id="hide-reason"
@@ -276,7 +275,7 @@ export function NoteDialog(
           result: (
             <ResultNote>
               게시물이 내려가고 다시 열 수 없습니다. 접수된 주문
-              {orders !== null && <b> {count(orders)}건</b>}은 취소되지 않고
+              {orders !== null && <> {count(orders)}건</>}은 취소되지 않고
               그대로 배송 · 정산됩니다.
             </ResultNote>
           ),

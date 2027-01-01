@@ -25,11 +25,7 @@ import { PaymentTable } from "@/features/refund/components/detail/PaymentTable";
 import { refundDetailPath } from "@/features/refund/constants/params";
 import { useGetRefundDetail } from "@/features/refund/hooks/useAdminRefund";
 import type { RefundDetail } from "@/features/refund/types";
-import {
-  manualRecord,
-  refundReason,
-  refundStateLabel,
-} from "@/features/refund/utils/view";
+import { manualRecord, refundStateLabel } from "@/features/refund/utils/view";
 
 /** 상세 왼쪽 — 왜 · 얼마를 · 어느 결제에서 돌려주는지 */
 export function RefundMain(props: {
@@ -67,11 +63,22 @@ export function RefundMain(props: {
         quantity: `${item.quantity}개`,
         amount: item.price * item.quantity,
       }));
+  const totalQuantity =
+    products?.reduce((sum, { quantity }) => sum + parseInt(quantity), 0) ?? 0;
   // 반품은 왜 이만큼인지 풀어 적는다 — 이 환불의 금액과 맞을 때만
   const amountRows =
     claim && claim.claim.refund?.requestExpectedAmount === amount && !isTransfer
       ? refundRows(claim)
-      : [];
+      : !isTransfer &&
+          products?.reduce((sum, row) => sum + row.amount, 0) === amount
+        ? [
+            {
+              label: "상품 금액",
+              note: totalQuantity > 1 ? `${totalQuantity}개` : undefined,
+              amount,
+            },
+          ]
+        : [];
 
   return (
     <DetailBody>
@@ -95,9 +102,6 @@ export function RefundMain(props: {
         {reason?.detail && <QuoteBox>{reason.detail}</QuoteBox>}
         <div className={reason?.detail ? "mt-2.5" : undefined}>
           <KvList labelWidth={128}>
-            {!reason?.detail && (
-              <KvRow label="사유">{refundReason(detail)}</KvRow>
-            )}
             {reason && (
               <KvRow label="환불 요청">
                 {[reason.requestedByName, formatEventTime(reason.requestedAt)]
@@ -134,18 +138,12 @@ export function RefundMain(props: {
       </DetailSection>
 
       {manual && (
-        <DetailSection
-          title="직접 환불한 내용"
-          action={formatEventTime(manual.at)}
-        >
+        <DetailSection title="직접 환불한 내용">
           <QuoteBox>{manual.detail ?? "적은 내용이 없습니다"}</QuoteBox>
         </DetailSection>
       )}
       {rejection && (
-        <DetailSection
-          title="거절 사유"
-          action={formatEventTime(rejection.rejectedAt)}
-        >
+        <DetailSection title="거절 사유">
           <QuoteBox>{rejection.reason ?? "적은 내용이 없습니다"}</QuoteBox>
         </DetailSection>
       )}
@@ -162,7 +160,13 @@ export function RefundMain(props: {
         >
           <AmountTable
             rows={amountRows}
-            totalLabel={isTransfer ? "보낼 금액" : "환불 금액"}
+            totalLabel={
+              isTransfer
+                ? "보낼 금액"
+                : detail.status === "VOID"
+                  ? "합계"
+                  : "환불 금액"
+            }
             total={amount}
           />
           {(freightAdjustment || paired) && (

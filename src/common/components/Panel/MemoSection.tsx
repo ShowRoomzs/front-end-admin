@@ -30,6 +30,8 @@ interface MemoSectionProps {
   placeholder: string;
   /** 비우면 「메모 쓰기」가 없다(탈퇴 회원 · 아직 서버가 받지 않는 화면) */
   onCreate?: (content: string) => Promise<unknown>;
+  /** 메모가 없어도 「운영자 메모 0」으로 적는다(거래 화면) */
+  showsZero?: boolean;
 }
 
 /**
@@ -44,6 +46,7 @@ export function MemoSection(props: MemoSectionProps) {
     onExpand,
     placeholder,
     onCreate,
+    showsZero = false,
   } = props;
   const [draft, setDraft] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -65,7 +68,7 @@ export function MemoSection(props: MemoSectionProps) {
 
   return (
     <PanelSection
-      title={total > 0 ? `운영자 메모 ${total}` : "운영자 메모"}
+      title={total > 0 || showsZero ? `운영자 메모 ${total}` : "운영자 메모"}
       action={
         onCreate &&
         draft === null && (
@@ -90,12 +93,12 @@ export function MemoSection(props: MemoSectionProps) {
             onChange={(event) => setDraft(event.target.value)}
             className="block h-[68px] w-full resize-none rounded-[6px] border border-sz-n-300 px-2.5 py-2 text-[13px] leading-5 text-sz-n-900 outline-none placeholder:text-sz-n-500 focus:border-sz-accent-500"
           />
-          <p className="mt-1.5 text-[11px] text-sz-n-500">
-            저장하면 고치거나 지울 수 없습니다
-          </p>
           <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-sz-n-600">
-            <span className="mr-auto tabular-nums">
+            <span className="shrink-0 tabular-nums">
               {draft.length} / {MAX_LENGTH}
+            </span>
+            <span className="ml-1 mr-auto break-keep">
+              저장하면 고치거나 지울 수 없습니다
             </span>
             <button
               type="button"

@@ -54,6 +54,7 @@ import type {
 import {
   refundHistory,
   refundReason,
+  isAccountWaiting,
   refundSteps,
 } from "@/features/refund/utils/view";
 import { useState } from "react";
@@ -140,6 +141,8 @@ function RefundContent(props: {
     target?.amount ??
     group?.refunds.find((item) => item.refundTaskId === refundTaskId)?.amount ??
     null;
+  // 소비자가 계좌를 등록하기 전에는 보낼 곳이 없다
+  const canTransfer = !!transfer?.transferable && !isAccountWaiting(detail);
   const isRetry = status === "FAILED";
   const executeLabel =
     amount !== null &&
@@ -185,7 +188,7 @@ function RefundContent(props: {
         <PanelSide>
           <PanelSideBody>
             <RefundNow detail={detail} />
-            {transfer?.transferable && (
+            {canTransfer && (
               <TransferForm
                 transfer={transfer}
                 amount={amount}
@@ -194,7 +197,7 @@ function RefundContent(props: {
                 onChange={setDraft}
               />
             )}
-            {(detail.manuallyCompletable || transfer?.transferable) && (
+            {(detail.manuallyCompletable || canTransfer) && (
               <PanelSection title="운영자 처리">
                 {detail.manuallyCompletable && (
                   <OperatorAction
@@ -203,7 +206,7 @@ function RefundContent(props: {
                     onClick={() => setModal("manual")}
                   />
                 )}
-                {transfer?.transferable && (
+                {canTransfer && (
                   <OperatorAction
                     label="계좌 다시 요청"
                     note="예금주가 소비자와 다를 때"
@@ -217,10 +220,10 @@ function RefundContent(props: {
               targetIds={[refundTaskId]}
               listKeys={[REFUND_QUERY_KEYS.LIST]}
             />
-            <RefundSettlement settlement={detail.settlement} group={group} />
+            <RefundSettlement detail={detail} group={group} />
             <HistorySection items={refundHistory(detail)} />
           </PanelSideBody>
-          {(detail.executable || detail.voidable || transfer?.transferable) && (
+          {(detail.executable || detail.voidable || canTransfer) && (
             <PanelActions>
               {detail.voidable && (
                 <button
@@ -240,7 +243,7 @@ function RefundContent(props: {
                   {executeLabel}
                 </button>
               )}
-              {transfer?.transferable && (
+              {canTransfer && (
                 <button
                   type="button"
                   className={PANEL_BTN_PRIMARY}
@@ -271,9 +274,9 @@ function RefundContent(props: {
         >
           <DialogLead>
             <b>{refundNo}</b> {order && `${order.consumer.name} `}소비자에게{" "}
-            <b>{formatWon(target.amount)}</b>을 환불합니다. {target.methodLabel}{" "}
-            결제를 취소하며, 되돌릴 수 없습니다. 환불되면 소비자와 브랜드에
-            알림이 갑니다.
+            <b>{formatWon(target.amount)}</b>을 환불합니다.{" "}
+            <b>{target.methodLabel}</b> 결제를 취소하며, 되돌릴 수 없습니다.
+            환불되면 소비자와 브랜드에 알림이 갑니다.
           </DialogLead>
         </ActionDialog>
       )}

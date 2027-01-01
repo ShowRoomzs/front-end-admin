@@ -15,7 +15,6 @@ import { formatKRW } from "@/features/contract/utils/format";
 import { rewardText } from "@/features/contract/utils/reward";
 import { joinDot } from "@/features/contract/utils/view";
 import { count, type Detail } from "@/features/groupBuy/utils/view";
-import { productPath } from "@/features/product/constants/params";
 
 /** 오른쪽 칸 「공구 정보」 */
 export default function GroupBuyInfo({ detail }: { detail: Detail }) {
@@ -44,13 +43,7 @@ export default function GroupBuyInfo({ detail }: { detail: Detail }) {
         <KvRow label="상품">
           {items.map((item, index) => (
             <span key={item.productId ?? index} className="block [&+&]:mt-2">
-              {item.productId === null ? (
-                item.productName
-              ) : (
-                <PanelLink to={productPath(item.productId)}>
-                  {item.productName}
-                </PanelLink>
-              )}
+              {item.productName}
               <small className="block text-[12px] leading-[18px] text-sz-n-600">
                 {joinDot(
                   `공구가 ${formatKRW(item.groupBuyPrice)}`,

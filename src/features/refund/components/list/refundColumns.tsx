@@ -11,12 +11,14 @@ const number: RefundColumn = {
   key: "number",
   header: "환불번호",
   width: 100,
+  narrowWidth: 90,
   render: ({ refundNo }) => refundNo,
 };
 const brand: RefundColumn = {
   key: "brand",
   header: "브랜드",
   width: 120,
+  narrowWidth: 92,
   render: ({ brandName }) => brandName,
 };
 const reason: RefundColumn = {
@@ -36,6 +38,7 @@ const payment: RefundColumn = {
   key: "payment",
   header: "보낼 곳",
   width: 110,
+  narrowWidth: 98,
   render: ({ method, paymentMethodLabel }) =>
     method === "BANK_TRANSFER"
       ? "환불계좌"
@@ -44,7 +47,7 @@ const payment: RefundColumn = {
 const amount: RefundColumn = {
   key: "amount",
   header: "금액",
-  width: 100,
+  width: 104,
   align: "right",
   render: (item) => formatWon(item.amount),
 };
@@ -52,18 +55,21 @@ const order: RefundColumn = {
   key: "order",
   header: "주문번호",
   width: 170,
+  narrowWidth: 138,
   render: ({ orderNumber }) => orderNumber,
 };
 const consumer: RefundColumn = {
   key: "consumer",
   header: "소비자",
   width: 90,
+  narrowWidth: 74,
   render: ({ consumerName }) => consumerName,
 };
 const processedAt: RefundColumn = {
   key: "processedAt",
   header: "처리한 때",
   width: 120,
+  narrowWidth: 96,
   render: (item) =>
     item.processedAt ? formatShortDateTime(item.processedAt) : "",
 };
@@ -71,6 +77,7 @@ const processedBy: RefundColumn = {
   key: "processedBy",
   header: "처리한 사람",
   width: 100,
+  narrowWidth: 80,
   render: ({ processedByName }) => processedByName,
 };
 const state: RefundColumn = {
@@ -113,7 +120,7 @@ export const REFUND_COLUMNS: Record<RefundView, Array<RefundColumn>> = {
       key: "due",
       header: "기한",
       width: 110,
-      render: ({ dueAt }) => <DueText dueAt={dueAt} unit="business" />,
+      render: ({ dueAt }) => <DueText dueAt={dueAt} />,
     },
     {
       key: "memo",
@@ -125,6 +132,7 @@ export const REFUND_COLUMNS: Record<RefundView, Array<RefundColumn>> = {
     {
       ...state,
       width: 150,
+      narrowWidth: 126,
       render: ({ todoKind }) =>
         todoKind === "PG_CHECKING" ? "PG 결과 확인 중" : "계좌 등록 기다림",
     },
@@ -138,6 +146,7 @@ export const REFUND_COLUMNS: Record<RefundView, Array<RefundColumn>> = {
       key: "next",
       header: "다음에 일어날 일",
       width: 260,
+      narrowWidth: 230,
       render: ({ todoKind }) =>
         todoKind === "PG_CHECKING"
           ? "결과가 오면 완료나 실패로 바뀜"
@@ -146,5 +155,5 @@ export const REFUND_COLUMNS: Record<RefundView, Array<RefundColumn>> = {
   ],
   DONE,
   REJECTED: DONE,
-  ALL: [{ ...state, width: 110 }, ...DONE],
+  ALL: [{ ...state, width: 110, narrowWidth: 96 }, ...DONE],
 };

@@ -31,7 +31,6 @@ export const RECENT_PAID_COUNT = 5;
 
 export const INFLUENCER_LIST_DEFAULTS = {
   ...MEMBER_LIST_INITIAL_PARAMS,
-  sort: "TODO_FIRST" as MemberListSort,
 };
 
 export const INFLUENCER_SORT_OPTIONS: Array<PanelSelectOption<MemberListSort>> =

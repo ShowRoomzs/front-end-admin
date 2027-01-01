@@ -3,6 +3,7 @@ import type { MemberListParams } from "@/features/memberShared/types";
 export const MEMBER_LIST_INITIAL_PARAMS: MemberListParams = {
   tab: "ALL",
   keyword: "",
+  sort: "TODO_FIRST",
   page: 1,
   size: 20,
 };

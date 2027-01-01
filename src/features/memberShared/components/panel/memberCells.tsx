@@ -1,5 +1,6 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import { TEXT_FAINT, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
+import { Highlight } from "@/features/consumer/components/Highlight";
 import type {
   MemberListStatus,
   MemberTodoRow,
@@ -71,10 +72,13 @@ export function AmountCell(props: {
   isQuiet: boolean;
 }) {
   const { value, unit, isQuiet } = props;
+  const text = `${value.toLocaleString()}${unit}`;
   return (
-    <span className={cn(isQuiet && TEXT_QUIET, value === 0 && TEXT_FAINT)}>
-      {value.toLocaleString()}
-      {unit}
+    <span
+      title={text}
+      className={cn(isQuiet && TEXT_QUIET, value === 0 && TEXT_FAINT)}
+    >
+      {text}
     </span>
   );
 }
@@ -84,13 +88,18 @@ export function ContactCell(props: {
   name: string | null;
   contact: string | null;
   isPurged: boolean;
+  /** 번호로 찾았으면 맞은 숫자를 파랗게 */
+  keyword?: string;
 }) {
-  const { name, contact, isPurged } = props;
+  const { name, contact, isPurged, keyword = "" } = props;
   if (isPurged) return <span className={TEXT_QUIET}>파기됨</span>;
   const text = [name, contact].filter(Boolean).join(" ");
   return (
     <span title={text}>
-      {name} <span className={TEXT_QUIET}>{contact}</span>
+      {name}{" "}
+      <span className={TEXT_QUIET}>
+        <Highlight text={contact ?? ""} keyword={keyword} />
+      </span>
     </span>
   );
 }

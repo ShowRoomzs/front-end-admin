@@ -373,6 +373,10 @@ export function toViewHtml(
   });
 }
 
+/** 「1. …」 항목은 조 · 항보다 한 칸 들여 보인다 */
+export const indentTermsItems = (html: string) =>
+  html.replace(/<p>(?=\d{1,2}\. )/g, '<p class="pl-5">');
+
 export interface TermsLine {
   text: string;
   /** 제목 태그로 적은 줄(맨 위 문서 제목은 뺀다) */

@@ -41,9 +41,10 @@ function AppealText(props: { detail: ConsumerDetail; isFull: boolean }) {
           ? " · 답변 완료"
           : !isFull &&
             due && (
-              <Sub>
-                검토 <DueText dueAt={due} />
-              </Sub>
+              <>
+                {" · "}
+                <DueText dueAt={due} /> 검토
+              </>
             )}
       </>
     );

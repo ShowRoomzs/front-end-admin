@@ -32,7 +32,10 @@ export default function BrandMemberList() {
     useListUrlState(BRAND_LIST_DEFAULTS);
   const list = useGetBrandMemberList(params);
   const rows = list.data?.content ?? NO_ROWS;
-  const columns = useMemo(() => brandColumns(params.sort), [params.sort]);
+  const columns = useMemo(
+    () => brandColumns(params.sort, params.keyword),
+    [params.sort, params.keyword]
+  );
 
   // 고른 줄이 주소에 없으면 첫 줄 — 다른 화면에서 온 브랜드는 이 쪽에 없어도 오른쪽에 연다
   const selectedId = selectedParam ?? rows[0]?.marketId ?? null;
@@ -67,7 +70,7 @@ export default function BrandMemberList() {
     <>
       <MemberListLayout
         title="브랜드"
-        searchPlaceholder="브랜드명 · 번호"
+        searchPlaceholder="브랜드명 · 번호 · 담당자 · 연락처 · 사업자번호"
         searchHint="입점 심사 중인 브랜드는 「브랜드 입점 신청」에서 찾습니다"
         params={params}
         onChangeParams={setParams}
@@ -82,7 +85,11 @@ export default function BrandMemberList() {
         totalPages={list.data?.pageInfo.totalPages ?? 1}
       >
         {detail ? (
-          <BrandSummary detail={detail} onOpen={setModal} />
+          <BrandSummary
+            detail={detail}
+            keyword={params.keyword}
+            onOpen={setModal}
+          />
         ) : (
           <MemberSummaryEmpty
             noun="브랜드"

@@ -48,10 +48,10 @@ function ToolButton(props: {
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        "grid size-7 shrink-0 cursor-pointer place-items-center rounded-[4px] disabled:cursor-not-allowed disabled:text-sz-n-300",
+        "grid size-7 shrink-0 cursor-pointer place-items-center rounded-[4px] disabled:cursor-not-allowed",
         isOn
           ? "bg-sz-accent-50 text-sz-accent-600"
-          : "text-sz-n-700 enabled:hover:bg-sz-n-200",
+          : "text-sz-n-700 enabled:hover:bg-sz-n-200 disabled:text-sz-n-300",
         FOCUS_RING
       )}
     >

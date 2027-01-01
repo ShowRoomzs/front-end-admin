@@ -29,6 +29,7 @@ export const adminBrandService = {
       params: {
         tab: params.tab,
         keyword: params.keyword || undefined,
+        sort: params.sort,
         page: params.page,
         size: params.size,
       },
@@ -48,7 +49,9 @@ export const adminBrandService = {
 
   getDetail: async (marketId: number) => {
     const { data } = await apiInstance.get<AdminBrandDetail>(
-      `${BASE}/${marketId}`
+      `${BASE}/${marketId}`,
+      // 화면이 실패를 직접 그린다
+      { suppressErrorToast: true }
     );
     return data;
   },

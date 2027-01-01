@@ -130,6 +130,11 @@ export default function GroupBuyManagement() {
       ? (selling.data?.pageInfo.totalPages ?? 1)
       : Math.ceil({ task: tasks, before, closed }[tab].rows.length / size);
 
+  /** 불러오지 못했거나 줄이 없으면 정렬 · 개수를 고를 일이 없다 */
+  const isBlank =
+    query.isError ||
+    (query.isSuccess && taskRows.length + itemRows.length === 0 && page === 1);
+
   const table = {
     selectedKey: null,
     opensDetail: true,
@@ -180,16 +185,20 @@ export default function GroupBuyManagement() {
               { value: "closed", label: "종료", count: counts.closed },
             ]}
           >
-            <PanelSelect
-              ariaLabel="정렬"
-              value={sort}
-              options={GROUP_BUY_SORT[tab]}
-              onChange={(value) => setParams({ sort: value })}
-            />
-            <PanelSizeSelect
-              value={size}
-              onChange={(value) => setParams({ size: value })}
-            />
+            {!isBlank && (
+              <>
+                <PanelSelect
+                  ariaLabel="정렬"
+                  value={sort}
+                  options={GROUP_BUY_SORT[tab]}
+                  onChange={(value) => setParams({ sort: value })}
+                />
+                <PanelSizeSelect
+                  value={size}
+                  onChange={(value) => setParams({ size: value })}
+                />
+              </>
+            )}
           </PanelToolbar>
           {tab === "task" ? (
             <PanelTable

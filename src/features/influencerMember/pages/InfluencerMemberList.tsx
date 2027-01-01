@@ -33,7 +33,10 @@ export default function InfluencerMemberList() {
   );
   const list = useGetInfluencerMemberList(params);
   const rows = list.data?.content ?? NO_ROWS;
-  const columns = useMemo(() => influencerColumns(params.sort), [params.sort]);
+  const columns = useMemo(
+    () => influencerColumns(params.sort, params.keyword),
+    [params.sort, params.keyword]
+  );
 
   // 고른 줄이 주소에 없으면 첫 줄 — 다른 화면에서 온 인플루언서는 이 쪽에 없어도 오른쪽에 연다
   const selectedId = selectedParam ?? rows[0]?.creatorId ?? null;
@@ -68,7 +71,7 @@ export default function InfluencerMemberList() {
     <>
       <MemberListLayout
         title="인플루언서"
-        searchPlaceholder="쇼룸명 · 번호 · 이메일"
+        searchPlaceholder="쇼룸명 · 번호 · 이름 · 연락처 · 이메일 · 인스타그램"
         searchHint="입점 심사 중인 인플루언서는 「인플루언서 입점 신청」에서 찾습니다"
         params={params}
         onChangeParams={setParams}
@@ -83,7 +86,11 @@ export default function InfluencerMemberList() {
         totalPages={list.data?.pageInfo.totalPages ?? 1}
       >
         {detail ? (
-          <InfluencerSummary detail={detail} onOpen={setModal} />
+          <InfluencerSummary
+            detail={detail}
+            keyword={params.keyword}
+            onOpen={setModal}
+          />
         ) : (
           <MemberSummaryEmpty
             noun="인플루언서"

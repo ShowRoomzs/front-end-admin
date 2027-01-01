@@ -440,6 +440,10 @@ export interface BrandAxis {
   payoutBeforeClawback: number;
   clawbackAmount: number;
   payoutAmount: number;
+  /** 원천세로 낼 돈 — 비사업자 인플루언서에게서 뗀 세금. 브랜드가 신고 · 납부해 함께 보낸다 */
+  withholdingAmount: number;
+  /** 브랜드에게 보낼 금액 = 브랜드 몫 + 원천세로 낼 돈 */
+  depositAmount: number;
 }
 
 export interface CreatorAxis {
@@ -451,9 +455,17 @@ export interface CreatorAxis {
    */
   clawbackAmount: number;
   /** 비사업자만 — 사업자는 null */
-  withholding: { amount: number; incomeRate: number; localRate: number } | null;
+  withholding: {
+    amount: number;
+    incomeRate: number;
+    localRate: number;
+    incomeTaxAmount: number;
+    localTaxAmount: number;
+  } | null;
   vatAmount: number;
   payoutAmount: number;
+  /** 증빙 유형 — 확정일의 과세유형으로 정한다 */
+  evidenceType: "WITHHOLDING" | "TAX_INVOICE" | "CASH_RECEIPT" | null;
 }
 
 export interface Breakdown {
@@ -613,6 +625,8 @@ export interface TaxDocument {
   receiptRequestedAt: string | null;
   /** 수정세금계산서의 근거가 된 환불 */
   creditBasis: {
+    /** 처음 세금계산서 승인번호 — 발행에 필요해 가리지 않는다 */
+    originalApprovalNumber: string | null;
     originalIssuedDate: string | null;
     clawbackNumber: string;
     refundedOn: string;
@@ -781,6 +795,60 @@ export type SettlementTodoKind =
   | "CLAWBACK_DEPOSIT"
   | "FEE_INVOICE_ISSUE"
   | "CREDIT_INVOICE_ISSUE";
+
+/** AdminSettlementPayoutSide — 한쪽 몫. 이미 보냈으면 `paidAt` */
+export interface PayoutSide {
+  amount: number;
+  status: PayoutStatus;
+  /** 보낼 날 — 정해지지 않았으면 null */
+  payDate: string | null;
+  paidAt: string | null;
+  /** 지급 보류 사유 코드 — 보류일 때만 */
+  blockReason: string | null;
+  blockReasonLabel: string | null;
+}
+
+/** AdminSettlementUpcomingItem — 양쪽 지급일이 다르면 두 묶음에 모두 나온다 */
+export interface UpcomingItem {
+  settlementId: number;
+  settlementNumber: string;
+  groupBuyTitle: string;
+  brandName: string;
+  showroomName: string;
+  status: SettlementStatus;
+  brand: PayoutSide;
+  creator: PayoutSide;
+  /** 정산 확인 마감 — 정산 확인 중만 */
+  reviewDueAt: string | null;
+  /** 합의 기한 — 조정 협의만 */
+  agreementDueAt: string | null;
+}
+
+/** AdminSettlementUpcoming — 지급일이 빠른 순, 정해지지 않은 묶음이 맨 뒤 */
+export interface SettlementUpcoming {
+  settlementCount: number;
+  groups: Array<{
+    payDate: string | null;
+    totalAmount: number;
+    items: Array<UpcomingItem>;
+  }>;
+}
+
+/** AdminSettlementPaidItem — 양쪽을 모두 지급한 정산 */
+export interface PaidItem {
+  settlementId: number;
+  settlementNumber: string;
+  groupBuyTitle: string;
+  brandName: string;
+  showroomName: string;
+  /** 나중에 지급한 쪽의 시각 */
+  paidAt: string;
+  brandAmount: number;
+  creatorAmount: number;
+  withholdingAmount: number;
+  pgFeeAmount: number;
+  confirmedSalesAmount: number;
+}
 
 /** AdminSettlementTodo — 할 일마다 한 줄이라 같은 정산이 두 번 나올 수 있다 */
 export interface SettlementTodo {

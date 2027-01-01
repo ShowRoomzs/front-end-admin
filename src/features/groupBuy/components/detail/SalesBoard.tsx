@@ -71,7 +71,7 @@ function DailyChart(props: { days: Array<DailyOrders>; detail: Detail }) {
           >
             <span
               className="block min-h-0.5 w-[70%] max-w-[34px] rounded-t-[4px] bg-sz-accent-500 group-hover:bg-sz-accent-600 group-focus-visible:bg-sz-accent-600"
-              style={{ height: `${(day.count / max) * 100}%` }}
+              style={{ height: `${(day.count / max) * 85}%` }}
             />
             <span className="pointer-events-none absolute -top-1.5 left-1/2 z-[2] hidden -translate-x-1/2 whitespace-nowrap rounded-[5px] bg-sz-n-900 px-2 py-[3px] text-[12px] leading-[18px] text-white group-hover:block group-focus-visible:block">
               {day.date} · {day.count}건
@@ -85,7 +85,11 @@ function DailyChart(props: { days: Array<DailyOrders>; detail: Detail }) {
       >
         {days.map((day, index) => {
           const event = events[day.date];
-          const isEdge = index === 0 || index === days.length - 1;
+          const isLast = index === days.length - 1;
+          // 막대가 촘촘하면 바로 앞날의 이름과 겹치므로 마지막 날을 적지 않는다
+          const isCrowded =
+            isLast && days.length > 10 && !!events[days[index - 1].date];
+          const isEdge = index === 0 || (isLast && !isCrowded);
           return (
             <div key={day.date} className="relative min-w-0 flex-1">
               {(isEdge || event) && (
@@ -198,21 +202,17 @@ export default function SalesBoard({ detail }: { detail: Detail }) {
         </>
       )}
 
-      <Heading
-        note={
-          basis?.preparedQuantity != null &&
-          basis.quantityNow !== null &&
-          `전체 ${count(basis.quantityNow)} / ${count(basis.preparedQuantity)}개`
-        }
-      >
-        상품별 판매
-      </Heading>
+      <Heading>상품별 판매</Heading>
       <ProductSales products={sales.products} />
 
       {inquiryCount > 0 && (
         <div className="mt-5">
           <Heading
-            note={<PanelLink to={PRODUCT_INQUIRY_PATH}>모두 보기</PanelLink>}
+            note={
+              <PanelLink to={PRODUCT_INQUIRY_PATH} className="text-sz-n-600">
+                모두 보기
+              </PanelLink>
+            }
           >
             요청 뒤 들어온 {isSuspend ? "상품 문의" : "재입고 문의"}{" "}
             {count(inquiryCount)}건
@@ -222,10 +222,10 @@ export default function SalesBoard({ detail }: { detail: Detail }) {
               {inquiries?.latest.map((inquiry) => (
                 <li
                   key={inquiry.inquiryId}
-                  className="flex justify-between gap-4 border-t border-sz-n-100 py-2.5"
+                  className="flex justify-between gap-3 border-t border-sz-n-100 py-[7px] first:border-t-0"
                 >
                   <span className="min-w-0 truncate">{inquiry.content}</span>
-                  <span className="shrink-0 tabular-nums text-sz-n-600">
+                  <span className="shrink-0 text-[12px] tabular-nums text-sz-n-600">
                     {monthDayTime(inquiry.createdAt)}
                   </span>
                 </li>

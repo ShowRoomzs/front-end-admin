@@ -15,7 +15,6 @@ export const BRAND_MEMBER_QUERY_KEYS = {
 
 export const BRAND_LIST_DEFAULTS = {
   ...MEMBER_LIST_INITIAL_PARAMS,
-  sort: "TODO_FIRST" as MemberListSort,
 };
 
 export const BRAND_SORT_OPTIONS: Array<PanelSelectOption<MemberListSort>> = [

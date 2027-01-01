@@ -116,7 +116,7 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
   const number: OrderColumn = {
     key: "number",
     header: "주문번호",
-    width: 140,
+    width: 146,
     render: first((order) => (
       <span
         className={state.tab === "ISSUE" ? undefined : "font-semibold"}
@@ -130,18 +130,21 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
     key: "paidAt",
     header: "결제 일시",
     width: 104,
+    narrowWidth: 96,
     render: first((order) => formatShortDateTime(order.paidAt)),
   };
   const recipient: OrderColumn = {
     key: "recipient",
     header: "받는 사람",
     width: 84,
+    narrowWidth: 74,
     render: first((order) => order.recipientName),
   };
   const brand: OrderColumn = {
     key: "brand",
     header: "브랜드",
     width: 104,
+    narrowWidth: 92,
     render: lines((group) => group.brandName),
   };
   const groupBuy: OrderColumn = {
@@ -173,6 +176,7 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
     key: "invoice",
     header: "송장",
     width: 250,
+    narrowWidth: 190,
     render: lines((group) => (
       <ShipmentLines
         group={group}
@@ -270,11 +274,12 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
           key: "last",
           header: "마지막 기록",
           width: 170,
+          narrowWidth: 152,
           render: lines((group) => (
             <ShipmentLines group={group} render={({ last }) => last} />
           )),
         },
-        { ...check, width: 150 },
+        { ...check, width: 150, narrowWidth: 110 },
       ];
     case "DELIVERED":
     case "CONFIRMED":

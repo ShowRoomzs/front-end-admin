@@ -129,7 +129,7 @@ export function InfluencerInfo(props: {
           <h3 className="pb-0.5 pt-3 text-[13px] font-semibold leading-6 text-sz-n-900">
             사업자 · 정산 정보
           </h3>
-          <p className="py-1 text-[13px] leading-5 text-sz-n-600">
+          <p className="py-1 text-[13px] leading-5 text-sz-n-700">
             {withdrawnBusinessNote(detail.retention)}
           </p>
         </section>

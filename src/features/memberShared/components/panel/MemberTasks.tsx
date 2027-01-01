@@ -1,6 +1,7 @@
-import { DueText } from "@/common/components/Panel/DueText";
+import { DueLabel, DueText } from "@/common/components/Panel/DueText";
 import { PanelSection } from "@/common/components/Panel/PanelSide";
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
+import { useFormatDue } from "@/common/hooks/useDue";
 import { Link } from "react-router-dom";
 
 /** 「처리할 일」 · 「브랜드가 할 일」 한 줄 */
@@ -102,6 +103,12 @@ export function MemberTaskPane(props: {
 }
 
 /** 승인 기한 — 「08.18까지」, 지나면 「08.12까지 · 2일 지남」 */
-export function ApprovalDue(props: { dueAt: string }) {
-  return <DueText dueAt={props.dueAt} isFull />;
+export function ApprovalDue(props: {
+  dueAt: string;
+  /** 창의 회색 칸 — 색과 굵기 없이 글자만 */
+  isPlain?: boolean;
+}) {
+  const due = useFormatDue()(props.dueAt);
+  const text = due.tone === "over" ? `${due.date}까지 · ${due.text}` : due.text;
+  return props.isPlain ? <>{text}</> : <DueLabel due={{ ...due, text }} />;
 }

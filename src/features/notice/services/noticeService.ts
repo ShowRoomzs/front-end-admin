@@ -13,12 +13,12 @@ const QUIET = { suppressErrorToast: true };
 
 export const noticeService = {
   /** 묶음별로 모두 보여 주는 화면이라 끝 쪽까지 받는다 */
-  getAllNotices: async () => {
+  getAllNotices: async (keyword?: string) => {
     const result: Array<NoticeListItem> = [];
     for (let page = 1; ; page += 1) {
       const { data } = await apiInstance.get<PageResponse<NoticeListItem>>(
         BASE_PATH,
-        { params: { page, size: PAGE_SIZE } }
+        { params: { page, size: PAGE_SIZE, keyword } }
       );
       result.push(...data.content);
       if (data.content.length === 0 || page >= data.pageInfo.totalPages) {

@@ -6,8 +6,8 @@ export const TITLE_MAX_LENGTH = 100;
 
 export const NOTICE_KEYS = {
   LIST: ["notices"] as const,
+  SEARCH: ["notices-search"] as const,
   DETAIL: ["notice-detail"] as const,
 };
 
-/** 임시값 — 서버에 공지 사진 종류가 생기면 여기만 바꾼다(AJ-6) */
-export const NOTICE_IMAGE_UPLOAD_TYPE: FileType = "CATEGORY";
+export const NOTICE_IMAGE_UPLOAD_TYPE: FileType = "NOTICE";

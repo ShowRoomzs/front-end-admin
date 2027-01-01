@@ -6,7 +6,11 @@
 
 /** 목록 탭 5종 — 건수가 서로 겹치지 않는다(탈퇴 승인 대기 행은 활성 · 정지 탭에서 빠진다) */
 export type MemberListTab =
-  "ALL" | "ACTIVE" | "SUSPENDED" | "WITHDRAWAL_PENDING" | "WITHDRAWN";
+  | "ALL"
+  | "ACTIVE"
+  | "SUSPENDED"
+  | "WITHDRAWAL_PENDING"
+  | "WITHDRAWN";
 
 /** 정렬 — back-end AdminMemberListSort */
 export type MemberListSort =
@@ -19,7 +23,10 @@ export type MemberListSort =
 
 /** 목록 표시 상태 — 회원 상태에 탈퇴 승인 대기를 얹은 값 */
 export type MemberListStatus =
-  "ACTIVE" | "SUSPENDED" | "WITHDRAWAL_PENDING" | "WITHDRAWN";
+  | "ACTIVE"
+  | "SUSPENDED"
+  | "WITHDRAWAL_PENDING"
+  | "WITHDRAWN";
 
 /** 탭 건수 · 툴바 수치 — 모두 검색어 범위로 센다 */
 export interface MemberListSummary {
@@ -59,6 +66,7 @@ export interface MemberTodoRow {
 export interface MemberListParams {
   tab: MemberListTab;
   keyword: string;
+  sort: MemberListSort;
   page: number;
   size: number;
 }

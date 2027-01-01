@@ -4,6 +4,7 @@ import {
 } from "@/features/terms/components/TermsBody/TermsBody";
 import type { TermsType } from "@/features/terms/types/terms";
 import {
+  indentTermsItems,
   normalizeTermsHtml,
   pastedToTermsHtml,
 } from "@/features/terms/utils/termsHtml";
@@ -58,7 +59,9 @@ export function TermsBodyEditor(props: {
 }) {
   const { type, onChange } = props;
   // 객체가 바뀌면 React가 innerHTML을 다시 쓴다 — 처음 만든 것을 그대로 준다
-  const [initialContent] = useState({ __html: props.html });
+  const [initialContent] = useState({
+    __html: indentTermsItems(props.html),
+  });
 
   const handlePaste = (event: ClipboardEvent) => {
     event.preventDefault();

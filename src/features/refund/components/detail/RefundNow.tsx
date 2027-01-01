@@ -56,7 +56,7 @@ export function RefundNow(props: { detail: RefundDetail }) {
         )}
         {isOpen && !isAccountWaiting(detail) && detail.dueAt && (
           <KvRow label={transfer ? "송금 기한" : "환불 기한"}>
-            <DueText dueAt={detail.dueAt} unit="business" isFull />
+            <DueText dueAt={detail.dueAt} isFull />
           </KvRow>
         )}
         {isOpen && !transfer && detail.delayCompensation > 0 && (
@@ -75,29 +75,26 @@ export function RefundNow(props: { detail: RefundDetail }) {
             {request.reasonLabel && <Note>{request.reasonLabel}</Note>}
           </KvRow>
         )}
-        {target && detail.method === "PG_CANCEL" && status !== "VOID" && (
-          <KvRow
-            label={
-              status === "DONE" || status === "EXECUTING"
-                ? "보낸 곳"
-                : "보낼 곳"
-            }
-          >
-            {target.methodLabel}
-          </KvRow>
-        )}
         {execution && !record && (
           <KvRow label="환불한 때">
-            {[formatEventTime(execution.executedAt), execution.executedByName]
-              .filter(Boolean)
-              .join(" · ")}
+            {formatEventTime(execution.executedAt)}
           </KvRow>
         )}
+        {/* 실패한 환불은 PG가 보낸 말이 먼저고, 직접 환불했으면 보낸 곳이 없다 */}
+        {target &&
+          detail.method === "PG_CANCEL" &&
+          !failure &&
+          !manual &&
+          status !== "VOID" && (
+            <KvRow label={status === "PENDING" ? "보낼 곳" : "보낸 곳"}>
+              {target.methodLabel}
+            </KvRow>
+          )}
         {manual && <KvRow label="방법">PG 관리자 화면에서 직접 환불</KvRow>}
         {execution?.pgCancellationId && (
           <KvRow label="PG 취소 번호">
             {execution.pgCancellationId}
-            <CopyButton text={execution.pgCancellationId} />
+            {!manual && <CopyButton text={execution.pgCancellationId} />}
           </KvRow>
         )}
         {record && (
@@ -115,9 +112,7 @@ export function RefundNow(props: { detail: RefundDetail }) {
         )}
         {rejection && (
           <KvRow label="처리한 때">
-            {[formatEventTime(rejection.rejectedAt), rejection.operatorName]
-              .filter(Boolean)
-              .join(" · ")}
+            {formatEventTime(rejection.rejectedAt)}
           </KvRow>
         )}
       </KvList>

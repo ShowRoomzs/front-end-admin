@@ -41,7 +41,7 @@ const TASK_COLUMNS: Array<PanelColumn<OrderTaskRow>> = [
   {
     key: "number",
     header: "주문번호",
-    width: 140,
+    width: 146,
     render: ({ tasks }) =>
       tasks.length > 1 ? `${tasks.length}건` : tasks[0].orderNumber,
   },

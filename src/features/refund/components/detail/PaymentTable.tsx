@@ -25,10 +25,10 @@ export function PaymentTable(props: { detail: RefundDetail }) {
       <colgroup>
         <col className="w-[17%]" />
         <col />
-        <col className="w-[14%]" />
-        <col className="w-[13%]" />
-        <col className="w-[13%]" />
-        <col className="w-[13%]" />
+        <col className="w-[14%] max-[1439px]:w-[14.5%]" />
+        <col className="w-[13%] max-[1439px]:w-[14.5%]" />
+        <col className="w-[13%] max-[1439px]:w-[14.5%]" />
+        <col className="w-[13%] max-[1439px]:w-[14.5%]" />
       </colgroup>
       <thead className="text-sz-n-600">
         <tr className="[&>th]:border-b [&>th]:border-sz-n-200 [&>th]:py-2 [&>th]:font-medium">
