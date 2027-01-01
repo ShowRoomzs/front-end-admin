@@ -28,7 +28,6 @@ import {
   creatorName,
   creatorTasks,
   isRewardPaid,
-  paidRewardText,
   rewardRows,
 } from "@/features/influencerMember/utils/view";
 import { MemberTaskPane } from "@/features/memberShared/components/panel/MemberTasks";
@@ -114,6 +113,7 @@ const CONTRACT_COLUMNS: Array<StatColumn<AdminCreatorContractRow>> = [
     key: "fee",
     header: "원고료(고정 지급)",
     width: 124,
+    align: "right",
     render: (row) => (row.fixedFeeAmount ? won(row.fixedFeeAmount) : "없음"),
   },
   {
@@ -304,7 +304,7 @@ export function InfluencerStats(props: {
             rowPath={(row) => settlementPath(row.settlementId)}
             isQuietRow={isRewardPaid}
             empty="정산이 없습니다"
-            note={`지금까지 지급한 리워드 ${paidRewardText(settlements.data)}`}
+            note={`지금까지 지급한 리워드 ${won(operations?.paidRewardAmount)}`}
             links={[
               {
                 label: "정산 관리에서 모두 보기",

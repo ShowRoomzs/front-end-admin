@@ -127,7 +127,7 @@ export function PanelActions(props: {
   const { note, left, children } = props;
 
   return (
-    <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-sz-n-200 px-5 [&_button]:min-w-[92px]">
+    <div className="flex h-[60px] shrink-0 items-center gap-2 border-t border-sz-n-200 px-5 [&_button:not([role=dialog]_*)]:min-w-[92px]">
       <span className="mr-auto text-[12px] leading-[18px] text-sz-n-600">
         {left}
         {note}

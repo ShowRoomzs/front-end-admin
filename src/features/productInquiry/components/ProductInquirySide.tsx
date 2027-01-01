@@ -211,7 +211,7 @@ function RequestBox(props: { inquiry: ProductInquiryDetail }) {
             title={`${request.requesterBrandName}의 삭제 요청`}
             right={
               isPending ? (
-                <DueText dueAt={request.dueAt} unit="business" />
+                <DueText dueAt={request.dueAt} unit="business" isMyTask />
               ) : (
                 formatEventTime(request.requestedAt)
               )

@@ -3,14 +3,12 @@ import { INFLUENCER_MEMBER_LIST_PATH } from "@/features/influencerMember/constan
 import type {
   AdminCreatorDetail,
   AdminCreatorHistoryItem,
-  AdminCreatorSettlementList,
   AdminCreatorSettlementRow,
   AdminCreatorWithdrawalReview,
 } from "@/features/influencerMember/types";
 import type { WithdrawalCondition } from "@/features/memberShared/components/panel/MemberSections";
 import type { MemberTasks } from "@/features/memberShared/components/panel/MemberTasks";
 import type { MemberListStatus } from "@/features/memberShared/types";
-import { won } from "@/features/memberShared/utils/format";
 import {
   historyActor,
   MEMBER_HISTORY_LABELS,
@@ -94,16 +92,6 @@ export function rewardRows(
     .filter(isRewardPaid)
     .sort((a, b) => (b.paidAt ?? "").localeCompare(a.paidAt ?? ""));
   return [...unpaid, ...paid.slice(0, paidLimit)];
-}
-
-/** 지금까지 지급한 리워드(세전). 정산을 다 받지 못했으면 틀린 합계 대신 「–」 */
-export function paidRewardText(list: AdminCreatorSettlementList | undefined) {
-  if (!list || list.total > list.content.length) return "–";
-  return won(
-    list.content
-      .filter(isRewardPaid)
-      .reduce((sum, row) => sum + row.rewardAmount, 0)
-  );
 }
 
 /** `https://www.instagram.com/soyeon.daily/` → `@soyeon.daily` */
