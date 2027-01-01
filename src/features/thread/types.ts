@@ -145,6 +145,12 @@ export interface IssueListItem {
   deadlineAt: string;
   /** D-N — 종결 뒤 null */
   remainingBusinessDays: number | null;
+  /** [진행 중] 답할 쪽 이름 */
+  responderName: string | null;
+  /** [합의] 합의 금액 */
+  agreedRewardAmount: number | null;
+  /** [종료] 종료 시각 */
+  closedAt: string | null;
 }
 
 export interface ChannelListItem {
@@ -290,6 +296,18 @@ export interface IssueProposal {
   status: string;
 }
 
+/** 요청 · 제안 한 줄 — 「소연 쇼룸 요청 09.04 · 180,528원 · +30,000」 */
+export interface IssueProposalRow {
+  proposalId: number;
+  /** 처음 한 번은 요청, 그 뒤는 제안 */
+  kind: "REQUEST" | "PROPOSAL";
+  proposerName: string;
+  rewardAmount: number;
+  /** 원래 금액과의 차이 — 줄면 음수 */
+  difference: number;
+  proposedAt: string;
+}
+
 export interface IssueSettlement {
   settlementId: number;
   settlementNumber: string;
@@ -298,6 +316,8 @@ export interface IssueSettlement {
   holdTone: ServerTone;
   originalRewardAmount: number;
   currentProposal: IssueProposal | null;
+  /** 요청과 제안 전부 — 들어온 순서 */
+  proposals: Array<IssueProposalRow>;
   agreedRewardAmount: number | null;
   finalRewardAmount: number | null;
   finalCreatorNetAmount: number | null;
@@ -313,11 +333,13 @@ export interface IssueStep {
 }
 
 export interface IssueLinks {
-  /** 그 쌍의 브랜드–인플루언서 1:1 스레드 — 열람 전용 · 끊긴 연결이면 null */
+  /** 그 쌍의 브랜드–인플루언서 스레드 — 대화가 지워졌으면(연결이 끊긴 지 1년) null */
   pairThreadId: number | null;
   settlementId: number;
   marketId: number;
   creatorId: number;
+  brandChannelThreadId: number | null;
+  creatorChannelThreadId: number | null;
 }
 
 export interface IssuePanel {
@@ -339,13 +361,61 @@ export interface IssuePanel {
   closedAt: string | null;
   steps: Array<IssueStep>;
   links: IssueLinks;
+  /** 두 사람의 스레드를 본 기록 — 최근 순 */
+  threadViews: Array<ThreadView>;
 }
 
+/** `ThreadViewReason` — 앞 둘은 이슈에서, 다음 셋은 「스레드」에서, 나머지는 어디서나 */
+export type ThreadViewReason =
+  | "AMOUNT_CHECK"
+  | "INQUIRY_SUPPORT"
+  | "TERMINATION_CHECK"
+  | "FIXED_FEE_CHECK"
+  | "SANCTION_APPEAL_CHECK"
+  | "FRAUD_INVESTIGATION"
+  | "AUTHORITY_COOPERATION";
+
+export interface ThreadView {
+  operatorName: string;
+  reason: ThreadViewReason;
+  reasonLabel: string;
+  viewedAt: string;
+}
+
+/** 사유를 고르고 연 스레드 — `expiresAt`까지만 메시지와 첨부를 읽는다 */
+export interface ViewSession {
+  threadId: number;
+  expiresAt: string;
+  threadViews: Array<ThreadView>;
+}
+
+/** 찾은 스레드 · 최근에 본 스레드 한 줄 */
+export interface PairThreadItem {
+  threadId: number;
+  brandName: string;
+  showroomName: string;
+  groupBuyTitles: Array<string>;
+  connected: boolean;
+  disconnectedAt: string | null;
+  lastView: ThreadView | null;
+}
+
+/** 브랜드와 인플루언서 스레드의 오른쪽 정보 */
 export interface PairInfo {
   marketId: number;
   brandName: string;
   creatorId: number;
   showroomName: string;
+  connected: boolean;
+  connectedAt: string | null;
+  disconnectedAt: string | null;
+  /** 대화를 지우는 날(KST 날짜) */
+  deletesOn: string | null;
+  brandChannelThreadId: number | null;
+  creatorChannelThreadId: number | null;
+  /** 진행 중인 계약 · 공구 · 정산을 한 목록으로 */
+  groupBuys: Array<OngoingItem>;
+  threadViews: Array<ThreadView>;
 }
 
 export interface ChannelInfo {

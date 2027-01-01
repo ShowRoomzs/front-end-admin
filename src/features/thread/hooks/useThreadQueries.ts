@@ -12,7 +12,7 @@ import type {
   ChannelListItem,
   MessageItem,
 } from "@/features/thread/types";
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 
 /**
@@ -98,21 +98,25 @@ export function useGetThreadMessages(threadId: number | null) {
   };
 }
 
-/** 이슈 목록 줄마다 필요한 상세 — 상세를 열 때와 같은 캐시를 쓴다 */
-export function useIssueInfos(threadIds: Array<number>) {
-  return useQueries({
-    queries: threadIds.map((threadId) => ({
-      queryKey: [ADMIN_THREAD_QUERY_KEYS.INFO, threadId],
-      queryFn: () => adminThreadService.getInfo(threadId),
-      retry: false,
-    })),
-    combine: (results) =>
-      new Map(
-        results.flatMap(({ data }) =>
-          data?.issue ? [[data.threadId, data.issue] as const] : []
-        )
-      ),
+/** 브랜드와 인플루언서의 스레드 찾기 — 검색어가 없으면 최근에 본 스레드 */
+export function usePairThreads(keyword: string) {
+  const query = useInfiniteQuery({
+    queryKey: [ADMIN_THREAD_QUERY_KEYS.PAIRS, keyword],
+    queryFn: ({ pageParam }) =>
+      adminThreadService.getPairThreads({
+        keyword: keyword || undefined,
+        page: pageParam,
+        size: CHANNEL_PAGE_SIZE,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.pageInfo.hasNext ? lastPage.pageInfo.currentPage + 1 : undefined,
   });
+  return {
+    ...query,
+    items: query.data?.pages.flatMap((page) => page.content) ?? [],
+    total: query.data?.pages[0]?.pageInfo.totalResults ?? 0,
+  };
 }
 
 /** 스레드의 메시지를 처음까지 모두 받는다 — 이슈 기록과 금액 표가 처음부터 필요하다 */

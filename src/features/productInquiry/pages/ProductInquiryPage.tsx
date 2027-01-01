@@ -56,7 +56,7 @@ const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
     key: "product",
     header: "상품",
     width: 126,
-    narrowWidth: 86,
+    narrowWidth: 94,
     render: (row) => (
       <span title={row.productName} className={text}>
         {row.productName}
@@ -67,7 +67,7 @@ const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
     key: "brand",
     header: "브랜드",
     width: 116,
-    narrowWidth: 82,
+    narrowWidth: 90,
     render: (row) => (
       <span title={row.brandName} className={text}>
         {row.brandName}
@@ -77,7 +77,7 @@ const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
   {
     key: "createdAt",
     header: "등록일",
-    width: 92,
+    width: 64,
     render: (row) => (
       <span className={text}>
         {formatEventTime(row.createdAt).slice(0, -6)}
@@ -87,7 +87,7 @@ const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
   {
     key: "status",
     header: "상태",
-    width: 192,
+    width: 168,
     render: (row) => (
       <span className={text}>
         <RowStatus row={row} />
@@ -95,6 +95,24 @@ const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
     ),
   },
 ];
+
+/** 「삭제 요청」 탭 — 처리한 요청은 결과와 처리한 날을 적는다 */
+const REQUEST_COLUMNS = COLUMNS.map((column) =>
+  column.key === "status"
+    ? {
+        ...column,
+        render: (row: ProductInquiryListItem) => (
+          <span className={text}>
+            {row.deleteProcessedAt ? (
+              `${row.deleteRequestResult === "REJECTED" ? "반려" : "삭제"} · ${formatEventTime(row.deleteProcessedAt).slice(0, -6)}`
+            ) : (
+              <RowStatus row={row} />
+            )}
+          </span>
+        ),
+      }
+    : column
+);
 
 function RowStatus({ row }: { row: ProductInquiryListItem }) {
   const formatDue = useFormatDue();
@@ -128,7 +146,10 @@ export default function ProductInquiryPage() {
   const isFilterShown = !isSearching && tab === "";
 
   const list = useProductInquiryRows({
-    view: tab || answerFilter || "ALL",
+    view:
+      tab === "DELETE_REQUESTED" && !isSearching
+        ? "DELETE_REQUEST_ALL"
+        : tab || answerFilter || "ALL",
     type: isFilterShown && type ? type : null,
     keyword,
     userId,
@@ -189,7 +210,7 @@ export default function ProductInquiryPage() {
         <PanelSearch
           key={keyword}
           keyword={keyword}
-          placeholder="상품 · 브랜드 · 질문"
+          placeholder="상품 · 브랜드 · 소비자 이름 · 질문"
           ariaLabel="상품 문의 검색"
           onSearch={handleSearch}
         />
@@ -223,7 +244,7 @@ export default function ProductInquiryPage() {
                 {
                   value: "DELETE_REQUESTED",
                   label: "삭제 요청",
-                  count: counts?.deleteRequested,
+                  count: counts?.deleteRequestAll,
                 },
                 { value: "DELETED", label: "삭제됨", count: counts?.deleted },
               ]}
@@ -255,7 +276,11 @@ export default function ProductInquiryPage() {
             </PanelToolbar>
           )}
           <PanelTable
-            columns={COLUMNS}
+            columns={
+              tab === "DELETE_REQUESTED" && !isSearching
+                ? REQUEST_COLUMNS
+                : COLUMNS
+            }
             rows={list.isLoading ? [] : rows}
             rowKey={(row) => row.inquiryId}
             selectedKey={selectedId}

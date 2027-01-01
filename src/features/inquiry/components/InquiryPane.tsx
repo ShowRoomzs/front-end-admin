@@ -8,7 +8,6 @@ import { QuoteBox } from "@/common/components/Panel/StatusBlocks";
 import {
   PANEL_BTN,
   PANEL_BTN_PRIMARY,
-  TEXT_OVER,
 } from "@/common/components/Panel/panelStyle";
 import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { useDraftText } from "@/common/hooks/useDraftText";
@@ -40,12 +39,14 @@ import { Link } from "react-router-dom";
 /** 시안 06 가운데 — 문의와 답변 칸. 문의가 바뀌면 `key`로 새로 그린다 */
 export default function InquiryPane(props: {
   inquiry: InquiryDetail;
-  /** 답변했거나 이미 답변된 문의 — 다음 문의를 연다 */
+  /** 답변한 문의 — 다음 문의를 연다 */
   onAnswered: (inquiryId: number) => void;
+  /** 다른 운영자가 먼저 답변한 문의 */
+  onAlreadyAnswered: (inquiryId: number) => void;
   /** 소비자가 지운 문의 — 목록에서 뺀다 */
   onGone: (inquiryId: number) => void;
 }) {
-  const { inquiry, onAnswered, onGone } = props;
+  const { inquiry, onAnswered, onAlreadyAnswered, onGone } = props;
   const { inquiryId } = inquiry;
   const queryClient = useQueryClient();
   const holidays = useBusinessHolidays();
@@ -73,6 +74,7 @@ export default function InquiryPane(props: {
     draft.clear();
     void queryClient.invalidateQueries({ queryKey: [INQUIRIES_QUERY_KEY] });
     toast.info(`${operatorName ?? "다른"} 운영자가 먼저 답변했습니다.`);
+    onAlreadyAnswered(inquiryId);
   };
 
   /** 읽은 뒤에 소비자가 고쳤다 — 고친 글을 읽고 다시 누르게 한다 */
@@ -142,7 +144,11 @@ export default function InquiryPane(props: {
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-5">
         {inquiry.thread.map((message, index) => (
-          <ThreadMessage key={index} message={message} />
+          <ThreadMessage
+            key={index}
+            message={message}
+            editedAt={index === 0 ? inquiry.contentModifiedAt : null}
+          />
         ))}
         {brandCheck && <BrandCheckBox check={brandCheck} />}
       </div>
@@ -162,7 +168,10 @@ export default function InquiryPane(props: {
         ) : (
           <div className="shrink-0 border-t border-sz-n-200 px-6 py-4">
             {isEdited && (
-              <p role="status" className={`${TEXT_OVER} mb-2 text-[13px]`}>
+              <p
+                role="status"
+                className="mb-2.5 text-[13px] font-semibold leading-5 text-sz-warning-text"
+              >
                 소비자가 문의를 고쳤습니다. 다시 읽고 답변하세요
               </p>
             )}
@@ -224,7 +233,7 @@ export default function InquiryPane(props: {
           onConfirm={handleRegister}
         >
           <QuoteBox>{draft.text.trim()}</QuoteBox>
-          <p className="mt-3 text-[13px] leading-5 text-sz-n-900">
+          <p className="mt-1.5 break-keep text-[12px] leading-[18px] text-sz-n-600">
             소비자에게 바로 보냅니다. 보낸 뒤에는 고치거나 지울 수 없습니다.
           </p>
           {inquiry.sanctionAppeal && (
@@ -248,7 +257,6 @@ function InquiryHeader(props: {
   due: ReturnType<typeof getAnswerDue> | null;
 }) {
   const { inquiry, due } = props;
-  const isClaimDispute = inquiry.claimId !== null;
   return (
     <div className="flex min-h-[77px] shrink-0 items-center justify-between gap-3 border-b border-sz-n-200 px-6 py-4">
       <div className="min-w-0">
@@ -258,7 +266,7 @@ function InquiryHeader(props: {
         <p className="text-[12px] leading-5 tabular-nums text-sz-n-600">
           {inquiry.inquiryNumber} ·{" "}
           {inquiry.sanctionAppeal ? "이용 정지" : inquiry.typeName}
-          {due && !isClaimDispute && (
+          {due && (
             <>
               {" · "}
               {due.tone === "over" ? (
@@ -289,8 +297,18 @@ function InquiryHeader(props: {
 const MESSAGE_TEXT =
   "whitespace-pre-line break-keep text-[14px] leading-[23px] text-sz-n-900 [overflow-wrap:anywhere]";
 
-function ThreadMessage(props: { message: InquiryThreadMessage }) {
-  const { message } = props;
+/** 같은 날 고쳤으면 시각만 — 「09.17 13:30 · 15:24 고침」 */
+function getEditedText(sentAt: string, editedAt: string) {
+  const [sent, edited] = [formatEventTime(sentAt), formatEventTime(editedAt)];
+  const isSameDay = sent.slice(0, -6) === edited.slice(0, -6);
+  return `${isSameDay ? edited.slice(-5) : edited} 고침`;
+}
+
+function ThreadMessage(props: {
+  message: InquiryThreadMessage;
+  editedAt: string | null;
+}) {
+  const { message, editedAt } = props;
   const isAnswer = message.role === "OPERATOR";
   return (
     <section
@@ -304,6 +322,7 @@ function ThreadMessage(props: { message: InquiryThreadMessage }) {
           {[
             formatEventTime(message.sentAt),
             isAnswer ? message.authorName : null,
+            editedAt && getEditedText(message.sentAt, editedAt),
           ]
             .filter(Boolean)
             .join(" · ")}

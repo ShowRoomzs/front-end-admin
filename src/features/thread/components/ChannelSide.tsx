@@ -1,7 +1,5 @@
-import { DueLabel } from "@/common/components/Panel/DueText";
 import { KvList, KvRow } from "@/common/components/Panel/PanelSide";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
-import { useFormatDue } from "@/common/hooks/useDue";
 import { formatDateOnly } from "@/common/utils/formatDate";
 import {
   SideBody,
@@ -9,6 +7,7 @@ import {
   SideTitle,
   SideWork,
 } from "@/features/thread/components/SideBlocks";
+import { WorkNote } from "@/features/thread/components/WorkNote";
 import {
   CHANGE_REQUEST_PATH,
   CONTRACT_DETAIL_PATH,
@@ -23,7 +22,6 @@ import type {
 } from "@/features/thread/types";
 import { formatKstMonthDay } from "@/features/thread/utils/format";
 import { memberDetailPath } from "@/features/thread/utils/memberLink";
-import { Fragment } from "react";
 
 /** 오른쪽 칸 — 누구인지와 지금 진행 중인 일 */
 export default function ChannelSide(props: { info: ChannelInfo }) {
@@ -80,41 +78,6 @@ const WORK_GROUPS: Array<{
   { key: "groupBuys", title: "공구", path: GROUP_BUY_DETAIL_PATH },
   { key: "settlements", title: "정산", path: SETTLEMENT_DETAIL_PATH },
 ];
-
-/** 운영자가 할 일이 아닌 단계 — 기한이 가까워도 노랑을 넣지 않는다 */
-const MEMBER_STAGES: ReadonlyArray<string> = [
-  "SIGNING",
-  "SELLING",
-  "POST_HIDDEN",
-];
-
-/** 「소연 쇼룸 · 판매 중 · 08.19까지」 */
-function WorkNote({ item }: { item: OngoingItem }) {
-  const formatDue = useFormatDue();
-  const { counterpart, stage, stageLabel, dueAt, payDate, note } = item;
-  const label = stageLabel ?? (stage === "WITHDRAWAL" ? "승인 대기" : null);
-  const due = dueAt && !note ? formatDue(dueAt) : null;
-  const isQuiet = due?.tone === "near" && MEMBER_STAGES.includes(stage);
-  // 중단 예정과 지급 예정은 기한이 아니라 그 일이 일어나는 날이다
-  const date =
-    due && stage === "SUSPENSION_SCHEDULED"
-      ? due.date
-      : !due && payDate && formatKstMonthDay(payDate);
-  return [
-    counterpart,
-    label,
-    note ||
-      date ||
-      (due && <DueLabel due={isQuiet ? { ...due, tone: "normal" } : due} />),
-  ]
-    .filter(Boolean)
-    .map((part, index) => (
-      <Fragment key={index}>
-        {index > 0 && " · "}
-        {part}
-      </Fragment>
-    ));
-}
 
 /** 진행 중인 일 — 요청 · 계약 · 공구 · 정산 */
 function Works({ info }: { info: ChannelInfo }) {

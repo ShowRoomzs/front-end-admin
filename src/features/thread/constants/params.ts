@@ -1,4 +1,7 @@
-import type { MessageTargetType } from "@/features/thread/types";
+import type {
+  MessageTargetType,
+  ThreadViewReason,
+} from "@/features/thread/types";
 
 /** 이 화면의 경로 — 운영팀 채널(시안 20a). 다른 화면은 `?threadId=`만 붙여 들어온다 */
 export const THREAD_PAGE_PATH = "/monitoring/threads";
@@ -52,20 +55,29 @@ export const TITLE_MAX_LENGTH = 100;
 export const QUICK_REPLY_MAX_LENGTH = 1000;
 
 /** 이슈에서 두 사람의 스레드를 열 때의 사유(AJ-48) */
-export const ISSUE_READ_REASONS = [
-  "금액 사실 확인",
-  "문의 응대",
-  "부정 거래 조사",
-  "수사기관 협조",
+export const ISSUE_READ_REASONS: Array<ThreadViewReason> = [
+  "AMOUNT_CHECK",
+  "INQUIRY_SUPPORT",
+  "FRAUD_INVESTIGATION",
+  "AUTHORITY_COOPERATION",
 ];
 /** 「스레드」에서 찾아 열 때의 사유(AJ-56) */
-export const THREAD_READ_REASONS = [
-  "계약 해지 · 공구 중단 확인",
-  "원고료(고정 지급) 확인",
-  "정지 이의 신청 확인",
-  "부정 거래 조사",
-  "수사기관 협조",
+export const THREAD_READ_REASONS: Array<ThreadViewReason> = [
+  "TERMINATION_CHECK",
+  "FIXED_FEE_CHECK",
+  "SANCTION_APPEAL_CHECK",
+  "FRAUD_INVESTIGATION",
+  "AUTHORITY_COOPERATION",
 ];
+export const READ_REASON_LABEL: Record<ThreadViewReason, string> = {
+  AMOUNT_CHECK: "금액 사실 확인",
+  INQUIRY_SUPPORT: "문의 응대",
+  TERMINATION_CHECK: "계약 해지 · 공구 중단 확인",
+  FIXED_FEE_CHECK: "원고료(고정 지급) 확인",
+  SANCTION_APPEAL_CHECK: "정지 이의 신청 확인",
+  FRAUD_INVESTIGATION: "부정 거래 조사",
+  AUTHORITY_COOPERATION: "수사기관 협조",
+};
 
 /** 목록 · 메시지 페이지 크기 */
 export const CHANNEL_PAGE_SIZE = 30;

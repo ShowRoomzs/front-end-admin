@@ -34,7 +34,8 @@ export type InquiryFilter = Omit<InquiryListParams, "page" | "size">;
  * 나머지는 최신순으로 20건씩 잇는다.
  */
 export function useInquiryRows(filter: InquiryFilter, enabled = true) {
-  const isWaiting = filter.status === "WAITING";
+  const isWaiting =
+    filter.status === "TO_ANSWER" || filter.status === "WAITING";
 
   const query = useInfiniteQuery({
     queryKey: [INQUIRIES_QUERY_KEY, filter],
@@ -90,6 +91,14 @@ export function useInquiryRows(filter: InquiryFilter, enabled = true) {
   };
 }
 
+/** 탭의 「답변할 문의」 수 — 목록 응답의 건수에는 반려 이의가 섞여 있다 */
+export function useToAnswerCount() {
+  return useQuery({
+    queryKey: [INQUIRIES_QUERY_KEY, "to-answer"],
+    queryFn: inquiryService.getToAnswerCount,
+  });
+}
+
 export function useInquiryDetail(inquiryId: number | null) {
   return useQuery({
     queryKey: [INQUIRY_DETAIL_QUERY_KEY, inquiryId],
@@ -120,7 +129,8 @@ export function useRegisterAnswer() {
       void queryClient.invalidateQueries({
         queryKey: [INQUIRY_DETAIL_QUERY_KEY, inquiryId],
       });
-      return queryClient.invalidateQueries({ queryKey: [INQUIRIES_QUERY_KEY] });
+      // 기다리지 않는다 — 목록에서 빠지면 답변 칸이 사라져 「답변을 등록했습니다.」가 안 뜬다
+      void queryClient.invalidateQueries({ queryKey: [INQUIRIES_QUERY_KEY] });
     },
   });
 }

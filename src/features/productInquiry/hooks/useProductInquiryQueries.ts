@@ -50,7 +50,10 @@ async function loadAll(
 /** 표의 줄 — 처리할 삭제 요청(기한 빠른 순)이 맨 위, 그다음 등록일 최신순(20건씩) */
 export function useProductInquiryRows(filter: Filter) {
   const { view, ...rest } = filter;
-  const hasPending = view === "ALL" || view === "DELETE_REQUESTED";
+  const hasPending =
+    view === "ALL" ||
+    view === "DELETE_REQUESTED" ||
+    view === "DELETE_REQUEST_ALL";
 
   const pendingQuery = useQuery({
     queryKey: [PRODUCT_INQUIRIES_QUERY_KEY, "pending", rest],
