@@ -91,7 +91,11 @@ export function useGetThreadMessages(threadId: number | null) {
     return [...newestFirst].reverse();
   }, [query.data]);
 
-  return { ...query, messages };
+  return {
+    ...query,
+    messages,
+    lastReadId: query.data?.pages[0]?.counterpartLastReadMessageId ?? null,
+  };
 }
 
 /** 이슈 목록 줄마다 필요한 상세 — 상세를 열 때와 같은 캐시를 쓴다 */

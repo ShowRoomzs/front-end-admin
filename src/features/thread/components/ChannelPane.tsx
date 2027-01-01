@@ -1,21 +1,16 @@
 import { PanelEmpty } from "@/common/components/Panel/PanelTable";
 import { PANEL_BTN } from "@/common/components/Panel/panelStyle";
-import { DEV_MOCK_ENABLED } from "@/common/utils/devMock";
 import ChannelMessages from "@/features/thread/components/ChannelMessages";
 import Composer from "@/features/thread/components/Composer";
 import { PaneHead } from "@/features/thread/components/SideBlocks";
 import { MessageScroll } from "@/features/thread/components/MessageScroll";
 import { TAB_ROLE_LABEL } from "@/features/thread/constants/params";
-import {
-  useChannelExtras,
-  useMockAction,
-} from "@/features/thread/hooks/useChannelExtras";
+import { useConfirmChannel } from "@/features/thread/hooks/useConfirmChannel";
 import { useMarkThreadRead } from "@/features/thread/hooks/useMarkThreadRead";
 import type { useOutgoingMessages } from "@/features/thread/hooks/useOutgoingMessages";
 import { useRefreshInfoOnNewCard } from "@/features/thread/hooks/useRefreshInfoOnNewCard";
 import { useResendNotice } from "@/features/thread/hooks/useResendNotice";
 import { useGetThreadMessages } from "@/features/thread/hooks/useThreadQueries";
-import { channelMock } from "@/features/thread/services/channelMock";
 import type { ChannelInfo, ReplyTarget } from "@/features/thread/types";
 import { memberDetailPath } from "@/features/thread/utils/memberLink";
 import { useMemo } from "react";
@@ -41,9 +36,8 @@ export default function ChannelPane(props: {
   const role = info.tab === "BRAND" ? "BRAND" : "INFLUENCER";
   const query = useGetThreadMessages(threadId);
   const { messages } = query;
-  const extras = useChannelExtras();
   const resend = useResendNotice(threadId);
-  const confirm = useMockAction<void>();
+  const confirm = useConfirmChannel(threadId);
 
   const latestIncomingId = useMemo(
     () =>
@@ -54,14 +48,10 @@ export default function ChannelPane(props: {
   useMarkThreadRead(isPicked ? threadId : null, latestIncomingId);
   useRefreshInfoOnNewCard(threadId, messages);
 
-  // 마지막 글이 상대가 쓴 글일 때만 답할 것이 있다. 안내 카드는 세지 않는다(AJ-50)
   const last = messages.at(-1);
-  const isWaiting =
-    info.writable &&
-    last?.messageType === "TEXT" &&
-    last.senderType !== "ADMIN";
-  const isConfirmed =
-    last !== undefined && extras?.confirmed[threadId] === last.createdAt;
+  const isConfirmed = info.awaiting?.confirmed ?? false;
+  // 재발송 요청은 [재발송 알림 보내기]로만 끝낸다
+  const isResendOnly = last?.card?.action?.state === "PENDING";
 
   const handleSend = (content: string) => {
     outbox.send(content, compose.files, compose.reply);
@@ -72,23 +62,16 @@ export default function ChannelPane(props: {
   return (
     <>
       <PaneHead title={info.name} note={TAB_ROLE_LABEL[role]}>
-        {isWaiting && (
+        {last && !isResendOnly && (isConfirmed || info.awaiting?.awaiting) && (
           <button
             type="button"
             className={PANEL_BTN}
-            disabled={!DEV_MOCK_ENABLED || confirm.isPending}
-            title={DEV_MOCK_ENABLED ? undefined : "준비 중"}
+            disabled={confirm.isPending}
             onClick={() =>
-              confirm.mutate(() =>
-                channelMock.setConfirmed(
-                  threadId,
-                  isConfirmed ? null : last.createdAt
-                )
-              )
+              confirm.mutate({ isConfirmed, lastMessageId: last.messageId })
             }
           >
             {isConfirmed ? "확인 취소" : "확인 완료"}
-            {!DEV_MOCK_ENABLED && " · 준비 중"}
           </button>
         )}
       </PaneHead>
@@ -123,7 +106,7 @@ export default function ChannelPane(props: {
             outgoing={outbox.outgoing}
             role={role}
             memberPath={memberDetailPath(info)}
-            extras={extras}
+            lastReadId={query.lastReadId}
             reply={compose.reply}
             onReply={
               info.writable ? (reply) => onComposeChange({ reply }) : null

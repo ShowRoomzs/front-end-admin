@@ -3,6 +3,7 @@ import type { PageResponse } from "@/common/types/page";
 import type {
   AttachmentDownloadResponse,
   AttachmentSummary,
+  AwaitingState,
   ChannelInfo,
   ChannelListItem,
   ChannelListQuery,
@@ -73,6 +74,22 @@ export const adminThreadService = {
       // 실패해도 운영자가 할 일이 없다 — 다음 진입에서 다시 시도된다
       suppressErrorToast: true,
     });
+  },
+
+  /** [확인 완료] — 본 데까지 「답할 것」에서 뺀다. 남은 요청도 함께 완료된다 */
+  confirm: async (threadId: number, lastMessageId: number) => {
+    const { data } = await apiInstance.post<AwaitingState>(
+      `/admin/threads/${threadId}/confirm`,
+      { lastMessageId }
+    );
+    return data;
+  },
+
+  cancelConfirm: async (threadId: number) => {
+    const { data } = await apiInstance.post<AwaitingState>(
+      `/admin/threads/${threadId}/confirm/cancel`
+    );
+    return data;
   },
 
   createPresignedUpload: async (threadId: number, request: PresignRequest) => {

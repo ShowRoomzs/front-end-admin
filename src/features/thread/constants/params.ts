@@ -1,3 +1,5 @@
+import type { MessageTargetType } from "@/features/thread/types";
+
 /** 이 화면의 경로 — 운영팀 채널(시안 20a). 다른 화면은 `?threadId=`만 붙여 들어온다 */
 export const THREAD_PAGE_PATH = "/monitoring/threads";
 
@@ -11,6 +13,19 @@ export const GROUP_BUY_DETAIL_PATH = "/group-buy";
 export const SETTLEMENT_DETAIL_PATH = "/settlement/group-buy";
 export const BRAND_MEMBER_DETAIL_PATH = "/market/list";
 export const INFLUENCER_MEMBER_DETAIL_PATH = "/showroom/list";
+
+/** 요청 카드에서 그 대상의 상세로 가는 링크 */
+export const REQUEST_TARGET_LINK: Record<
+  MessageTargetType,
+  { path: string; label: string }
+> = {
+  PRODUCT: { path: "/product/list", label: "상품 상세" },
+  PRODUCT_INQUIRY: { path: "/support/product-inquiry", label: "상품 문의" },
+  CONTRACT: { path: CONTRACT_DETAIL_PATH, label: "계약 상세" },
+  GROUP_BUY: { path: GROUP_BUY_DETAIL_PATH, label: "공구 상세" },
+  POST: { path: "/monitoring/posts", label: "게시물" },
+  CLAIM: { path: "/order/claim", label: "반품·교환 상세" },
+};
 
 /** 이슈·스레드(시안 20b) */
 export const ISSUE_PAGE_PATH = "/monitoring/issues";
