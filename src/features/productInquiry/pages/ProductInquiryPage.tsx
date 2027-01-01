@@ -56,6 +56,7 @@ const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
     key: "product",
     header: "상품",
     width: 126,
+    narrowWidth: 86,
     render: (row) => (
       <span title={row.productName} className={text}>
         {row.productName}
@@ -66,6 +67,7 @@ const COLUMNS: Array<PanelColumn<ProductInquiryListItem>> = [
     key: "brand",
     header: "브랜드",
     width: 116,
+    narrowWidth: 82,
     render: (row) => (
       <span title={row.brandName} className={text}>
         {row.brandName}
@@ -103,8 +105,9 @@ function RowStatus({ row }: { row: ProductInquiryListItem }) {
   const dueAt = isRequest ? row.dueAt : row.answerDueAt;
   if (!dueAt) return label;
   const due = formatDue(dueAt, "business");
-  // 답변은 브랜드의 일이라 늦었을 때만 색을 넣는다
-  const tone = !isRequest && due.tone === "near" ? "normal" : due.tone;
+  // 삭제 요청은 운영자의 일이라 늘 노랑, 답변은 브랜드의 일이라 늦었을 때만 색을 넣는다
+  const notOverTone = isRequest ? "near" : "normal";
+  const tone = due.tone === "over" ? "over" : notOverTone;
   return <DueLabel due={{ ...due, tone, text: `${label} · ${due.text}` }} />;
 }
 

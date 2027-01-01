@@ -1,10 +1,11 @@
+import { useFormatDue } from "@/common/hooks/useDue";
 import { issueSearchPath } from "@/features/memberShared/constants/params";
 import {
   StatPane,
   StatTabs,
   type StatTab,
 } from "@/common/components/Panel/DetailBlocks";
-import { DueText } from "@/common/components/Panel/DueText";
+import { DueLabel } from "@/common/components/Panel/DueText";
 import {
   INFLUENCER_DETAIL_PATH,
   SETTLEMENT_PATH,
@@ -69,6 +70,19 @@ const CREATOR_COLUMNS: Array<StatColumn<AdminBrandConnectedCreator>> = [
   },
 ];
 
+/** 「08.19까지 검토」 「08.15까지 서명」 — 지났으면 「2일 지남」만 */
+function ContractDue({ row }: { row: AdminBrandPreContract }) {
+  const formatDue = useFormatDue();
+  if (!row.dueAt) return <>—</>;
+  const due = formatDue(row.dueAt);
+  if (due.tone === "over") return <DueLabel due={due} />;
+  return (
+    <>
+      <DueLabel due={due} /> {row.status === "SIGNING" ? "서명" : "검토"}
+    </>
+  );
+}
+
 const CONTRACT_COLUMNS: Array<StatColumn<AdminBrandPreContract>> = [
   {
     key: "title",
@@ -95,7 +109,7 @@ const CONTRACT_COLUMNS: Array<StatColumn<AdminBrandPreContract>> = [
       row.status === "REVIEW_REJECTED" ? (
         "브랜드가 고치는 중"
       ) : (
-        <DueText dueAt={row.dueAt} />
+        <ContractDue row={row} />
       ),
   },
 ];
