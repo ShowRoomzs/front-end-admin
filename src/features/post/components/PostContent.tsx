@@ -1,5 +1,6 @@
 import { PhotoDialog } from "@/common/components/Dialog/PhotoDialog";
 import { FOCUS_RING } from "@/common/components/Panel/panelStyle";
+import { formatEventTime } from "@/common/utils/dueText";
 import type { AdminPostDetail } from "@/features/post/types";
 import { formatPostedAt } from "@/features/post/utils/postText";
 import { useEffect, useState } from "react";
@@ -73,6 +74,12 @@ export default function PostContent(props: { post: AdminPostDetail }) {
             </li>
           ))}
         </ul>
+      )}
+      {groupBuy?.startAt && groupBuy.endAt && (
+        <p className="mt-3 text-[12px] leading-[18px] tabular-nums text-sz-n-600">
+          {formatEventTime(groupBuy.startAt)} ~{" "}
+          {formatEventTime(groupBuy.endAt)}
+        </p>
       )}
     </div>
   );

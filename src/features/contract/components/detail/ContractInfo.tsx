@@ -5,6 +5,8 @@ import {
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
 import { PanelLink } from "@/common/components/Panel/StatusBlocks";
+import { useGetCategory } from "@/features/category/hooks/useGetCategory";
+import { findByPath } from "@/features/category/utils/category";
 import JumpRow from "@/features/contract/components/detail/JumpRow";
 import {
   BRAND_PATH,
@@ -35,7 +37,13 @@ interface JumpProps {
 /** 검토에서 먼저 볼 것 — 기준을 넘은 값과 브랜드가 직접 바꾼 고시 양식 */
 export function ReviewChecks(props: JumpProps) {
   const { detail, onJump } = props;
-  const checks = reviewChecks(detail);
+  const { categoryMap } = useGetCategory(
+    detail.productNotices.some((notice) => notice.noticeTypeOverridden)
+  );
+  const checks = reviewChecks(
+    detail,
+    (path) => findByPath(categoryMap, path)?.notice?.label
+  );
   return (
     <PanelSection title="확인할 것">
       {checks.length === 0 && (

@@ -55,6 +55,8 @@ function on(at: string | null, word: string) {
   return at ? `${md(at)} ${word}` : word;
 }
 
+const CONFIRMED_BY = { BRAND: "브랜드 확인", AUTO: "자동 확인" };
+
 /** 증빙 표의 「지금」 */
 export function documentStateText(
   doc: TaxDocument,
@@ -77,7 +79,11 @@ export function documentStateText(
       if (doc.submitOverdue) return `미제출${until(doc.dueDate)}`;
       if (doc.status === "SUBMITTED")
         return `${on(doc.submittedAt, "제출")} · 브랜드 확인 전`;
-      if (doc.status === "VERIFIED") return on(doc.verifiedAt, "확인");
+      if (doc.status === "VERIFIED")
+        return on(
+          doc.verifiedAt,
+          doc.confirmedBy ? CONFIRMED_BY[doc.confirmedBy] : "확인"
+        );
       if (doc.status === "REJECTED") return "브랜드가 반려 · 다시 제출 전";
       // 기한은 지급한 날부터 센다 — 없으면 아직 지급 전이다
       return doc.dueDate

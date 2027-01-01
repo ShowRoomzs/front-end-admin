@@ -227,7 +227,9 @@ export function ExpectedValues(props: {
   const { data: creator } = useGetInfluencerMemberDetail(
     detail.overview.creatorId
   );
-  const supplier = creator?.business.businessRegistrationNumber;
+  const supplier =
+    document.supplierRegistrationNumber ??
+    creator?.business.businessRegistrationNumber;
   const recipient = document.recipient?.registrationNumber;
   const confirmedAt = detail.rail.confirmedAt;
   const missing = <span className="text-sz-n-600">등록된 값 없음</span>;

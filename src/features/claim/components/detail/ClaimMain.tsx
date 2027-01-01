@@ -405,7 +405,7 @@ export function ClaimMain(props: {
                   <KvRow label="처음 낸 사유">{row.reasonLabel}</KvRow>
                   <KvRow label="1:1 문의">
                     <PanelLink to={inquiryPath(dispute.inquiryId)}>
-                      문의 보기
+                      {dispute.inquiryNumber ?? "문의 보기"}
                     </PanelLink>
                     {dispute.answered && (
                       <Note>답변 {formatEventTime(dispute.answeredAt)}</Note>

@@ -179,7 +179,9 @@ export function OrderInquiries(props: { detail: AdminOrderDetail }) {
       {inquiries.map((row) => (
         <div key={row.inquiryId} className="mb-3 last:mb-0">
           <p className="mb-1 flex items-baseline gap-3 text-[13px] leading-6 text-sz-n-600">
-            <PanelLink to={inquiryPath(row.inquiryId)}>1:1 문의</PanelLink>
+            <PanelLink to={inquiryPath(row.inquiryId)}>
+              {row.inquiryNumber ?? "1:1 문의"}
+            </PanelLink>
             <span>{row.typeLabel}</span>
             <span>{row.answered ? "답변 완료" : "답변 대기"}</span>
             <span className="ml-auto text-[12px] tabular-nums">

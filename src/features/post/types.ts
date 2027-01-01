@@ -129,6 +129,9 @@ export interface GroupBuyPostRef {
 
 /** `AdminPostGroupBuyDetail` */
 export interface GroupBuyPostInfo extends GroupBuyPostRef {
+  /** 판매 기간 */
+  startAt?: string | null;
+  endAt?: string | null;
   orderCount: number;
   products: Array<{
     productId: number;

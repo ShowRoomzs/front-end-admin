@@ -22,6 +22,7 @@ import {
 } from "@/common/components/Panel/panelStyle";
 import { formatEventTime } from "@/common/utils/dueText";
 import { formatDateOnly, parseServerDateTime } from "@/common/utils/formatDate";
+import { useGetCategory } from "@/features/category/hooks/useGetCategory";
 import ImageModal from "@/features/product/components/ImageModal";
 import ProductDescription from "@/features/product/components/ProductDescription";
 import ProductThumb from "@/features/product/components/ProductThumb";
@@ -328,6 +329,9 @@ export default function ProductSummary(props: ProductSummaryProps) {
     onRelist,
   } = props;
   const [viewer, setViewer] = useState<Viewer | null>(null);
+  const { categoryMap } = useGetCategory(!!detail?.noticeTypeOverridden);
+  const defaultNotice =
+    detail && categoryMap?.byId.get(detail.categoryId)?.notice;
 
   if (!detail) {
     return (
@@ -457,7 +461,9 @@ export default function ProductSummary(props: ProductSummaryProps) {
         <PanelSection
           title="상품 정보 제공 고시"
           note={`${detail.noticeTypeLabel} 양식${
-            detail.noticeTypeOverridden ? " · 브랜드가 직접 고름" : ""
+            detail.noticeTypeOverridden
+              ? ` · 브랜드가 직접 고름${defaultNotice ? `(기본은 ${defaultNotice.label})` : ""}`
+              : ""
           }`}
         >
           <KvList labelWidth={116}>

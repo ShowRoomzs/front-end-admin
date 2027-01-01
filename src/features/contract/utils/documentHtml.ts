@@ -1,4 +1,7 @@
-import type { AdminContractDetail } from "@/features/contract/types";
+import type {
+  AdminContractDetail,
+  ContractItem,
+} from "@/features/contract/types";
 import {
   isDiscountOver,
   isFixedFeeOver,
@@ -52,6 +55,17 @@ export function findDocumentMark(
   return null;
 }
 
+/** 1개당 금액은 옵션마다 한 줄이고, 옵션이 없는 상품은 `_0` 한 줄이다 */
+function rewardKeys(item: ContractItem, index: number): Array<string> {
+  if (item.rewardRate !== null || !item.options?.length)
+    return isRewardOver(item)
+      ? [`리워드율${index}`, `개당리워드${index}_0`]
+      : [];
+  return item.options.flatMap((option, order) =>
+    isRewardOver(item, option) ? [`개당리워드${index}_${order}`] : []
+  );
+}
+
 /** 검토에서 한 번 더 볼 값 — 기준을 넘은 값의 변수 이름 */
 export function overDataKeys(detail: AdminContractDetail): Array<string> {
   return [
@@ -68,7 +82,7 @@ export function overDataKeys(detail: AdminContractDetail): Array<string> {
       : []),
     ...detail.items.flatMap((item, index) => [
       ...(isDiscountOver(item) ? [`공구가${index}`] : []),
-      ...(isRewardOver(item) ? [`리워드율${index}`] : []),
+      ...rewardKeys(item, index),
     ]),
   ];
 }

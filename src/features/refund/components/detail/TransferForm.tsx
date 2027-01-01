@@ -35,7 +35,7 @@ export function TransferForm(props: {
   onChange: (draft: TransferDraft) => void;
 }) {
   const { transfer, amount, consumerName, draft, onChange } = props;
-  const { suggestedAccount, linkedInquiryId } = transfer;
+  const { suggestedAccount, linkedInquiryId, linkedInquiryNumber } = transfer;
   const { data: banks = [] } = useBanks(true);
   const holder = draft.holderName.trim();
 
@@ -142,6 +142,7 @@ export function TransferForm(props: {
             <p className="mt-2 text-[12px]">
               <PanelLink to={inquiryPath(linkedInquiryId)}>
                 계좌를 받은 1:1 문의
+                {linkedInquiryNumber && ` ${linkedInquiryNumber}`}
               </PanelLink>
             </p>
           )}

@@ -123,6 +123,8 @@ export interface CreatorApplicationDetailInfo {
    * 참고용이다(신청을 막지 않는다). 반려 + 1년이 지난 반려는 해시가 지워져 나오지 않는다.
    */
   previousRejections?: Array<PreviousRejection> | null;
+  /** 제안 링크로 신청했으면 그 브랜드들, 직접 신청이면 빈 배열 */
+  invitingBrands?: Array<{ marketId: number; brandName: string | null }>;
   verificationMethod: string | null;
   verificationMethodLabel: string | null;
   /** 소비자 계정의 마지막 본인인증 시각. 인증 없이 가입했거나 파기 뒤면 null */

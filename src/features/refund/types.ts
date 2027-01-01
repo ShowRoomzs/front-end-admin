@@ -200,6 +200,10 @@ export interface RefundItem {
   rejection: RefundRejection | null;
   /** 묶음 조회에서만 채워진다 */
   lastMemo: RecordMemo | null;
+  /** 지연배상금 — 기한 안이면 0 */
+  delayCompensation?: number;
+  /** 계좌 등록을 다시 알리는 날(yyyy-MM-dd) — 더 보낼 알림이 없으면 null */
+  nextNoticeDate?: string | null;
 }
 
 /** `AdminRefundRejection` */
@@ -420,6 +424,8 @@ export interface RefundDetail {
   /** 지연배상금 — 기한 안이면 0. 끝난 환불은 완료일까지 센 값 */
   delayCompensation: number;
   rejection: RefundRejection | null;
+  /** 계좌 등록을 다시 알리는 날(yyyy-MM-dd) — 더 보낼 알림이 없으면 null */
+  nextNoticeDate?: string | null;
 }
 
 /** `AdminRefundFreightAdjustment` — M1 운임 정산 요약(브랜드 정산 「± 운임 정산」과 같은 행) */
@@ -462,6 +468,7 @@ export interface RefundTransfer {
   suggestedAccount: RefundTransferAccount | null;
   /** 이 환급 건으로 소비자가 쓴 1:1 문의(「환불 계좌 안내」) 최신 1건 */
   linkedInquiryId: number | null;
+  linkedInquiryNumber?: string | null;
   transferred: RefundTransferRecord | null;
   /** 예금주가 주문한 소비자의 실명과 같은가 — 계좌나 실명이 없으면 null */
   holderMatchesBuyer: boolean | null;

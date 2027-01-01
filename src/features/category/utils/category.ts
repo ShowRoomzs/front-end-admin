@@ -1,4 +1,5 @@
 import { DEFAULT_CATEGORY_NAME } from "@/features/category/constants/categoryName";
+import type { CategoryMap } from "@/features/category/hooks/useGetCategory";
 import type { Category } from "@/features/category/services/categoryService";
 
 function countCategoriesWithNewPrefix(
@@ -44,6 +45,20 @@ export function getNewCategoryName(
     parentId
   );
   return `${prefixText} ${suffixNum}`;
+}
+
+/** 대 › 중 › 소 이름으로 카테고리를 찾는다 */
+export function findByPath(
+  categoryMap: CategoryMap | null,
+  path: Array<string>
+): Category | undefined {
+  let siblings = categoryMap?.mainCategories;
+  let found: Category | undefined;
+  for (const name of path) {
+    found = siblings?.find((category) => category.name === name);
+    siblings = found && categoryMap?.byParentId.get(found.categoryId);
+  }
+  return found;
 }
 
 export function getCategoryOrder(

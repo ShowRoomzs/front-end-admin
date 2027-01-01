@@ -150,7 +150,11 @@ function isStartFar(detail: AdminContractDetail) {
   );
 }
 
-export function reviewChecks(detail: AdminContractDetail): Array<ReviewCheck> {
+export function reviewChecks(
+  detail: AdminContractDetail,
+  /** 카테고리의 기본 고시 양식 */
+  defaultNoticeOf: (path: Array<string>) => string | undefined
+): Array<ReviewCheck> {
   const checks: Array<ReviewCheck> = [];
   detail.items.forEach((item) => {
     const name = item.productName ?? "상품";
@@ -209,12 +213,13 @@ export function reviewChecks(detail: AdminContractDetail): Array<ReviewCheck> {
   }
   detail.productNotices.forEach((notice) => {
     if (notice.noticeTypeOverridden) {
+      const defaultNotice = defaultNoticeOf(notice.categoryPath);
       checks.push({
         key: `notice-${notice.productId}`,
         label: "고시 양식",
         name: notice.productName,
         value: notice.noticeTypeLabel,
-        reason: "브랜드가 직접 고름",
+        reason: `브랜드가 직접 고름${defaultNotice ? `. 기본은 ${defaultNotice}` : ""}`,
         productId: notice.productId,
       });
     }

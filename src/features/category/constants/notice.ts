@@ -1,0 +1,26 @@
+/** 고시 양식 22종 — 서버 `ProductNoticeType`. 바꿀 수 있는 양식은 이름 없이 온다 */
+export const NOTICE_LABEL = {
+  COSMETICS: "화장품",
+  CLOTHING: "의류",
+  SHOES: "구두/신발",
+  BAG: "가방",
+  FASHION_GOODS: "패션잡화",
+  AGRICULTURAL: "농수축산물",
+  PROCESSED_FOOD: "가공식품",
+  HEALTH_FOOD: "건강기능식품",
+  KITCHENWARE: "주방용품",
+  ETC_GOODS: "기타 재화",
+  HOUSEHOLD_CHEMICAL: "생활화학제품",
+  BIOCIDE: "살생물제품",
+  JEWELRY_WATCH: "귀금속/보석/시계류",
+  FURNITURE: "가구",
+  BEDDING: "침구류/커튼",
+  HOME_APPLIANCE: "가정용 전기제품",
+  SEASONAL_APPLIANCE: "계절가전",
+  SMALL_ELECTRONICS: "소형전자",
+  MEDICAL_DEVICE: "의료기기",
+  CHILD_PRODUCT: "어린이제품",
+  SPORTS_GOODS: "스포츠용품",
+  BOOK: "서적",
+};
+export type NoticeType = keyof typeof NOTICE_LABEL;
