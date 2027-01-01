@@ -180,11 +180,7 @@ export function DefectReturnDialog(props: {
           </option>
         ))}
       </DialogSelect>
-      <DialogLabel
-        htmlFor="defect-detail"
-        required
-        counter={`${text.length} / ${DETAIL_MAX}`}
-      >
+      <DialogLabel htmlFor="defect-detail" required>
         하자 내용
       </DialogLabel>
       <DialogTextarea

@@ -96,7 +96,7 @@ export function DialogSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
       {...props}
       style={MODAL_SELECT_CHEVRON_STYLE}
       className={cn(
-        "h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none hover:border-sz-n-400 focus:border-sz-accent-500",
+        "h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none hover:border-sz-n-400 focus:border-sz-accent-500 disabled:cursor-default disabled:bg-sz-n-50 disabled:text-sz-n-500",
         props.className
       )}
     />

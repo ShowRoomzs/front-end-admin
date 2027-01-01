@@ -1,4 +1,9 @@
-import { SHIPMENT_NOTE_MAX } from "@/features/order/constants/shipment";
+import {
+  type InvoiceLine,
+  SAME_LINE,
+  SHIPMENT_NOTE_MAX,
+  shipmentNotePlaceholder,
+} from "@/features/order/constants/shipment";
 import {
   DialogHint,
   DialogLabel,
@@ -43,6 +48,7 @@ import {
   useCancelGroup,
   useRegisterShipment,
 } from "@/features/order/hooks/useOrderMutations";
+import { useLoadOrderDetail } from "@/features/order/hooks/useOrderQueries";
 import { useOrderTasks } from "@/features/order/hooks/useOrderTasks";
 import type {
   CancelCommand,
@@ -53,11 +59,20 @@ import {
   getOrderErrorCode,
   getOrderErrorMessage,
 } from "@/features/order/utils/apiError";
-import { formatWon } from "@/features/order/utils/format";
+import { formatInvoice, formatWon } from "@/features/order/utils/format";
+import type { PastedInvoice } from "@/features/order/utils/pasteInvoices";
+import {
+  getShipItems,
+  hasManyItems,
+  matchInvoices,
+  onlyDigits,
+  type ShipItem,
+  toParcels,
+} from "@/features/order/utils/shipItems";
 import { isShipTask } from "@/features/order/utils/tasks";
 import { RecordMemoSection } from "@/features/recordMemo/components/RecordMemoSection";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 const PASTE_NOTE = "브랜드가 보낸 송장번호로 등록";
@@ -79,7 +94,11 @@ function invoiceError(error: unknown) {
 const HEAD =
   "sticky top-0 z-[1] h-9 whitespace-nowrap border-b border-sz-n-200 bg-sz-n-50 px-2.5 text-left text-[12px] font-medium text-sz-n-600 first:pl-5 last:pr-5";
 const CELL = "h-[52px] border-b border-sz-n-100 px-2.5 first:pl-5 last:pr-5";
+/** 한 주문의 둘째 상품 줄 — 위 줄과 붙어 보이게 선을 긋지 않는다 */
+const SPLIT_CELL = "h-[40px] border-b border-sz-n-100 px-2.5 pb-2 last:pr-5";
 const CHECKBOX = "block size-4 cursor-pointer accent-sz-accent-500";
+
+const itemLabel = (item: ShipItem) => `${item.name} · ${item.quantity}개`;
 
 /** 여러 건 함께 처리(시안 06a C) — 같은 공구 · 같은 기한의 늦은 주문에 송장을 한꺼번에 넣는다 */
 export default function OrderBulk() {
@@ -121,9 +140,14 @@ export default function OrderBulk() {
 
 function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
   const { title, tasks } = props;
-  const [carrier, setCarrier] = useState<DeliveryCarrier | "">("");
+  const [carrier, setCarrier] = useState<DeliveryCarrier | "">("CJ");
   const [numbers, setNumbers] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
+  /** 상품마다 송장을 적는 주문 — 아직 보내지 않은 상품 */
+  const [splits, setSplits] = useState<Record<number, Array<ShipItem>>>({});
+  const [lines, setLines] = useState<
+    Record<number, Record<number, InvoiceLine>>
+  >({});
   const [checked, setChecked] = useState<Array<number>>([]);
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<"paste" | "cancel" | null>(null);
@@ -131,13 +155,37 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
   const registerShipment = useRegisterShipment();
   const cancelGroup = useCancelGroup();
   const openNext = useNextOrderTask();
+  const loadDetail = useLoadOrderDetail();
 
-  const invoiceOf = (id: number) => (numbers[id] ?? "").replace(/\D/g, "");
+  const invoiceOf = (id: number) => onlyDigits(numbers[id] ?? "");
   const filled = tasks.map((task) => invoiceOf(task.deliveryGroupId));
+  /** 한 주문의 송장들 — 상품마다 나눴으면 여러 장일 수 있다 */
+  const parcelsOf = (id: number) =>
+    toParcels(
+      splits[id] ?? [],
+      { carrier, trackingNumber: numbers[id] ?? "" },
+      Object.fromEntries(
+        Object.entries(lines[id] ?? {}).map(([no, line]) => [
+          no,
+          { ...line, carrier },
+        ])
+      )
+    );
+  const allInvoices = tasks.flatMap((task) =>
+    parcelsOf(task.deliveryGroupId).map((parcel) => parcel.trackingNumber)
+  );
   const problemOf = (id: number) => {
-    const invoice = invoiceOf(id);
-    if (invoice && filled.filter((value) => value === invoice).length > 1) {
+    const invoices = parcelsOf(id).map((parcel) => parcel.trackingNumber);
+    if (
+      invoices.some(
+        (invoice) =>
+          invoice && allInvoices.filter((value) => value === invoice).length > 1
+      )
+    ) {
       return "같은 번호가 두 번 있음";
+    }
+    if (invoices.some(Boolean) && invoices.some((invoice) => !invoice)) {
+      return "번호가 빈 상품이 있음";
     }
     return errors[id];
   };
@@ -152,27 +200,118 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
         ? [...ids.filter((item) => item !== id), id]
         : ids.filter((item) => item !== id)
     );
-  const setNumber = (id: number, value: string) => {
-    setNumbers((all) => ({ ...all, [id]: value }));
+  const clearError = (id: number) =>
     setErrors((all) => {
       const rest = { ...all };
       delete rest[id];
       return rest;
     });
-    toggle(id, value.replace(/\D/g, "") !== "");
+  const setNumber = (id: number, value: string) => {
+    setNumbers((all) => ({ ...all, [id]: value }));
+    clearError(id);
+    toggle(id, onlyDigits(value) !== "");
+  };
+  const setLine = (id: number, itemNo: number, line: InvoiceLine) => {
+    setLines((all) => ({ ...all, [id]: { ...all[id], [itemNo]: line } }));
+    clearError(id);
   };
 
-  const handleFill = (invoices: Map<number, string>) => {
-    setNumbers((all) => ({ ...all, ...Object.fromEntries(invoices) }));
-    setErrors({});
-    setChecked([...invoices.keys()]);
-    if (!note.trim()) setNote(PASTE_NOTE);
+  /** 주문의 상품을 받아 줄을 나눈다 — 나눌 수 없으면 null */
+  const split = async (task: OrderTodo) => {
+    const id = task.deliveryGroupId;
+    try {
+      const detail = await loadDetail(task.orderId);
+      const group = detail.groups.find((row) => row.deliveryGroupId === id);
+      const items = group ? getShipItems(group) : [];
+      if (items.length < 2) {
+        setErrors((all) => ({ ...all, [id]: "나눌 수 없음 · 상세에서 처리" }));
+        return null;
+      }
+      setSplits((all) => ({ ...all, [id]: items }));
+      return items;
+    } catch {
+      // 공용 알림이 이유를 띄운다
+      return null;
+    }
+  };
+  const handleSplit = async (task: OrderTodo) => {
+    setIsBusy(true);
+    await split(task);
+    setIsBusy(false);
+  };
+
+  const handleFill = async (pasted: Map<number, Array<PastedInvoice>>) => {
     setOpen(null);
+    setErrors({});
+    setIsBusy(true);
+    const nextNumbers: Record<number, string> = {};
+    for (const task of tasks) {
+      const id = task.deliveryGroupId;
+      const rows = pasted.get(id);
+      if (!rows) continue;
+      const hasMany = new Set(rows.map((row) => row.invoice)).size > 1;
+      // 브랜드가 상품마다 다른 번호를 보냈을 때만 줄을 나눈다
+      const items =
+        hasMany && hasManyItems(task.itemSummary)
+          ? (splits[id] ?? (await split(task)))
+          : null;
+      if (!items) {
+        nextNumbers[id] = formatInvoice(rows[rows.length - 1].invoice);
+        setLines((all) => ({ ...all, [id]: {} }));
+        continue;
+      }
+      const [first, ...rest] = matchInvoices(items, rows);
+      nextNumbers[id] = formatInvoice(first);
+      setLines((all) => ({
+        ...all,
+        [id]: Object.fromEntries(
+          rest.map((trackingNumber, index) => [
+            items[index + 1].itemNo,
+            {
+              isSame: !trackingNumber,
+              carrier: "",
+              trackingNumber: formatInvoice(trackingNumber),
+            } satisfies InvoiceLine,
+          ])
+        ),
+      }));
+    }
+    setIsBusy(false);
+    setNumbers((all) => ({ ...all, ...nextNumbers }));
+    setChecked([...pasted.keys()]);
+    if (!note.trim()) setNote(PASTE_NOTE);
   };
 
   const finish = (doneIds: Array<number>) => {
     setChecked((ids) => ids.filter((id) => !doneIds.includes(id)));
     if (doneIds.length === tasks.length) openNext(doneIds[0]);
+  };
+
+  /** 송장이 여러 장인 주문이 중간에 실패하면 들어간 상품의 줄을 지운다 */
+  const keepUnsent = (id: number, sent: Array<number>) => {
+    const left = (splits[id] ?? []).filter(
+      (item) => !sent.includes(item.itemNo)
+    );
+    const invoices = left.map(
+      (item) =>
+        parcelsOf(id).find((parcel) => parcel.itemNos?.includes(item.itemNo))
+          ?.trackingNumber ?? ""
+    );
+    setSplits((all) => ({ ...all, [id]: left }));
+    setNumbers((all) => ({ ...all, [id]: invoices[0] }));
+    setLines((all) => ({
+      ...all,
+      [id]: Object.fromEntries(
+        left.slice(1).map((item, index) => [
+          item.itemNo,
+          {
+            isSame: false,
+            carrier: "",
+            trackingNumber: invoices[index + 1],
+          } satisfies InvoiceLine,
+        ])
+      ),
+    }));
   };
 
   const handleRegister = async () => {
@@ -183,15 +322,26 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
     // 같은 번호를 동시에 보내면 서버가 겹침을 못 가리므로 하나씩 보낸다
     for (const task of toRegister) {
       const id = task.deliveryGroupId;
+      const parcels = parcelsOf(id);
+      const sent: Array<number> = [];
       try {
-        await registerShipment.mutateAsync({
-          orderId: task.orderId,
-          deliveryGroupId: id,
-          body: { carrier, trackingNumber: invoiceOf(id), note: note.trim() },
-        });
+        for (const { trackingNumber, itemNos = [] } of parcels) {
+          await registerShipment.mutateAsync({
+            orderId: task.orderId,
+            deliveryGroupId: id,
+            body: {
+              carrier,
+              trackingNumber,
+              note: note.trim(),
+              itemNos: parcels.length > 1 ? itemNos : undefined,
+            },
+          });
+          sent.push(...itemNos);
+        }
         doneIds.push(id);
       } catch (error) {
         failed[id] = invoiceError(error);
+        if (sent.length > 0) keepUnsent(id, sent);
       }
     }
     setIsBusy(false);
@@ -287,14 +437,14 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
               </span>
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[690px] table-fixed border-separate border-spacing-0 text-[12px] tabular-nums text-sz-n-900">
+              <table className="w-full min-w-[590px] table-fixed border-separate border-spacing-0 text-[12px] tabular-nums text-sz-n-900">
                 <colgroup>
-                  <col style={{ width: 46 }} />
-                  <col style={{ width: 150 }} />
-                  <col style={{ width: 84 }} />
+                  <col style={{ width: 42 }} />
+                  <col style={{ width: 132 }} />
+                  <col style={{ width: 72 }} />
                   <col />
-                  <col style={{ width: 156 }} />
-                  <col style={{ width: 160 }} />
+                  <col style={{ width: 144 }} />
+                  <col style={{ width: 132 }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -331,65 +481,136 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
                   {tasks.map((task) => {
                     const id = task.deliveryGroupId;
                     const problem = problemOf(id);
+                    const items = splits[id] ?? [];
+                    const isSplit = items.length > 1;
+                    const cell = isSplit ? cn(CELL, "border-b-0") : CELL;
+                    const itemText =
+                      items.length > 0 ? itemLabel(items[0]) : task.itemSummary;
+                    let above = numbers[id] ?? "";
                     return (
-                      <tr key={id}>
-                        <td className={CELL}>
-                          <input
-                            type="checkbox"
-                            aria-label={`${task.orderNumber} 고르기`}
-                            className={CHECKBOX}
-                            disabled={isBusy}
-                            checked={checked.includes(id)}
-                            onChange={(event) =>
-                              toggle(id, event.target.checked)
-                            }
-                          />
-                        </td>
-                        <td className={cn(CELL, "truncate")}>
-                          <Link
-                            to={orderDetailPath(task.orderId)}
-                            title={task.orderNumber}
-                            className={cn(
-                              LINK_CLASS,
-                              "font-semibold !text-sz-n-900"
+                      <Fragment key={id}>
+                        <tr>
+                          <td className={cell}>
+                            <input
+                              type="checkbox"
+                              aria-label={`${task.orderNumber} 고르기`}
+                              className={CHECKBOX}
+                              disabled={isBusy}
+                              checked={checked.includes(id)}
+                              onChange={(event) =>
+                                toggle(id, event.target.checked)
+                              }
+                            />
+                          </td>
+                          <td className={cn(cell, "truncate")}>
+                            <Link
+                              to={orderDetailPath(task.orderId)}
+                              title={task.orderNumber}
+                              className={cn(
+                                LINK_CLASS,
+                                "font-semibold !text-sz-n-900"
+                              )}
+                            >
+                              {task.orderNumber}
+                            </Link>
+                          </td>
+                          <td className={cn(cell, "truncate")}>
+                            {task.recipientName}
+                          </td>
+                          <td className={cn(cell, "truncate")} title={itemText}>
+                            {itemText}
+                          </td>
+                          <td className={cell}>
+                            <input
+                              inputMode="numeric"
+                              autoComplete="off"
+                              aria-label={`${task.orderNumber} 송장번호`}
+                              aria-invalid={!!problem}
+                              placeholder="숫자만"
+                              className={MODAL_INPUT}
+                              disabled={isBusy}
+                              value={numbers[id] ?? ""}
+                              onChange={(event) =>
+                                setNumber(id, event.target.value)
+                              }
+                            />
+                          </td>
+                          <td className={cn(cell, "break-keep leading-4")}>
+                            {problem ? (
+                              <span className="text-sz-danger-text">
+                                {problem}
+                              </span>
+                            ) : (
+                              items.length === 0 &&
+                              hasManyItems(task.itemSummary) && (
+                                <button
+                                  type="button"
+                                  className={LINK_CLASS}
+                                  disabled={isBusy}
+                                  onClick={() => handleSplit(task)}
+                                >
+                                  상품마다 적기
+                                </button>
+                              )
                             )}
-                          >
-                            {task.orderNumber}
-                          </Link>
-                        </td>
-                        <td className={cn(CELL, "truncate")}>
-                          {task.recipientName}
-                        </td>
-                        <td
-                          className={cn(CELL, "truncate")}
-                          title={task.itemSummary}
-                        >
-                          {task.itemSummary}
-                        </td>
-                        <td className={CELL}>
-                          <input
-                            inputMode="numeric"
-                            autoComplete="off"
-                            aria-label={`${task.orderNumber} 송장번호`}
-                            aria-invalid={!!problem}
-                            placeholder="숫자만"
-                            className={MODAL_INPUT}
-                            disabled={isBusy}
-                            value={numbers[id] ?? ""}
-                            onChange={(event) =>
-                              setNumber(id, event.target.value)
-                            }
-                          />
-                        </td>
-                        <td
-                          className={cn(
-                            CELL,
-                            "break-keep leading-4 text-sz-danger-text"
-                          )}
-                        >
-                          {problem}
-                        </td>
-                      </tr>
+                          </td>
+                        </tr>
+                        {items.slice(1).map((item, index) => {
+                          const line = lines[id]?.[item.itemNo] ?? SAME_LINE;
+                          if (!line.isSame) above = line.trackingNumber;
+                          const itemCell = cn(
+                            SPLIT_CELL,
+                            index < items.length - 2 && "border-b-0"
+                          );
+                          return (
+                            <tr key={item.itemNo}>
+                              <td className={itemCell} />
+                              <td className={itemCell} />
+                              <td className={itemCell} />
+                              <td
+                                className={cn(itemCell, "truncate")}
+                                title={itemLabel(item)}
+                              >
+                                {itemLabel(item)}
+                              </td>
+                              <td className={itemCell}>
+                                <input
+                                  inputMode="numeric"
+                                  autoComplete="off"
+                                  aria-label={`${task.orderNumber} ${item.name} 송장번호`}
+                                  placeholder="숫자만"
+                                  className={MODAL_INPUT}
+                                  disabled={isBusy || line.isSame}
+                                  value={above}
+                                  onChange={(event) =>
+                                    setLine(id, item.itemNo, {
+                                      ...line,
+                                      trackingNumber: event.target.value,
+                                    })
+                                  }
+                                />
+                              </td>
+                              <td className={itemCell}>
+                                <label className="flex w-fit cursor-pointer items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    className={CHECKBOX}
+                                    disabled={isBusy}
+                                    checked={line.isSame}
+                                    onChange={(event) =>
+                                      setLine(id, item.itemNo, {
+                                        ...line,
+                                        isSame: event.target.checked,
+                                      })
+                                    }
+                                  />
+                                  위와 같은 송장
+                                </label>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </Fragment>
                     );
                   })}
                 </tbody>
@@ -416,7 +637,7 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
                     id="bulk-note"
                     value={note}
                     onChange={setNote}
-                    placeholder="예: 브랜드가 전화로 송장번호를 알려 줌"
+                    placeholder={shipmentNotePlaceholder()}
                     maxLength={SHIPMENT_NOTE_MAX}
                   />
                   <DialogHint>브랜드에 알림이 갑니다.</DialogHint>

@@ -1,4 +1,7 @@
-import { GroupLines } from "@/features/order/components/list/GroupLines";
+import {
+  FirstLine,
+  GroupLines,
+} from "@/features/order/components/list/GroupLines";
 import { ShipmentLines } from "@/features/order/components/list/ShipmentLines";
 import { DueText } from "@/common/components/Panel/DueText";
 import { TEXT_OVER, TEXT_QUIET } from "@/common/components/Panel/panelStyle";
@@ -99,32 +102,46 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
       />
     );
 
+  const first =
+    (render: (order: AdminOrderListItem) => ReactNode) =>
+    (order: AdminOrderListItem) => (
+      <FirstLine
+        groups={groupsOf(order, state)}
+        lineCount={hasInvoice ? shipmentCount : undefined}
+      >
+        {render(order)}
+      </FirstLine>
+    );
+
   const number: OrderColumn = {
     key: "number",
     header: "주문번호",
-    width: 170,
-    render: (order) => (
-      <b className="font-semibold" title={order.orderNumber}>
+    width: 140,
+    render: first((order) => (
+      <span
+        className={state.tab === "ISSUE" ? undefined : "font-semibold"}
+        title={order.orderNumber}
+      >
         {order.orderNumber}
-      </b>
-    ),
+      </span>
+    )),
   };
   const paidAt: OrderColumn = {
     key: "paidAt",
     header: "결제 일시",
     width: 104,
-    render: (order) => formatShortDateTime(order.paidAt),
+    render: first((order) => formatShortDateTime(order.paidAt)),
   };
   const recipient: OrderColumn = {
     key: "recipient",
     header: "받는 사람",
     width: 84,
-    render: (order) => order.recipientName,
+    render: first((order) => order.recipientName),
   };
   const brand: OrderColumn = {
     key: "brand",
     header: "브랜드",
-    width: 120,
+    width: 104,
     render: lines((group) => group.brandName),
   };
   const groupBuy: OrderColumn = {
@@ -137,10 +154,11 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
     header: "결제 금액",
     width: 96,
     align: "right",
-    render: (order) =>
+    render: first((order) =>
       formatNumber(
         groupsOf(order, state).reduce((sum, group) => sum + group.amount, 0)
-      ),
+      )
+    ),
   };
   const check: OrderColumn = {
     key: "check",
@@ -154,7 +172,7 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
   const invoice: OrderColumn = {
     key: "invoice",
     header: "송장",
-    width: 220,
+    width: 250,
     render: lines((group) => (
       <ShipmentLines
         group={group}
@@ -251,12 +269,12 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
         {
           key: "last",
           header: "마지막 기록",
-          width: 180,
+          width: 170,
           render: lines((group) => (
             <ShipmentLines group={group} render={({ last }) => last} />
           )),
         },
-        { ...check, width: 180 },
+        { ...check, width: 150 },
       ];
     case "DELIVERED":
     case "CONFIRMED":

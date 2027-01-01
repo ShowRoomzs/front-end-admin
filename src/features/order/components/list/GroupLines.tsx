@@ -24,3 +24,22 @@ export function GroupLines(props: {
     </div>
   );
 }
+
+/** 여러 줄인 주문에서 한 번만 적는 칸(주문번호 · 받는 사람) — 첫 줄에 맞춘다 */
+export function FirstLine(props: {
+  groups: Array<AdminOrderGroupSummary>;
+  lineCount?: (group: AdminOrderGroupSummary) => number;
+  children: ReactNode;
+}) {
+  const { groups, lineCount = () => 1, children } = props;
+  const total = groups.reduce((sum, group) => sum + lineCount(group), 0);
+  if (total < 2) return children;
+  return (
+    <div
+      className="truncate py-2.5 leading-6"
+      style={{ height: total * 24 + 20 }}
+    >
+      {children}
+    </div>
+  );
+}

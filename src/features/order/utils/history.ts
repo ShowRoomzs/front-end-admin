@@ -16,9 +16,11 @@ export function orderHistory(detail: AdminOrderDetail): Array<HistoryEntry> {
         actor:
           event.actorType === "SELLER"
             ? group.brandName
-            : (event.actorName ??
-              ACTOR_LABEL[event.actorType] ??
-              event.actorType),
+            : event.actorType === "CONSUMER"
+              ? `소비자 ${detail.consumer.name ?? ""}`.trim()
+              : (event.actorName ??
+                ACTOR_LABEL[event.actorType] ??
+                event.actorType),
       }))
     )
     .reverse()

@@ -33,7 +33,7 @@ const TASK_COLUMNS: Array<PanelColumn<OrderTaskRow>> = [
   {
     key: "task",
     header: "할 일",
-    width: 146,
+    width: 124,
     render: ({ tasks }) => (
       <b className="font-semibold">{tasks[0].kindLabel}</b>
     ),
@@ -41,7 +41,7 @@ const TASK_COLUMNS: Array<PanelColumn<OrderTaskRow>> = [
   {
     key: "number",
     header: "주문번호",
-    width: 170,
+    width: 140,
     render: ({ tasks }) =>
       tasks.length > 1 ? `${tasks.length}건` : tasks[0].orderNumber,
   },
@@ -54,19 +54,19 @@ const TASK_COLUMNS: Array<PanelColumn<OrderTaskRow>> = [
   {
     key: "brand",
     header: "브랜드",
-    width: 112,
+    width: 100,
     render: ({ tasks }) => tasks[0].brandName,
   },
   {
     key: "groupBuy",
     header: "공구",
-    width: 196,
+    width: 184,
     render: ({ tasks }) => tasks[0].groupBuyTitle ?? "—",
   },
   {
     key: "due",
     header: "기한",
-    width: 110,
+    width: 100,
     render: ({ tasks }) => <DueText dueAt={tasks[0].dueAt} unit="business" />,
   },
   {

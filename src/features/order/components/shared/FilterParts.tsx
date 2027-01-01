@@ -79,11 +79,7 @@ export function SearchResultBar(props: {
         {total !== undefined && ` ${total.toLocaleString()}건`}
       </b>
       <span className="text-sz-n-600">{note}</span>
-      <button
-        type="button"
-        className={cn(LINK_CLASS, "ml-auto")}
-        onClick={onClear}
-      >
+      <button type="button" className={LINK_CLASS} onClick={onClear}>
         검색 지우기
       </button>
     </div>

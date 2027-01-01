@@ -32,6 +32,26 @@ export const TRACKING_CARRIERS: Array<{
   { value: "WOORI", label: "우리택배" },
 ];
 
+/** 택배사 조회 주소 — 서버 `DeliveryCarrier.trackingUrlTemplate`과 같다. 없는 택배사는 조회 링크를 두지 않는다 */
+const TRACKING_URL: Partial<Record<DeliveryCarrier, string>> = {
+  CJ: "https://trace.cjlogistics.com/next/tracking.html?wblNo={no}",
+  LOTTE:
+    "https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo={no}",
+  HANJIN:
+    "https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2={no}",
+  EPOST:
+    "https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={no}",
+  KYUNGDONG: "https://kdexp.com/service/delivery/etc/delivery.do?barcode={no}",
+  LOGEN: "https://www.ilogen.com/web/personal/trace/{no}",
+  CU: "https://www.cupost.co.kr/postbox/delivery/localResult.cupost?invoice_no={no}",
+};
+
+export const trackingUrlOf = (
+  carrier: DeliveryCarrier | null,
+  trackingNumber: string
+) =>
+  (carrier && TRACKING_URL[carrier]?.replace("{no}", trackingNumber)) || null;
+
 /** 운영자 사유 환불 — 06a가 받는 3종(`OperatorRefundReason`) */
 export const REFUND_REASONS: Array<{
   value: OperatorRefundReason;
@@ -47,8 +67,8 @@ export const CANCEL_REASONS: Array<{
   value: SellerCancelReason;
   label: string;
 }> = [
-  { value: "DEFECT", label: "상품 하자" },
   { value: "SOLD_OUT", label: "품절" },
+  { value: "DEFECT", label: "상품 하자" },
   { value: "UNDELIVERABLE_AREA", label: "배송 불가 지역" },
   { value: "ETC", label: "기타" },
 ];

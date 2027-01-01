@@ -83,7 +83,6 @@ function RecipientSection(props: { detail: AdminOrderDetail }) {
           {!isOpen && recipient.hasMemo && <Note>주소와 함께 가림</Note>}
         </KvRow>
         <KvRow label="소비자">
-          {consumer.name && `${consumer.name} `}
           <PanelLink to={consumerPath(consumer.userId)}>소비자 상세</PanelLink>
         </KvRow>
       </KvList>
@@ -99,8 +98,7 @@ function RecipientSection(props: { detail: AdminOrderDetail }) {
         <UnmaskModal
           lead={
             <>
-              <b>{detail.orderNumber}</b>의 받는 사람 연락처 · 주소 · 배송
-              메모를 엽니다.
+              <b>{detail.orderNumber}</b>의 연락처 · 주소 · 배송 메모를 엽니다.
             </>
           }
           nickname=""

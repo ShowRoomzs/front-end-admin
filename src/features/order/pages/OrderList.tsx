@@ -217,7 +217,7 @@ export default function OrderList() {
                     <SearchEmpty
                       keyword={keyword}
                       noun="주문이"
-                      hint="주문번호, 받는 사람, 브랜드, 송장번호, PG 거래번호로 찾습니다"
+                      hint="전체 기간에서 주문번호, 받는 사람 이름, 연락처 뒤 4자리, 송장번호, PG 거래번호로 찾았습니다"
                       onClear={() => setParams({ keyword: "" })}
                     />
                   ) : (

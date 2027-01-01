@@ -19,7 +19,7 @@ const STEP_INDEX: Partial<Record<FulfillmentStatus, number>> = {
 
 export function orderSteps(group: AdminOrderGroupDetail) {
   if (group.status === "CANCELLED") {
-    return { steps: ["신규", "취소"], current: 1, isClosed: true };
+    return { steps: ["취소"], current: 0, isClosed: true };
   }
   const steps =
     group.status === "RETURNING"
@@ -95,4 +95,16 @@ export function cancelRefundAmount(detail: AdminOrderDetail) {
   return detail.groups.length === 1 && detail.payment
     ? detail.payment.amount - detail.payment.cancelledAmount
     : null;
+}
+
+/** 취소 요청을 승인하면 돌려줄 돈 — 요청한 상품이 주문 전부일 때만 확실하다. 일부면 배송비를 뺄 수 있다 */
+export function cancelRequestAmount(
+  detail: AdminOrderDetail,
+  group: AdminOrderGroupDetail
+) {
+  const ids = group.cancelRequest?.orderProductIds ?? [];
+  const isAll = group.items.every(
+    (item) => item.status === "CANCELLED" || ids.includes(item.orderProductId)
+  );
+  return isAll ? cancelRefundAmount(detail) : null;
 }

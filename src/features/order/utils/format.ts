@@ -26,6 +26,13 @@ export function toEventTime(value: string) {
   return parseServerDateTime(value);
 }
 
+/** 6512-0000-8823 — 12자리만 네 자리마다 끊는다. 복사와 조회에는 원래 값을 쓴다 */
+export function formatInvoice(value: string) {
+  return /^\d{12}$/.test(value)
+    ? value.replace(/(\d{4})(?=\d)/g, "$1-")
+    : value;
+}
+
 /** 58,400 */
 export function formatNumber(value: number) {
   return value.toLocaleString("ko-KR");

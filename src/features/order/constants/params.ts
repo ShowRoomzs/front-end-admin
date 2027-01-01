@@ -84,7 +84,7 @@ export const TAB_ONLY_OPTIONS: Partial<
     options: [
       { value: "CONSUMER", label: "소비자 취소" },
       { value: "REQUEST_APPROVED", label: "취소 요청 승인" },
-      { value: "SELLER_DIRECT", label: "직권 취소" },
+      { value: "SELLER_DIRECT", label: "운영자 취소" },
     ],
   },
 };
