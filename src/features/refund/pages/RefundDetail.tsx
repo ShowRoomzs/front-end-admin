@@ -16,6 +16,8 @@ import {
   OperatorAction,
   StepTrail,
 } from "@/common/components/Panel/StatusBlocks";
+import { useGetClaimDetail } from "@/features/claim/hooks/useAdminClaimQueries";
+import { useGetAdminSettlementDetail } from "@/features/settlement/hooks/useAdminSettlement";
 import {
   DetailPlaceholder,
   DialogLead,
@@ -137,6 +139,13 @@ function RefundContent(props: {
   const group = order?.groups.find(
     (item) => item.deliveryGroupId === detail.order.deliveryGroupId
   );
+  const { data: claim } = useGetClaimDetail(detail.source.claimId);
+  // 정산을 지급한 날은 정산 상세에만 있다
+  const { data: settlement } = useGetAdminSettlementDetail(
+    group?.settlement?.settlementId ?? 0
+  );
+  const settledAt =
+    settlement?.status === "PAID" ? settlement.rail.paidAt : null;
   const amount =
     target?.amount ??
     group?.refunds.find((item) => item.refundTaskId === refundTaskId)?.amount ??
@@ -220,8 +229,14 @@ function RefundContent(props: {
               targetIds={[refundTaskId]}
               listKeys={[REFUND_QUERY_KEYS.LIST]}
             />
-            <RefundSettlement detail={detail} group={group} />
-            <HistorySection items={refundHistory(detail)} />
+            <RefundSettlement
+              detail={detail}
+              group={group}
+              settledAt={settledAt}
+            />
+            <HistorySection
+              items={refundHistory(detail, { order, group, claim, settledAt })}
+            />
           </PanelSideBody>
           {(detail.executable || detail.voidable || canTransfer) && (
             <PanelActions>
@@ -339,6 +354,7 @@ export default function RefundDetail() {
   const refundTaskId = Number(useParams().refundTaskId);
   const { data: detail, isError, refetch } = useGetRefundDetail(refundTaskId);
   const { data: order } = useGetOrderDetail(detail?.order.orderId ?? null);
+  const { data: claim } = useGetClaimDetail(detail?.source.claimId ?? null);
 
   if (!detail) {
     return (
@@ -358,7 +374,10 @@ export default function RefundDetail() {
         listPath={REFUND_LIST_PATH}
         backLabel="환불 목록으로"
         meta={
-          <NumberMeta number={detail.refundNo} note={refundReason(detail)} />
+          <NumberMeta
+            number={detail.refundNo}
+            note={refundReason(detail, claim)}
+          />
         }
       >
         <StepTrail {...refundSteps(detail)} />

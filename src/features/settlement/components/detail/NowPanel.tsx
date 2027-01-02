@@ -44,6 +44,10 @@ import {
   usePayoutDate,
   useTodoDueAt,
 } from "@/features/settlement/hooks/usePayoutDate";
+import {
+  useRecalculatedRefund,
+  useSettlementParties,
+} from "@/features/settlement/hooks/useSettlementParties";
 import { todayInKst, toKstDate } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import type { DetailTask } from "@/features/settlement/utils/tasks";
@@ -138,9 +142,6 @@ export function NowPanel(props: {
           {task.clawback.claimMethod && (
             <KvRow label="청구한 방법">{task.clawback.claimMethod}</KvRow>
           )}
-          {task.clawback.recheckOn && (
-            <KvRow label="다시 확인할 날">{md(task.clawback.recheckOn)}</KvRow>
-          )}
         </KvList>
       </PanelSection>
     );
@@ -167,6 +168,10 @@ function NowResend(props: {
   const isChanged =
     !!current?.accountNumber && current.accountNumber !== payout?.accountNumber;
   const number = account?.accountNumber;
+  const { creatorAccountChangedAt } = useSettlementParties(detail);
+  // 브랜드는 바꾼 때를 주지 않는다
+  const changedAt =
+    payout?.payee === "CREATOR" ? creatorAccountChangedAt : null;
   return (
     <>
       <PanelSection title="지금">
@@ -209,7 +214,12 @@ function NowResend(props: {
               value: (
                 <>
                   {account?.accountHolder ?? "—"}
-                  {isChanged && small("실패한 뒤 바꾼 계좌")}
+                  {isChanged &&
+                    small(
+                      changedAt
+                        ? `${md(changedAt)}에 바꾼 계좌`
+                        : "실패한 뒤 바꾼 계좌"
+                    )}
                 </>
               ),
             },
@@ -444,6 +454,7 @@ function NowWaiting(props: { detail: SettlementDetail }) {
   const { data: policy } = usePolicyValues();
   const payoutDays = policyDaysText(policy, "settlementPayoutBusinessDays");
   const payoutDateFrom = usePayoutDate();
+  const refund = useRecalculatedRefund(detail);
 
   if (status === "REVIEWING") {
     const recalculated = history.find(
@@ -464,10 +475,19 @@ function NowWaiting(props: { detail: SettlementDetail }) {
           </KvRow>
           {recalculated && (
             <KvRow label="다시 확인하는 사유">
-              {md(recalculated.occurredAt)}에 환불
-              {/* 서버 문장은 「환불번호 · 브랜드 … · 리워드 …」 순서다 */}
-              {recalculated.detail &&
-                small(recalculated.detail.split(" · ")[0])}
+              {refund ? (
+                <>
+                  {md(recalculated.occurredAt)}에 {won(refund.amount)} 환불{" "}
+                  <OrderLink orderNumber={refund.orderNumber} />
+                </>
+              ) : (
+                <>
+                  {md(recalculated.occurredAt)}에 환불
+                  {/* 서버 문장은 「환불번호 · 브랜드 … · 리워드 …」 순서다 */}
+                  {recalculated.detail &&
+                    small(recalculated.detail.split(" · ")[0])}
+                </>
+              )}
             </KvRow>
           )}
         </KvList>

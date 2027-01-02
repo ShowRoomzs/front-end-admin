@@ -8,10 +8,11 @@ import {
 import { formatEventTime } from "@/common/utils/dueText";
 import { claimDetailPath } from "@/features/claim/constants/params";
 import { useGetClaimDetail } from "@/features/claim/hooks/useAdminClaimQueries";
-import { refundRows } from "@/features/claim/utils/view";
+import { refundRows, splitCounts } from "@/features/claim/utils/view";
 import {
   AmountTable,
   DealHeading,
+  InvoiceText,
   Note,
   ProductTable,
 } from "@/features/order/components/shared/detailParts";
@@ -25,7 +26,11 @@ import { PaymentTable } from "@/features/refund/components/detail/PaymentTable";
 import { refundDetailPath } from "@/features/refund/constants/params";
 import { useGetRefundDetail } from "@/features/refund/hooks/useAdminRefund";
 import type { RefundDetail } from "@/features/refund/types";
-import { manualRecord, refundStateLabel } from "@/features/refund/utils/view";
+import {
+  claimEvent,
+  manualRecord,
+  refundStateLabel,
+} from "@/features/refund/utils/view";
 
 /** 상세 왼쪽 — 왜 · 얼마를 · 어느 결제에서 돌려주는지 */
 export function RefundMain(props: {
@@ -41,6 +46,15 @@ export function RefundMain(props: {
   const group = order?.groups.find(
     (item) => item.deliveryGroupId === detail.order.deliveryGroupId
   );
+  const approvedAt = group?.history
+    .filter((row) => row.eventType === "CANCEL_REQUEST_APPROVED")
+    .at(-1)?.occurredAt;
+  // 나눠 판정한 건은 처리 이력에 몇 개씩인지 적는다
+  const passed =
+    claim && !splitCounts(claim)
+      ? claimEvent(claim, "INSPECTION_PASSED")
+      : undefined;
+  const arrived = claimEvent(claim, "ARRIVED");
   const isTransfer = method === "BANK_TRANSFER";
   const manual = manualRecord(detail);
   const { rejection } = detail;
@@ -109,6 +123,30 @@ export function RefundMain(props: {
                   .join(" · ")}
               </KvRow>
             )}
+            {source.cancelRequestId !== null && approvedAt && (
+              <KvRow label="취소 승인">
+                {detail.order.brandName} · {formatEventTime(approvedAt)}
+              </KvRow>
+            )}
+            {!reason && passed && (
+              <KvRow label="검수 통과">
+                {detail.order.brandName} · {formatEventTime(passed.occurredAt)}
+              </KvRow>
+            )}
+            {!reason && passed && arrived && (
+              <KvRow label="돌려받음">
+                {formatEventTime(arrived.occurredAt)}
+              </KvRow>
+            )}
+            {reason?.code === "NOT_RECEIVED" &&
+              group?.shipping.trackingNumber && (
+                <KvRow label="택배사 조회">
+                  <InvoiceText
+                    {...group.shipping}
+                    trackingNumber={group.shipping.trackingNumber}
+                  />
+                </KvRow>
+              )}
             {source.claimId !== null ? (
               <KvRow label="반품·교환">
                 <PanelLink to={claimDetailPath(source.claimId)}>

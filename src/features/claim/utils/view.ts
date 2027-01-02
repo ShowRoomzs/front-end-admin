@@ -181,7 +181,9 @@ function historyLabel(
 }
 
 /** 검수 기한이 지나 브랜드에 보낸 알림 — 서버는 횟수와 마지막 시각만 준다 */
-function noticeEntry({ inspectNotice }: ClaimDetail): Array<HistoryEntry> {
+export function noticeEntry({
+  inspectNotice,
+}: ClaimDetail): Array<HistoryEntry> {
   const { count, lastAt } = inspectNotice;
   if (count === 0 || !lastAt) return [];
   return [
@@ -296,6 +298,19 @@ export const splitPartner = ({ claim }: ClaimDetail) =>
         item.optionName === claim.summary.optionName)
   );
 
+/** 한 상품을 나눠 판정했을 때 통과한 수와 반려한 수 — 통과한 금액을 단가로 나눈다 */
+export function splitCounts({ claim, passedGoodsAmount }: ClaimDetail) {
+  const items = claim.summary.orderItems.filter(
+    (item) => item.claimedQuantity > 0
+  );
+  if (items.length !== 1 || passedGoodsAmount == null) return null;
+  const [{ price, claimedQuantity }] = items;
+  const passed = passedGoodsAmount / price;
+  return Number.isInteger(passed) && passed > 0 && passed < claimedQuantity
+    ? { passed, rejected: claimedQuantity - passed }
+    : null;
+}
+
 /** 반품만 — 왜 이만큼 환불되는지 */
 export function refundRows(detail: ClaimDetail): Array<AmountRow> {
   const { refund, summary, rejection } = detail.claim;
@@ -317,10 +332,15 @@ export function refundRows(detail: ClaimDetail): Array<AmountRow> {
   const partner = splitPartner(detail);
   const isPartial = rejection?.splitFromClaimNumber != null;
   const passed = isPartial ? detail.passedGoodsAmount : null;
+  const counts = isPartial ? splitCounts(detail) : null;
   const rows: Array<AmountRow | false> = [
     {
       label: "상품 금액",
-      note: passed != null || partner ? "통과한 상품" : undefined,
+      note: counts
+        ? `통과한 ${counts.passed}개`
+        : passed != null || partner
+          ? "통과한 상품"
+          : undefined,
       amount: passed ?? refund.itemAmount,
     },
     refund.returnFee > 0 && {
@@ -347,7 +367,10 @@ export function refundRows(detail: ClaimDetail): Array<AmountRow> {
     },
     isPartial &&
       summary.reshipFee?.status === "DEDUCTED" && {
-        label: "반려한 상품의 재발송비",
+        label: counts
+          ? `반려한 ${counts.rejected}개의 재발송비`
+          : "반려한 상품의 재발송비",
+        note: "편도",
         amount: -summary.reshipFee.amount,
       },
   ];
