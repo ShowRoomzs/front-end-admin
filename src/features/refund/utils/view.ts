@@ -1,4 +1,5 @@
 import type { HistoryEntry } from "@/common/components/Panel/HistorySection";
+import { joinEventText } from "@/common/utils/eventText";
 import { ACTOR_LABEL } from "@/features/order/constants/labels";
 import { noticeEntry, splitCounts } from "@/features/claim/utils/view";
 import type { ClaimDetail } from "@/features/claim/types";
@@ -10,6 +11,7 @@ import { formatWon } from "@/features/order/utils/format";
 import type {
   RefundDetail,
   RefundHistory,
+  RefundTaskSource,
   RefundItem,
 } from "@/features/refund/types";
 
@@ -60,10 +62,14 @@ export function refundSteps(detail: RefundDetail) {
   };
 }
 
+/** 환불하게 된 일 — 서버는 「결제완료 소비자 취소」로 준다 */
+export const sourceText = (code: RefundTaskSource, label: string) =>
+  code === "USER_CANCEL_BEFORE_PREPARE" ? "소비자 취소" : label;
+
 /** 환불 사유 — 운영자가 고른 사유가 있으면 그것. 검수 무응답은 반품인지 교환인지 함께 적는다 */
 export function refundReason(detail: RefundDetail, claim?: ClaimDetail) {
   const { reason, source } = detail;
-  if (!reason) return source.label;
+  if (!reason) return sourceText(source.code, source.label);
   return reason.code === "INSPECTION_UNANSWERED" && claim
     ? `${claimTypeText(claim)} ${reason.label}`
     : reason.label;
@@ -99,7 +105,7 @@ function ownLabel(
     case "REFUND_RECORDED_MANUALLY":
       return "환불 완료 처리 · PG에서 직접 환불";
     default:
-      return join(item.label, item.detail);
+      return joinEventText(item.label, item.detail);
   }
 }
 
@@ -146,6 +152,24 @@ export function refundHistory(
   const groupEvent = (type: string) =>
     group?.history.filter((row) => row.eventType === type).at(-1)?.occurredAt;
 
+  // 저절로 나간 환불은 서버 이력이 비어 있어 보낸 때로 적는다
+  if (
+    detail.method === "PG_CANCEL" &&
+    detail.status === "DONE" &&
+    !detail.execution?.executedBy &&
+    !detail.history.some(
+      ({ type }) =>
+        type === "REFUND_EXECUTED" || type === "REFUND_RECORDED_MANUALLY"
+    )
+  ) {
+    add(
+      ["PG 자동 환불", detail.target && formatWon(detail.target.amount)]
+        .filter(Boolean)
+        .join(" · "),
+      detail.execution?.executedAt
+    );
+  }
+
   if (detail.method === "BANK_TRANSFER") {
     const request = detail.transfer?.accountRequest;
     add("환불계좌 등록", request?.accountReceivedAt, consumer);
@@ -170,6 +194,19 @@ export function refundHistory(
   } else if (detail.source.cancelRequestId !== null) {
     add("취소 요청 승인", groupEvent("CANCEL_REQUEST_APPROVED"), brandName);
     add("소비자 취소 요청", groupEvent("CANCEL_REQUESTED"), consumer);
+  } else if (detail.source.code === "USER_CANCEL_BEFORE_PREPARE") {
+    add("소비자 취소", groupEvent("CANCELLED_BY_CONSUMER"), consumer);
+  } else if (detail.source.code === "RETURN_COMPLETED") {
+    add("반송 완료", groupEvent("RETURN_COMPLETED"), ACTOR_LABEL.TRACKER);
+  } else if (detail.source.code === "SELLER_DIRECT_CANCEL") {
+    const cancelled = group?.history
+      .filter((row) => row.eventType === "CANCELLED_BY_SELLER")
+      .at(-1);
+    add(
+      detail.source.label,
+      cancelled?.occurredAt,
+      cancelled?.actorName ?? brandName
+    );
   } else if (detail.reason) {
     const confirmedAt = group?.purchaseConfirm?.confirmedAt;
     add("정산 지급", settledAt);

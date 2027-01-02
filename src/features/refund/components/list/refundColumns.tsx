@@ -7,7 +7,7 @@ import {
 } from "@/features/order/utils/format";
 import { LastMemo } from "@/features/recordMemo/components/LastMemo";
 import type { RefundItem, RefundView } from "@/features/refund/types";
-import { refundStateLabel } from "@/features/refund/utils/view";
+import { refundStateLabel, sourceText } from "@/features/refund/utils/view";
 
 type RefundColumn = PanelColumn<RefundItem>;
 
@@ -28,8 +28,14 @@ const brand: RefundColumn = {
 const reason: RefundColumn = {
   key: "reason",
   header: "환불 사유",
-  render: ({ reasonLabel, sourceLabel, sourceRef, delayCompensation }) => {
-    const label = reasonLabel ?? sourceLabel;
+  render: ({
+    reasonLabel,
+    source,
+    sourceLabel,
+    sourceRef,
+    delayCompensation,
+  }) => {
+    const label = reasonLabel ?? sourceText(source, sourceLabel);
     const delay =
       delayCompensation && `지연배상금 ${formatWon(delayCompensation)}`;
     return (

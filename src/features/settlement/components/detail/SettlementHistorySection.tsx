@@ -16,7 +16,14 @@ export function SettlementHistorySection(props: { detail: SettlementDetail }) {
   const failedAt =
     detail.history.filter((row) => row.eventType === "PAYOUT_FAILED").at(-1)
       ?.occurredAt ?? detail.rail.failedPayout?.failedAt;
-  const items = detail.history.map((row) => ({
+  // 기한이 지나 확정되면 서버는 같은 때 두 줄을 남긴다 — 확정 한 줄만 보인다
+  const expired = detail.history.some(
+    (row) => row.eventType === "CONFIRMED_BY_EXPIRY"
+  );
+  const history = detail.history.filter(
+    (row) => !(expired && row.eventType === "ADJUSTMENT_EXPIRED")
+  );
+  const items = history.map((row) => ({
     label: historyText(row, refund),
     at: row.occurredAt,
     actor: row.actorLabel as string | null,
