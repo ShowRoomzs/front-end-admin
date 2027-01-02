@@ -1,8 +1,11 @@
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { KvList, KvRow } from "@/common/components/Panel/PanelSide";
-import { PanelLink, StepTrail } from "@/common/components/Panel/StatusBlocks";
+import { StepTrail } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
-import { claimDetailPath } from "@/features/claim/constants/params";
+import {
+  ActiveClaimShipping,
+  ExchangeOption,
+} from "@/features/order/components/detail/ActiveClaimRows";
 import {
   DealHeading,
   InvoiceText,
@@ -49,6 +52,19 @@ function itemNote(item: AdminOrderItem, group: AdminOrderGroupDetail) {
         {claim.type === "RETURN" ? "반품" : "교환"} {claim.statusLabel}
       </b>
     )
+  );
+}
+
+/** 교환 중이면 바꿀 옵션까지 */
+function optionOf(item: AdminOrderItem, group: AdminOrderGroupDetail) {
+  const claim = group.activeClaims.find(
+    (row) =>
+      row.type === "EXCHANGE" && row.orderProductId === item.orderProductId
+  );
+  return claim ? (
+    <ExchangeOption claim={claim} from={item.optionName} />
+  ) : (
+    item.optionName
   );
 }
 
@@ -235,6 +251,7 @@ function ShippingInfo(props: {
   const { group, isSplit } = props;
   const { shipping, purchaseConfirm, cancelRequest, cancel } = group;
   const isBeforeShip = group.status === "NEW" || group.status === "PREPARING";
+  const hasClaim = group.activeClaims.length > 0;
 
   return (
     <KvList labelWidth={116}>
@@ -255,7 +272,7 @@ function ShippingInfo(props: {
       )}
       {!isSplit &&
         (group.status !== "CANCELLED" || shipping.trackingNumber) && (
-          <KvRow label="송장">
+          <KvRow label={hasClaim ? "처음 배송" : "송장"}>
             {group.shipments.length > 1 ? (
               group.shipments.map((row) => (
                 <span key={row.shipmentId} className="block">
@@ -331,16 +348,9 @@ function ShippingInfo(props: {
           {formatEventTime(purchaseConfirm.confirmedAt)}
         </KvRow>
       )}
+      {/* 번호와 단계는 상품 옆과 오른쪽 「지금」에 있다 */}
       {group.activeClaims.map((claim) => (
-        <KvRow
-          key={claim.claimId}
-          label={claim.type === "RETURN" ? "반품" : "교환"}
-        >
-          <PanelLink to={claimDetailPath(claim.claimId)}>
-            {claim.claimNumber}
-          </PanelLink>{" "}
-          · {claim.statusLabel}
-        </KvRow>
+        <ActiveClaimShipping key={claim.claimId} claim={claim} />
       ))}
     </KvList>
   );
@@ -371,7 +381,7 @@ export function OrderGroupSection(props: {
         rows={group.items.map((item) => ({
           key: item.orderProductId,
           name: item.productName,
-          optionName: item.optionName,
+          optionName: optionOf(item, group),
           quantity: `${item.quantity}개`,
           amount: item.price * item.quantity,
           note: itemNote(item, group),

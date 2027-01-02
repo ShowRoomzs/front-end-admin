@@ -38,6 +38,7 @@ import {
 } from "@/features/order/components/detail/OrderCustomerSections";
 import { OrderGroupSection } from "@/features/order/components/detail/OrderGroupSection";
 import { OrderNow } from "@/features/order/components/detail/OrderNow";
+import { ExchangeFeeRow } from "@/features/order/components/detail/ActiveClaimRows";
 import { ShipmentForm } from "@/features/order/components/detail/ShipmentForm";
 import {
   DetailPlaceholder,
@@ -189,6 +190,7 @@ function isSameSettlement(groups: Array<AdminOrderGroupDetail>) {
 }
 
 function SettlementRows(props: {
+  detail: AdminOrderDetail;
   group: AdminOrderGroupDetail;
   /** 소비자가 환불을 골랐는데 브랜드가 하지 않은 일 */
   isRefundDue: boolean;
@@ -230,6 +232,7 @@ function SettlementRows(props: {
           "아직 들어가지 않음"
         )}
       </KvRow>
+      <ExchangeFeeRow detail={props.detail} group={props.group} />
       {settlement?.clawbacks.map((row) => (
         <KvRow key={row.clawbackNumber} label="다음 정산 차감">
           {formatWon(row.amount)} · {row.statusLabel}
@@ -468,6 +471,7 @@ function OrderSide(props: {
                 </p>
               )}
               <SettlementRows
+                detail={detail}
                 group={group}
                 isRefundDue={
                   group === stallGroup && group.stallChoice?.choice === "REFUND"

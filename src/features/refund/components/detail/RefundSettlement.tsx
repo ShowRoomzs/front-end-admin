@@ -16,7 +16,7 @@ function settlementText(
   group: AdminOrderGroupDetail | undefined,
   settledAt: string | null
 ) {
-  const { settlement, method, status, target, source } = detail;
+  const { settlement, method, status, target, source, reason } = detail;
   if (method === "BANK_TRANSFER") return "영향 없음";
   if (settledAt) return `${formatMonthDay(settledAt)} 지급 완료`;
   if (settlement.state !== "BEFORE_SETTLEMENT") return settlement.stateLabel;
@@ -29,6 +29,10 @@ function settlementText(
     return status === "DONE" && left
       ? `남은 ${left}개만 들어감`
       : "남은 상품만 들어감";
+  }
+  // 검수에 답이 없던 교환은 환불하기 전까지 정산이 정해지지 않는다
+  if (reason?.code === "INSPECTION_UNANSWERED" && status !== "DONE") {
+    return "아직 들어가지 않음";
   }
   return source.claimId !== null || group?.status === "CANCELLED"
     ? "들어가지 않음"

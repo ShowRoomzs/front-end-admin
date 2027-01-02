@@ -6,6 +6,7 @@ import {
 } from "@/common/components/Panel/PanelSide";
 import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime } from "@/common/utils/dueText";
+import { ActiveClaimReason } from "@/features/order/components/detail/ActiveClaimRows";
 import { claimDetailPath } from "@/features/claim/constants/params";
 import {
   BrandContactRow,
@@ -146,6 +147,7 @@ function NowRows(props: {
                 {claim.claimNumber}
               </PanelLink>
             </KvRow>
+            <ActiveClaimReason claim={claim} />
             {next && <KvRow label="다음">{next}</KvRow>}
           </Fragment>
         );
