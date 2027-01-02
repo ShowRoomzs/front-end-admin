@@ -92,6 +92,27 @@ function ShipDueRow(props: { group: AdminOrderGroupDetail }) {
   );
 }
 
+/** 소비자가 고르는 중 — 멈춘 것은 「지금」의 일이라 날수를 적지 않는다(시안 B4) */
+const isChoosing = (group: AdminOrderGroupDetail) =>
+  group.stallChoice?.state === "OPEN";
+
+/** 마지막 기록 — 「대전 허브 · 09.02 09:40」. 멈춘 날을 뒤에 적을 때만 시각이 먼저다(시안 B3 · B12) */
+function LastTracking(props: {
+  at: string | null | undefined;
+  place: string | null | undefined;
+  stalledDays: number | null;
+}) {
+  const { at, place, stalledDays } = props;
+  const parts = [place, at && formatEventTime(at)];
+  if (stalledDays) parts.reverse();
+  return (
+    <>
+      {parts.filter(Boolean).join(" · ") || "아직 기록 없음"}
+      {!!stalledDays && <Note>{stalledDays}일째 기록 없음</Note>}
+    </>
+  );
+}
+
 /** 송장 한 장의 배송 — 추적 시각 · 등록한 쪽 · 배송완료 확인 방법은 서버가 대표 송장에만 준다 */
 function ParcelInfo(props: {
   group: AdminOrderGroupDetail;
@@ -119,16 +140,16 @@ function ParcelInfo(props: {
         </KvRow>
       ) : (
         <KvRow label="마지막 기록">
-          {[
-            main?.lastTrackingAt && formatEventTime(main.lastTrackingAt),
-            (main?.lastTrackingAt && main.lastTrackingLabel) ||
-              parcel.lastLocation,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "아직 기록 없음"}
-          {!!parcel.stall?.daysStalled && (
-            <Note>{parcel.stall.daysStalled}일째 기록 없음</Note>
-          )}
+          <LastTracking
+            at={main?.lastTrackingAt}
+            place={
+              (main?.lastTrackingAt && main.lastTrackingLabel) ||
+              parcel.lastLocation
+            }
+            stalledDays={
+              isChoosing(group) ? null : (parcel.stall?.daysStalled ?? null)
+            }
+          />
         </KvRow>
       )}
       {parcel.shippedAt && (
@@ -265,17 +286,17 @@ function ShippingInfo(props: {
       )}
       {!isSplit && shipping.trackingNumber && !shipping.deliveredAt && (
         <KvRow label="마지막 기록">
-          {shipping.lastTrackingAt
-            ? [
-                formatEventTime(shipping.lastTrackingAt),
-                shipping.lastTrackingLabel,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "아직 기록 없음"}
-          {shipping.trackingAlert === "STALLED" && shipping.lastTrackingAt && (
-            <Note>{daysSince(shipping.lastTrackingAt)}일째 기록 없음</Note>
-          )}
+          <LastTracking
+            at={shipping.lastTrackingAt}
+            place={shipping.lastTrackingAt && shipping.lastTrackingLabel}
+            stalledDays={
+              shipping.trackingAlert === "STALLED" &&
+              shipping.lastTrackingAt &&
+              !isChoosing(group)
+                ? daysSince(shipping.lastTrackingAt)
+                : null
+            }
+          />
         </KvRow>
       )}
       {!isSplit && shipping.shippedAt && (

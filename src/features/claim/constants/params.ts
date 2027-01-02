@@ -53,9 +53,10 @@ export const CLAIM_SORT_OPTIONS: Array<{ value: ClaimSort; label: string }> = [
   { value: "REQUESTED_DESC", label: "최근 신청한 순" },
   { value: "ELAPSED_ASC", label: "오래된 순" },
 ];
-/** 단계에 기한이 있는 칸 — 기한으로도 줄 세운다 */
+/** 진행 중인 단계 — 기한 가까운 순으로만 줄 세운다(시안 A2-b) */
 export const CLAIM_DUE_TABS: ReadonlyArray<ClaimListTab> = [
   "COLLECT_WAIT",
+  "COLLECTING",
   "INSPECTION",
   "RESHIP",
   "REJECT_HOLD",

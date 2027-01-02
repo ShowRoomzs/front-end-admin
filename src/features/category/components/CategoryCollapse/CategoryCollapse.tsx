@@ -1,3 +1,4 @@
+import toast from "@/common/lib/toast";
 import { fileService } from "@/common/services/fileService";
 import { Collapse } from "@/components/ui/collapse";
 import AddFilterModal from "@/features/category/components/AddFilterModal/AddFilterModal";
@@ -345,7 +346,10 @@ export default function CategoryCollapse(props: CategoryCollapseProps) {
 
   const handleClickAddImage = useCallback(
     async (category: Category, file: File): Promise<string> => {
-      const response = await fileService.upload(file, "CATEGORY");
+      const response = await toast.promise(
+        fileService.upload(file, "CATEGORY"),
+        { loading: "사진 1장을 올리고 있습니다." }
+      );
       const updatedCategories = items.map((item) =>
         item.categoryId === category.categoryId
           ? { ...item, iconUrl: response.imageUrl }

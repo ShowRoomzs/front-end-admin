@@ -16,7 +16,7 @@ import {
   searchOrders,
 } from "@/features/order/utils/searchOrders";
 import { cn } from "@/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -32,7 +32,7 @@ const joinGroups = (
 /** 맞는 글자를 파랑으로 짚는다 */
 function Highlighted({ text, word }: { text: string; word: string }) {
   const index = text.toLowerCase().indexOf(word.toLowerCase());
-  if (index < 0) return text;
+  if (!word || index < 0) return text;
   const end = index + word.length;
   return (
     <>
@@ -41,6 +41,35 @@ function Highlighted({ text, word }: { text: string; word: string }) {
         {text.slice(index, end)}
       </b>
       {text.slice(end)}
+    </>
+  );
+}
+
+/** 주문번호 · 받는 사람 · 공구 · 상태. 최근 본 주문은 번호가 먼저 나오고 나머지는 찾은 뒤 채운다 */
+function OrderLine(props: {
+  orderNumber: string;
+  order: AdminOrderListItem | null | undefined;
+  word?: string;
+}) {
+  const { orderNumber, order, word = "" } = props;
+  return (
+    <>
+      <b className="w-[170px] shrink-0 truncate font-semibold">
+        <Highlighted text={orderNumber} word={word} />
+      </b>
+      {order && (
+        <>
+          <span className="w-[72px] shrink-0 truncate">
+            <Highlighted text={order.recipientName} word={word} />
+          </span>
+          <span className="min-w-0 flex-1 truncate">
+            {joinGroups(order, (group) => group.groupBuyTitle)}
+          </span>
+          <span className="shrink-0 text-[12px] text-sz-n-600">
+            {joinGroups(order, (group) => group.statusLabel)}
+          </span>
+        </>
+      )}
     </>
   );
 }
@@ -88,7 +117,18 @@ export function OrderSearch(props: {
     enabled: canPreview,
     staleTime: 10_000,
   });
-  const recent = isOpen ? readRecentOrders() : [];
+  // 브라우저에는 번호만 두고, 칸을 열었을 때 번호로 찾아 나머지를 채운다
+  const recent = isOpen && word === "" ? readRecentOrders() : [];
+  const recentQueries = useQueries({
+    queries: recent.map(({ orderId, orderNumber }) => ({
+      queryKey: [ORDER_QUERY_KEYS.LIST, "recent", orderNumber],
+      queryFn: async () => {
+        const found = await searchOrders(orderNumber, 1, PREVIEW_COUNT);
+        return found.content.find((row) => row.orderId === orderId) ?? null;
+      },
+      staleTime: 10_000,
+    })),
+  });
 
   const openOrder = (orderId: number) => {
     setIsOpen(false);
@@ -144,12 +184,12 @@ export function OrderSearch(props: {
       {isOpen && word === "" && recent.length > 0 && (
         <div className={cn(POPOVER, "right-0 w-[640px] max-w-[80vw] py-2")}>
           <p className="px-4 py-1 text-[12px] text-sz-n-600">최근 본 주문</p>
-          {recent.map((order) => (
-            <ResultButton
-              key={order.orderId}
-              onClick={() => openOrder(order.orderId)}
-            >
-              <b className="font-semibold">{order.orderNumber}</b>
+          {recent.map(({ orderId, orderNumber }, index) => (
+            <ResultButton key={orderId} onClick={() => openOrder(orderId)}>
+              <OrderLine
+                orderNumber={orderNumber}
+                order={recentQueries[index]?.data}
+              />
             </ResultButton>
           ))}
         </div>
@@ -161,18 +201,11 @@ export function OrderSearch(props: {
               key={order.orderId}
               onClick={() => openOrder(order.orderId)}
             >
-              <b className="w-[170px] shrink-0 truncate font-semibold">
-                <Highlighted text={order.orderNumber} word={typed} />
-              </b>
-              <span className="w-[72px] shrink-0 truncate">
-                <Highlighted text={order.recipientName} word={typed} />
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {joinGroups(order, (group) => group.groupBuyTitle)}
-              </span>
-              <span className="shrink-0 text-[12px] text-sz-n-600">
-                {joinGroups(order, (group) => group.statusLabel)}
-              </span>
+              <OrderLine
+                orderNumber={order.orderNumber}
+                order={order}
+                word={typed}
+              />
             </ResultButton>
           ))}
           {preview.pageInfo.totalResults > 0 ? (

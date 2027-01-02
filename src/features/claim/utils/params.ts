@@ -28,11 +28,9 @@ const pick = <T extends string>(
 /** 신청일로 좁히는 칸 — 진행 중인 단계는 신청일과 상관없이 모두 보인다 */
 export const hasPeriod = (tab: string) => tab === "DONE" || tab === "ALL";
 
-/** 기한이 있는 칸은 기한 가까운 순이 기본 */
+/** 단계 칸은 기한 가까운 순 하나, 완료 · 전체는 신청한 순 */
 export const claimSortOptions = (tab: ClaimListTab) =>
-  CLAIM_DUE_TABS.includes(tab)
-    ? [CLAIM_DUE_SORT, ...CLAIM_SORT_OPTIONS]
-    : CLAIM_SORT_OPTIONS;
+  CLAIM_DUE_TABS.includes(tab) ? [CLAIM_DUE_SORT] : CLAIM_SORT_OPTIONS;
 
 /** 주소에서 읽은 값을 바로잡고 빈 값을 채운다 — 모르는 값을 서버에 보내면 400이다 */
 export function resolveClaimParams(params: ClaimListParams): ClaimListState {

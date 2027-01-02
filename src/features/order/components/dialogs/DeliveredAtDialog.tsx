@@ -3,7 +3,6 @@ import {
   DialogHint,
   DialogLabel,
   DialogSelect,
-  DialogTextarea,
 } from "@/common/components/Dialog/ActionDialog";
 import toast from "@/common/lib/toast";
 import { formatEventTime } from "@/common/utils/dueText";
@@ -24,13 +23,9 @@ import {
 import dayjs from "dayjs";
 import { useState } from "react";
 
-const REASON_MAX = 300;
-/** 문의 없이 전화 · 운영팀 채널로 받은 이의 */
-const CHANNEL_SOURCE = "운영팀 채널";
-
 /**
  * 배송완료일 수정 창 — 소비자의 이의를 받아들일 때만 쓴다. 날짜만 바꾸고 시각은 원래 값을 쓴다.
- * 근거로 고른 문의는 받는 칸이 따로 없어 확인한 내용 앞에 붙여 이력에 남긴다.
+ * 근거는 그 주문의 1:1 문의에서 고르고, 고른 문의가 정정 사유로 이력에 남는다.
  */
 export function DeliveredAtDialog(props: {
   detail: AdminOrderDetail;
@@ -45,15 +40,12 @@ export function DeliveredAtDialog(props: {
   const shipment = shipments.find(
     (row) => String(row.shipmentId) === shipmentId
   );
-  const sources = [
-    ...detail.inquiries.map(
-      ({ createdAt, typeLabel }) =>
-        `${formatEventTime(createdAt)} 1:1 문의 · ${typeLabel}`
-    ),
-    CHANNEL_SOURCE,
-  ];
+  // 주문 응답에 문의 번호가 없으면 쓴 시각으로 가린다
+  const sources = detail.inquiries.map(
+    ({ inquiryNumber, createdAt, typeLabel }) =>
+      `${inquiryNumber ?? `${formatEventTime(createdAt)} 1:1 문의`} · ${typeLabel}`
+  );
   const [source, setSource] = useState("");
-  const [note, setNote] = useState("");
   const [dateText, setDateText] = useState("");
   const { mutateAsync, isPending } = useCorrectDeliveredAt();
 
@@ -72,7 +64,6 @@ export function DeliveredAtDialog(props: {
   const canConfirm =
     source !== "" &&
     (!needsShipment || !!shipment) &&
-    note.trim() !== "" &&
     !!target &&
     !isFuture &&
     !parsed?.isSame(current, "day");
@@ -85,7 +76,7 @@ export function DeliveredAtDialog(props: {
         deliveryGroupId: group.deliveryGroupId,
         body: {
           deliveredAt: toLocalDateTime(target),
-          reason: `${source} · ${note.trim()}`,
+          reason: source,
           shipmentId: needsShipment ? shipment?.shipmentId : undefined,
         },
       });
@@ -146,17 +137,6 @@ export function DeliveredAtDialog(props: {
           </option>
         ))}
       </DialogSelect>
-      <DialogLabel htmlFor="delivered-note" required>
-        확인한 내용
-      </DialogLabel>
-      <DialogTextarea
-        id="delivered-note"
-        value={note}
-        onChange={setNote}
-        placeholder="예: 경비실 보관 문자로 받은 날 확인"
-        maxLength={REASON_MAX - source.length - 3}
-        isShort
-      />
       <DialogLabel htmlFor="delivered-date" required>
         수정할 배송완료일
       </DialogLabel>

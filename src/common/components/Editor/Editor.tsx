@@ -95,7 +95,10 @@ export default function Editor(props: {
     }
     setIsUploading(true);
     try {
-      const { imageUrl } = await fileService.upload(file, imageUploadType);
+      const { imageUrl } = await toast.promise(
+        fileService.upload(file, imageUploadType),
+        { loading: "사진 1장을 올리고 있습니다." }
+      );
       imageBytesRef.current.set(imageUrl, file.size);
       // 사진을 고른 채로 또 올려도 바뀌지 않고 뒤에 이어지게, 넣은 뒤 다음 줄로 간다
       editor
