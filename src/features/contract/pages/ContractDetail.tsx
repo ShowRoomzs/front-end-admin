@@ -290,21 +290,23 @@ function Loaded(props: {
       toast.error("PDF 파일만 올릴 수 있습니다.");
       return;
     }
-    upload.mutate(
-      { contractId, documentType: pickedType, file },
-      {
-        onSuccess: () =>
-          toast.success(`${DOCUMENT_LABEL[pickedType]}를 올렸습니다.`),
-        onError: (error) => {
-          // 저장소로 바로 올리다 실패한 것은 공용 알림이 모른다
-          if (!axios.isAxiosError(error)) {
-            toast.error("파일을 올리지 못했습니다.", {
-              description: "잠시 뒤 다시 시도해 주세요.",
-            });
-          }
-        },
-      }
-    );
+    const label = DOCUMENT_LABEL[pickedType];
+    toast
+      .promise(
+        upload.mutateAsync({ contractId, documentType: pickedType, file }),
+        {
+          loading: `${label}를 올리고 있습니다.`,
+          success: `${label}를 올렸습니다.`,
+        }
+      )
+      .catch((error) => {
+        // 저장소로 바로 올리다 실패한 것은 공용 알림이 모른다
+        if (!axios.isAxiosError(error)) {
+          toast.error("파일을 올리지 못했습니다.", {
+            description: "잠시 뒤 다시 시도해 주세요.",
+          });
+        }
+      });
   };
 
   const signProps = {

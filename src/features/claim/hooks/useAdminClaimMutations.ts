@@ -56,8 +56,11 @@ export function useRejectInspection() {
       message: string;
       photos: Array<File>;
     }) => {
-      const uploaded = await Promise.all(
-        v.photos.map((photo) => fileService.upload(photo, "CLAIM"))
+      const uploaded = await toast.promise(
+        Promise.all(
+          v.photos.map((photo) => fileService.upload(photo, "CLAIM"))
+        ),
+        { loading: `사진 ${v.photos.length}장을 올리고 있습니다.` }
       );
       await adminClaimService.rejectInspection(v.claimId, {
         reasonCode: v.reasonCode,

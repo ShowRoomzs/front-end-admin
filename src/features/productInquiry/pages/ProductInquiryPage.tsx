@@ -122,7 +122,7 @@ function RowStatus({ row }: { row: ProductInquiryListItem }) {
   const label = isRequest ? "삭제 요청" : "답변 대기";
   const dueAt = isRequest ? row.dueAt : row.answerDueAt;
   if (!dueAt) return label;
-  const due = formatDue(dueAt, "business");
+  const due = formatDue(dueAt, isRequest ? "day" : "business");
   // 삭제 요청은 운영자의 일이라 늘 노랑, 답변은 브랜드의 일이라 늦었을 때만 색을 넣는다
   const notOverTone = isRequest ? "near" : "normal";
   const tone = due.tone === "over" ? "over" : notOverTone;

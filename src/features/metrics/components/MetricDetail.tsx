@@ -260,7 +260,7 @@ function ChartAndTable(props: {
           ))
         ) : (
           <b className="text-[14px] font-semibold text-sz-n-900">
-            {table?.title}
+            {table && renameFee(table.title)}
           </b>
         )}
         {bar && unit && (

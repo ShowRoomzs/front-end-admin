@@ -75,7 +75,7 @@ function parseDue(row: AdminHomeTodoRow, asOf: string) {
   return { due, daysLeft: due.diff(today, "day") };
 }
 
-/** 오른쪽 글자 — 「3일 지남」 「1시간 대기」 「오늘까지」 「09.21까지」(다음 영업일까지는 노랑) */
+/** 오른쪽 글자 — 「3일 지남」 「1시간 대기」 「오늘까지」 「09.21까지」(오늘 · 내일까지만 노랑 — 시안 00) */
 export function urgentTime(
   row: AdminHomeTodoRow,
   asOf: string,
@@ -110,7 +110,7 @@ export function urgentTime(
   const { text, tone } = describeDueDate(due.due, "day", holidays);
   return {
     text,
-    tone: tone === "over" ? "danger" : tone === "near" ? "warn" : undefined,
+    tone: tone === "over" ? "danger" : due.daysLeft <= 1 ? "warn" : undefined,
   };
 }
 

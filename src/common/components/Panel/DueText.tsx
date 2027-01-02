@@ -29,16 +29,19 @@ export function DueText(props: {
   isFull?: boolean;
   /** 운영자가 처리할 일이라 기한이 남아 있어도 노랑으로 */
   isMyTask?: boolean;
+  /** 가까운 기한도 노랑을 넣지 않는다 — 지난 것만 빨강 */
+  isPlain?: boolean;
   className?: string;
 }) {
-  const { dueAt, unit, isFull = false, isMyTask, className } = props;
+  const { dueAt, unit, isFull = false, isMyTask, isPlain, className } = props;
   const formatDue = useFormatDue();
   if (!dueAt) return null;
   const formatted = formatDue(dueAt, unit);
-  const due: DueInfo =
-    isMyTask && formatted.tone === "normal"
-      ? { ...formatted, tone: "near" }
-      : formatted;
+  const leftTone = isPlain ? "normal" : isMyTask ? "near" : formatted.tone;
+  const due: DueInfo = {
+    ...formatted,
+    tone: formatted.tone === "over" ? "over" : leftTone,
+  };
   return (
     <>
       {isFull && due.tone === "over" && `${due.date}까지 · `}

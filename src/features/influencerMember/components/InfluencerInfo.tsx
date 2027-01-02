@@ -30,6 +30,9 @@ import { CHANGE_REQUEST_PATH } from "@/features/memberShared/utils/related";
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
 
+/** 쇼룸 주소의 앞부분 — 서버 `app.base-url`과 같다 */
+const SHOWROOM_HOST = "m.showroomz.co.kr";
+
 const PAY_METHOD: Record<SettlementEvidenceType, [string, string]> = {
   TAX_INVOICE: ["세금계산서", "리워드에 부가세 포함"],
   CASH_RECEIPT: ["현금영수증", ""],
@@ -81,7 +84,8 @@ export function InfluencerInfo(props: {
   const change = settlementAccount.pendingBusinessTypeChange;
   const address = basic.showroomUrl
     ? displayUrl(basic.showroomUrl)
-    : basic.showroomAddress && `@${basic.showroomAddress}`;
+    : // 탈퇴하면 서버가 링크는 비우고 주소만 준다
+      basic.showroomAddress && `${SHOWROOM_HOST}/@${basic.showroomAddress}`;
   const account = [settlementAccount.bankName, settlementAccount.accountNumber]
     .filter(Boolean)
     .join(" ");
