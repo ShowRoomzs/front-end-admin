@@ -96,15 +96,14 @@ type OrderColumn = PanelColumn<AdminOrderListItem>;
 
 /** 칸마다 다른 열(시안 A2 ~ A3-d) */
 export function orderColumns(state: OrderListState): Array<OrderColumn> {
-  const hasInvoice =
-    !state.keyword && (state.tab === "ISSUE" || state.tab === "SHIPPING");
+  const hasInvoice = !state.keyword && state.tab === "SHIPPING";
   const lines =
     (render: (group: AdminOrderGroupSummary) => ReactNode) =>
     (order: AdminOrderListItem) => (
       <GroupLines
         groups={groupsOf(order, state)}
         render={render}
-        // 송장을 적는 칸에서만 송장 수만큼 줄이 늘어난다
+        // 배송중 칸에서만 송장 수만큼 줄이 늘어난다
         lineCount={hasInvoice ? shipmentCount : undefined}
       />
     );
@@ -187,6 +186,7 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
     render: lines((group) => (
       <ShipmentLines
         group={group}
+        isIssueOnly={state.tab === "ISSUE"}
         render={({ invoice, names }) => (
           <span title={[invoice, names].filter(Boolean).join(" ")}>
             {invoice}
@@ -230,11 +230,11 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
         number,
         recipient,
         brand,
-        invoice,
+        { ...invoice, width: 292 },
         {
           key: "now",
           header: "지금",
-          width: 190,
+          width: 124,
           render: lines((group) => group.issueElapsedLabel),
         },
         {

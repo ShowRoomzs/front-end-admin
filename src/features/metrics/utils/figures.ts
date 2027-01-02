@@ -121,5 +121,7 @@ export function compareLabel(isWeek: boolean, compare: MetricsPeriod) {
 
 /** 서버 글의 옛 이름을 지금 이름으로(결정 7-144) */
 export function renameFee(text: string) {
-  return text.replace("고정 지급비", "원고료(고정 지급)");
+  return text
+    .replace("고정 지급비", "원고료(고정 지급)")
+    .replace("처리할 일", "할 일");
 }

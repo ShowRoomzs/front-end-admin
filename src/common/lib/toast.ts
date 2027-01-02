@@ -85,12 +85,12 @@ type Resolved<A> = string | ((value: A) => string);
 const resolve = <A>(text: Resolved<A>, value: A) =>
   typeof text === "function" ? text(value) : text;
 
-/** 2초를 넘기면 「진행 중」이 뜨고, 끝나면 같은 자리에서 완료나 실패로 바뀐다 */
+/** 2초를 넘기면 「진행 중」이 뜨고, 끝나면 같은 자리에서 완료나 실패로 바뀐다. 글을 비우면 부른 쪽이 띄운다 */
 async function promise<T>(
   task: Promise<T>,
   messages: {
     loading: string;
-    success: Resolved<T>;
+    success?: Resolved<T>;
     /** 비우면 실패 알림은 부른 쪽(또는 공용 알림)이 띄운다 */
     error?: Resolved<unknown>;
   }
@@ -102,7 +102,11 @@ async function promise<T>(
   try {
     const value = await task;
     window.clearTimeout(timer);
-    show("success", resolve(messages.success, value), {}, loadingId);
+    if (messages.success) {
+      show("success", resolve(messages.success, value), {}, loadingId);
+    } else if (loadingId !== undefined) {
+      dismiss(loadingId);
+    }
     return value;
   } catch (error) {
     window.clearTimeout(timer);

@@ -1,4 +1,5 @@
 import { getApiError } from "@/common/utils/apiError";
+import toast from "@/common/lib/toast";
 import type {
   BroadcastAttachment,
   BroadcastItem,
@@ -98,14 +99,17 @@ export function useSendBroadcast(onSent: (item: BroadcastItem) => void) {
 
   return useMutation({
     mutationFn: async ({ files, ...request }: SendInput) => {
-      const attachments = await Promise.all(
-        files.map(async (file) => {
-          const done = uploaded.current.get(file);
-          if (done) return done;
-          const attachment = await uploadBroadcastFile(file);
-          uploaded.current.set(file, attachment);
-          return attachment;
-        })
+      const attachments = await toast.promise(
+        Promise.all(
+          files.map(async (file) => {
+            const done = uploaded.current.get(file);
+            if (done) return done;
+            const attachment = await uploadBroadcastFile(file);
+            uploaded.current.set(file, attachment);
+            return attachment;
+          })
+        ),
+        { loading: `파일 ${files.length}개를 올리고 있습니다.` }
       );
       return broadcastService.send({
         ...request,

@@ -153,7 +153,13 @@ export function ClaimNow(props: {
           <>
             {row.inspectDueAt && (
               <KvRow label="검수 기한">
-                <DueText dueAt={row.inspectDueAt} unit="business" isFull />
+                <DueText
+                  dueAt={row.inspectDueAt}
+                  unit="business"
+                  isFull
+                  // 탈퇴한 브랜드라 운영자가 검수할 때는 남은 기한에 색을 넣지 않는다(시안 B5)
+                  isPlain={kind === "INSPECTION"}
+                />
               </KvRow>
             )}
             {(inspectNotice.count > 0 || (row.overdue && !isReturn)) && (

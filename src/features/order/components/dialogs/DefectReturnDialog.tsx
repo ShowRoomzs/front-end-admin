@@ -21,7 +21,6 @@ import {
   parseDotDate,
   toEventTime,
 } from "@/features/order/utils/format";
-import { cn } from "@/lib/utils";
 import dayjs from "dayjs";
 import { useState } from "react";
 
@@ -52,16 +51,11 @@ export function DefectReturnDialog(props: {
   );
   const [reasonCode, setReasonCode] = useState<ClaimReason | "">("");
   const [text, setText] = useState("");
-  const [photos, setPhotos] = useState(inquiryPhotos);
-  const [extraUrls, setExtraUrls] = useState("");
+  const [hasEvidence, setHasEvidence] = useState(false);
   const [dateText, setDateText] = useState("");
   const { mutateAsync, isPending } = useOpenDefectClaim();
 
   const chosen = items.filter((item) => quantities[item.orderProductId] > 0);
-  const evidence = [
-    ...photos,
-    ...extraUrls.split(/\s+/).filter((url) => url !== ""),
-  ];
   const { deliveredAt } = group.shipping;
   const suppliedOn = deliveredAt
     ? toEventTime(deliveredAt).startOf("day")
@@ -89,7 +83,7 @@ export function DefectReturnDialog(props: {
           })),
           reasonCode,
           detail: text.trim(),
-          evidenceImageUrls: evidence,
+          evidenceImageUrls: inquiryPhotos,
           defectNoticedOn: noticedOn.format("YYYY-MM-DD"),
         },
       });
@@ -110,7 +104,7 @@ export function DefectReturnDialog(props: {
         chosen.length > 0 &&
         reasonCode !== "" &&
         text.trim() !== "" &&
-        evidence.length > 0 &&
+        hasEvidence &&
         !!noticedOn &&
         !isOutOfRange
       }
@@ -187,49 +181,22 @@ export function DefectReturnDialog(props: {
         id="defect-detail"
         value={text}
         onChange={setText}
+        placeholder="문의 번호와 확인한 내용을 적어 주세요"
         maxLength={DETAIL_MAX}
       />
       <DialogLabel htmlFor="defect-photos" required>
         증빙 사진
       </DialogLabel>
-      {inquiryPhotos.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {inquiryPhotos.map((url, index) => {
-            const isOn = photos.includes(url);
-            return (
-              <button
-                key={url}
-                type="button"
-                aria-pressed={isOn}
-                aria-label={`문의 사진 ${index + 1}`}
-                onClick={() =>
-                  setPhotos(
-                    isOn
-                      ? photos.filter((item) => item !== url)
-                      : [...photos, url]
-                  )
-                }
-                className={cn(
-                  "size-16 cursor-pointer overflow-hidden rounded-[6px] border-2",
-                  isOn ? "border-sz-accent-500" : "border-sz-n-200 opacity-60"
-                )}
-              >
-                <img src={url} alt="" className="size-full object-cover" />
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <DialogTextarea
+      <DialogSelect
         id="defect-photos"
-        value={extraUrls}
-        onChange={setExtraUrls}
-        placeholder="다른 사진 주소가 있으면 한 줄에 하나씩"
-        isShort
-      />
-      <DialogHint>
-        이 주문의 문의 첨부 사진 · 고른 사진 {evidence.length}장
-      </DialogHint>
+        value={hasEvidence ? "INQUIRY" : ""}
+        onChange={(event) => setHasEvidence(event.target.value === "INQUIRY")}
+      >
+        <option value="">선택</option>
+        <option value="INQUIRY" disabled={inquiryPhotos.length === 0}>
+          이 주문의 문의 첨부 사진
+        </option>
+      </DialogSelect>
       <DialogLabel htmlFor="defect-date" required>
         하자를 안 날
       </DialogLabel>

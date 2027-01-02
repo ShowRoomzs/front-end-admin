@@ -342,6 +342,14 @@ export function MemberApproveModal(
   );
 }
 
+/** 서버 이름이 시안(18 M3)과 다른 사유 — 모르는 사유는 서버 이름 그대로 */
+const REJECT_REASON_LABEL: Record<string, string> = {
+  GROUP_BUY_REMAINING: "남은 공구 있음",
+  UNFINISHED_CONTRACTS: "남은 계약 있음",
+  SETTLEMENT_IN_PROGRESS: "남은 정산 있음",
+  DISPUTE_IN_PROGRESS: "분쟁 · 신고 처리 중",
+};
+
 /** 탈퇴 반려 — 「기타」면 전달할 안내가 필수 */
 export function MemberRejectModal(
   props: ActionModalProps & {
@@ -376,7 +384,10 @@ export function MemberRejectModal(
       </p>
       <ReasonSelect
         label="반려 사유"
-        reasons={reasons}
+        reasons={reasons.map(({ code, label }) => ({
+          code,
+          label: REJECT_REASON_LABEL[code] ?? label,
+        }))}
         value={reason}
         onChange={setReason}
       />

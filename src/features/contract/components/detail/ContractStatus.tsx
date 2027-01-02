@@ -4,7 +4,7 @@ import {
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
 import { DueLabel } from "@/common/components/Panel/DueText";
-import { useBusinessHolidays, useFormatDue } from "@/common/hooks/useDue";
+import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { ReviewChecks } from "@/features/contract/components/detail/ContractInfo";
 import SignatureFields from "@/features/contract/components/detail/SignatureFields";
@@ -116,10 +116,8 @@ const partyNames = ({ contract }: AdminContractDetail) => ({
 export function SigningStatus(props: SignatureEditProps) {
   const { detail, drafts, onChangeDrafts, error } = props;
   const { signature, contract } = detail;
-  const formatDue = useFormatDue();
   const isPaused = contract.signatureDeadlinePaused || !!contract.sanctionHold;
   const isOverdue = isSignatureOverdue(detail);
-  const due = signature.deadlineAt ? formatDue(signature.deadlineAt) : null;
 
   return (
     <PanelSection title="지금" action={<ModusignLink />}>
@@ -134,11 +132,10 @@ export function SigningStatus(props: SignatureEditProps) {
         <KvRow label="서명 기한">
           {isPaused ? (
             `멈춤 · ${heldPartyName(detail)} 이용 정지`
-          ) : due && signature.deadlineAt ? (
+          ) : signature.deadlineAt ? (
             <span
               className={cn(
                 "tabular-nums",
-                due.tone === "near" && "font-semibold text-sz-warning-text",
                 isOverdue && "font-semibold text-sz-danger-text"
               )}
             >
