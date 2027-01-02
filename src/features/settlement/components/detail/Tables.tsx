@@ -15,6 +15,7 @@ import {
   INFLUENCER_DETAIL_PATH,
 } from "@/features/settlement/constants/params";
 import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params";
+import { useSettlementParties } from "@/features/settlement/hooks/useSettlementParties";
 import { usePayoutDate } from "@/features/settlement/hooks/usePayoutDate";
 import { toKstDate } from "@/common/utils/dueText";
 import { columnWidth } from "@/common/components/Panel/columnWidth";
@@ -34,6 +35,7 @@ import {
   creatorInvoiceOf,
   DOCUMENT_NAME,
   documentStateText,
+  invoiceRegisteredAt,
   isBrandInvoice,
   isInvoiceOpen,
 } from "@/features/settlement/utils/view";
@@ -123,6 +125,13 @@ function accountText(
     .join(" ");
 }
 
+/** 지급에 실패한 뒤 계좌를 바꿨으면 다음에 보낼 그 계좌다 */
+function payoutAccount(row: Payout) {
+  return row.status === "FAILED" && row.currentProfileAccount?.accountNumber
+    ? row.currentProfileAccount
+    : row;
+}
+
 function payoutState(row: Payout, detail: SettlementDetail): ReactNode {
   if (row.status === "PAID") return `${md(row.paidAt)} 지급`;
   if (row.status === "FAILED")
@@ -168,6 +177,7 @@ export function PayoutSection(props: {
 }) {
   const { detail, isRevealed, onToggleAccount } = props;
   const { payouts } = detail;
+  const parties = useSettlementParties(detail);
   const payoutDate = usePayoutDate();
   const decideAt =
     detail.status === "ADJUSTING"
@@ -206,14 +216,16 @@ export function PayoutSection(props: {
               name: detail.overview.brandName,
               kind: "브랜드",
               amount: detail.rail.brandPayoutAmount,
+              account: parties.brandAccount,
             },
             {
               key: 1,
               name: detail.overview.showroomName,
               kind: "인플루언서",
               amount: detail.rail.creatorPayoutAmount,
+              account: parties.creatorAccount,
             },
-          ].map(({ key, name, kind, amount }) => ({
+          ].map(({ key, name, kind, amount, account }) => ({
             key,
             values: {
               payee: (
@@ -223,7 +235,7 @@ export function PayoutSection(props: {
                 </>
               ),
               amount: won(amount),
-              account: "확정할 때 등록된 계좌",
+              account: account ?? "확정할 때 등록된 계좌",
               state: expectedDate ? `${expectedDate} 예정` : "지급일 미정",
             },
           }))}
@@ -242,8 +254,12 @@ export function PayoutSection(props: {
               ),
               amount: won(row.amount),
               account:
-                accountText(row, isRevealed) ??
-                (row.payee === "PLATFORM" ? "쇼룸즈 계좌" : "등록한 계좌 없음"),
+                accountText(payoutAccount(row), isRevealed) ??
+                (row.payee === "PLATFORM"
+                  ? "쇼룸즈 계좌"
+                  : row.payee === "BRAND" && parties.isBrandWithdrawn
+                    ? "탈퇴해 따로 보관"
+                    : "등록한 계좌 없음"),
               state: payoutState(row, detail),
             },
           }))}
@@ -361,7 +377,11 @@ export function EvidenceSection(props: {
                     : won(doc.totalAmount),
                 state: (
                   <span className={cn(doc.submitOverdue && TEXT_OVER)}>
-                    {documentStateText(doc, rejectedAt)}
+                    {documentStateText(
+                      doc,
+                      rejectedAt,
+                      invoiceRegisteredAt(doc, detail.history)
+                    )}
                   </span>
                 ),
                 // 원천징수영수증에는 주민등록번호가 있어 열지 않는다(결정 7-41)
@@ -460,6 +480,7 @@ export function GroupBuySection(props: {
   creatorTaxText: string;
 }) {
   const { overview, fixedFee } = props.detail;
+  const { isBrandWithdrawn } = useSettlementParties(props.detail);
   return (
     <DetailSection title="공구 정보">
       <KvList labelWidth={128}>
@@ -473,6 +494,7 @@ export function GroupBuySection(props: {
           <PanelLink to={`${BRAND_DETAIL_PATH}/${overview.marketId}`}>
             {overview.brandName}
           </PanelLink>
+          {isBrandWithdrawn && small("탈퇴")}
         </KvRow>
         <KvRow label="인플루언서">
           <PanelLink to={`${INFLUENCER_DETAIL_PATH}/${overview.creatorId}`}>

@@ -227,7 +227,7 @@ export function orderColumns(state: OrderListState): Array<OrderColumn> {
             <b className="font-semibold">{issueLabel(group)}</b>
           )),
         },
-        number,
+        { ...number, width: 116 },
         recipient,
         brand,
         { ...invoice, width: 292 },

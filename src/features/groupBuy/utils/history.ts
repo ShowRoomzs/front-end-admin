@@ -44,11 +44,28 @@ const EVENT_LABEL: Record<string, string> = {
   SETTLED: "정산 완료",
 };
 
+/** 계약 해지 요청은 공구 이력에 없다 — 상세의 마지막 요청으로 한 줄을 만든다 */
+function terminationEntry(
+  termination: Detail["contractTermination"]
+): Array<HistoryEntry> {
+  if (!termination?.requesterType || !termination.requestedAt) return [];
+  const actor = ACTOR_LABEL[termination.requesterType];
+  return [
+    {
+      key: "contract-termination-request",
+      label: `${actor}가 계약 해지 요청`,
+      at: termination.requestedAt,
+      actor: termination.requesterName ?? actor,
+    },
+  ];
+}
+
 /** 서버 이력(최신순) → 처리 이력 */
 export function toHistoryEntries({
   history,
-}: Pick<Detail, "history">): Array<HistoryEntry> {
-  return history.flatMap((entry, index) => {
+  contractTermination,
+}: Pick<Detail, "history" | "contractTermination">): Array<HistoryEntry> {
+  const entries = history.flatMap((entry, index) => {
     const { eventType, actorType, occurredAt } = entry;
     const label =
       eventType in BY_ACTOR
@@ -64,4 +81,9 @@ export function toHistoryEntries({
       },
     ];
   });
+  const request = terminationEntry(contractTermination);
+  if (request.length === 0) return entries;
+  return [...entries, ...request].sort(
+    (a, b) => Date.parse(b.at ?? "") - Date.parse(a.at ?? "")
+  );
 }

@@ -52,18 +52,29 @@ export type ServerTone = "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER";
 
 /** `NotificationToggle` — C15 알림 설정의 광고성 토글 4개(화면 순서) */
 export type NotificationToggle =
-  "FOLLOW_GROUP_BUY" | "FOLLOW_POST" | "GROUP_BUY_ENDING" | "BENEFIT";
+  | "FOLLOW_GROUP_BUY"
+  | "FOLLOW_POST"
+  | "GROUP_BUY_ENDING"
+  | "BENEFIT";
 
 /** 이 화면이 여는 어드민 목록 */
 export type PendingChipTarget =
-  "INQUIRIES" | "PRODUCT_INQUIRIES" | "ORDERS" | "CLAIMS" | "REFUNDS";
+  | "INQUIRIES"
+  | "PRODUCT_INQUIRIES"
+  | "ORDERS"
+  | "CLAIMS"
+  | "REFUNDS";
 
 /** `AdminUserInquiryKind` — 최근 문의 구분 · 행 클릭 시 갈 화면 */
 export type AdminUserInquiryKind = "ONE_TO_ONE" | "PRODUCT";
 
 /** `DeviceType` — 최근 로그인 기기(User-Agent 판별) */
 export type DeviceType =
-  "ANDROID" | "IPHONE" | "DESKTOP_CHROME" | "DESKTOP_EDGE" | "UNKNOWN";
+  | "ANDROID"
+  | "IPHONE"
+  | "DESKTOP_CHROME"
+  | "DESKTOP_EDGE"
+  | "UNKNOWN";
 
 /** `InquiryStatus` — 접수 → 답변완료 단방향 */
 export type ConsumerInquiryStatus = "WAITING" | "ANSWERED";
@@ -287,6 +298,8 @@ export interface ConsumerOrderGroupSummary {
     label: string;
     count: number;
   } | null;
+  /** 마지막 환불 — 없으면 null */
+  refund?: { refundNo: string; status: string; statusLabel: string } | null;
 }
 
 /** `AdminOrderListItem` 중 이 화면이 쓰는 필드 */

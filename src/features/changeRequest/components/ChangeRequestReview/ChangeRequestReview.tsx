@@ -23,6 +23,7 @@ import {
   getChecks,
   needsHometax,
 } from "@/features/changeRequest/utils/guide";
+import { useRequesterFields } from "@/features/changeRequest/hooks/useRequesterFields";
 import { getTypeLabel } from "@/features/changeRequest/utils/requester";
 import {
   getBusinessNumber,
@@ -126,7 +127,11 @@ export default function ChangeRequestReview(props: {
   const isCreator = requester.type === "CREATOR";
   const typeLabel = getTypeLabel(detail.type);
   const businessNumber = getBusinessNumber(detail);
-  const kept = getKeptValues(detail);
+  const memberFields = useRequesterFields(detail);
+  const kept = getKeptValues(detail, memberFields);
+  const businessType = memberFields.find(
+    (field) => field.label === "사업자 구분"
+  )?.value;
 
   return (
     <>
@@ -192,7 +197,7 @@ export default function ChangeRequestReview(props: {
           {isPending && (
             <PanelSection title="확인할 것">
               <ol className="break-keep text-[13px] leading-5 text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900">
-                {getChecks(detail).map((check, index) => (
+                {getChecks(detail, businessType).map((check, index) => (
                   <li key={index} className="flex gap-2 py-[3px]">
                     <span className="w-3 shrink-0 text-sz-n-600">
                       {index + 1}

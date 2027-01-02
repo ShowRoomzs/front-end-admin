@@ -1,11 +1,16 @@
 import { DueText } from "@/common/components/Panel/DueText";
 import type { PanelColumn } from "@/common/components/Panel/PanelTable";
 import { TEXT_QUIET } from "@/common/components/Panel/panelStyle";
-import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
+import {
+  CLAIM_OUTCOME_LABEL,
+  INSPECT_NEXT_LABEL,
+  RESHIP_REASON_LABEL,
+} from "@/features/claim/constants/params";
 import type {
   ClaimListItem,
   ClaimListState,
   ClaimTask,
+  SellerClaimListItem,
 } from "@/features/claim/types";
 import {
   formatInvoice,
@@ -69,14 +74,42 @@ const invoiceText = (carrier: string | null, trackingNumber: string | null) =>
     .filter(Boolean)
     .join(" ");
 
-function checkText({ claim, disputeOpen }: ClaimListItem) {
+/** 결과 이름 — 이의를 받아들여 끝난 건은 서버 이름에 그 말이 들어 있다 */
+const outcomeText = ({ outcome }: SellerClaimListItem) =>
+  outcome && (CLAIM_OUTCOME_LABEL[outcome.code] ?? outcome.label);
+
+/** 받침이 있는 숫자로 끝나면 「과」 */
+const withParticle = (claimNumber: string) =>
+  `${claimNumber}${/[013678]$/.test(claimNumber) ? "과" : "와"}`;
+
+/** 둘이 한 상자면 상대 번호까지 — 상대가 이 쪽에 없고 자기가 대표면 건수만 안다 */
+function sameBoxText(
+  { claimNumber, collection }: SellerClaimListItem,
+  rows: ReadonlyArray<ClaimListItem>
+) {
+  if (!collection || collection.size < 2) return null;
+  const other =
+    collection.leadClaimNumber !== claimNumber
+      ? collection.leadClaimNumber
+      : rows.find(
+          ({ claim }) =>
+            claim.collection?.collectionId === collection.collectionId &&
+            claim.claimNumber !== claimNumber
+        )?.claim.claimNumber;
+  return collection.size === 2 && other
+    ? `${withParticle(other)} 한 상자`
+    : `${collection.size}건이 한 상자`;
+}
+
+function checkText(
+  { claim, disputeOpen }: ClaimListItem,
+  rows: ReadonlyArray<ClaimListItem>
+) {
   return [
     disputeOpen && "소비자 이의",
     !disputeOpen && claim.dispute?.deadlinePaused && "같은 상자의 이의로 멈춤",
     claim.openedByOperator && "운영자가 접수",
-    claim.collection &&
-      claim.collection.size > 1 &&
-      `${claim.collection.size}건이 한 상자`,
+    sameBoxText(claim, rows),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -84,12 +117,13 @@ function checkText({ claim, disputeOpen }: ClaimListItem) {
 
 /** `disputeDues` — 이의에 답할 기한. 목록에는 없어 처리할 일에서 가져온다 */
 const checkColumn = (
-  disputeDues: ReadonlyMap<number, string>
+  disputeDues: ReadonlyMap<number, string>,
+  rows: ReadonlyArray<ClaimListItem>
 ): ClaimColumn => ({
   key: "check",
   header: "확인할 것",
   render: (item) => {
-    const text = checkText(item);
+    const text = checkText(item, rows);
     const { claim, stageDueAt } = item;
     return (
       <span title={text}>
@@ -122,9 +156,11 @@ const checkColumn = (
 /** 칸마다 다른 열(시안 A2 ~ A2-g) */
 export function claimColumns(
   state: ClaimListState,
-  disputeDues: ReadonlyMap<number, string>
+  disputeDues: ReadonlyMap<number, string>,
+  /** 지금 쪽의 줄들 — 같은 상자의 상대를 찾는다 */
+  rows: ReadonlyArray<ClaimListItem>
 ): Array<ClaimColumn> {
-  const check = checkColumn(disputeDues);
+  const check = checkColumn(disputeDues, rows);
   const base = [number, type, consumer, brand, product];
   const all = [
     ...base,
@@ -135,7 +171,7 @@ export function claimColumns(
       header: "지금",
       width: 100,
       render: ({ claim }: ClaimListItem) =>
-        claim.outcome?.label ??
+        outcomeText(claim) ??
         (claim.stage === "INSPECTION" && claim.overdue
           ? "검수 기한 지남"
           : claim.statusLabel),
@@ -217,7 +253,8 @@ export function claimColumns(
           key: "reship",
           header: "보내는 사유",
           width: 130,
-          render: ({ claim }) => claim.reshipReasonLabel ?? "—",
+          render: ({ claim }) =>
+            claim.reshipReason ? RESHIP_REASON_LABEL[claim.reshipReason] : "—",
         },
         {
           key: "due",
@@ -271,7 +308,7 @@ export function claimColumns(
           key: "outcome",
           header: "결과",
           width: 100,
-          render: ({ claim }) => claim.outcome?.label ?? claim.statusLabel,
+          render: ({ claim }) => outcomeText(claim) ?? claim.statusLabel,
         },
         {
           key: "amount",

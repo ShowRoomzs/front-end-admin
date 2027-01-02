@@ -317,8 +317,12 @@ const TAX_TYPE_LABEL: Record<CreatorTaxType, string> = {
 };
 
 /** 「리워드 세금」 — 과세유형을 모르면 사업자가 낼 수 있는 두 가지를 함께 적는다. 상대가 없으면 null */
-export function rewardTaxText({ settlement }: AdminContractDetail) {
-  const { creatorTaxType, withholdingType, withholdingLabel } = settlement;
+export function rewardTaxText(
+  { settlement }: AdminContractDetail,
+  currentTaxType?: CreatorTaxType | null
+) {
+  const { withholdingType, withholdingLabel } = settlement;
+  const creatorTaxType = settlement.creatorTaxType ?? currentTaxType;
   if (creatorTaxType) return TAX_TYPE_LABEL[creatorTaxType];
   if (withholdingType === null) return null;
   return withholdingType === "TAX_INVOICE"

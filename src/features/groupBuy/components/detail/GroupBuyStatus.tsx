@@ -549,6 +549,14 @@ function TerminatedStatus({ detail }: DetailProps) {
               )
             : "운영자 결정"}
         </KvRow>
+        {/* 동의한 때는 서버에 없다 — 운영자가 동의를 확인하고 해지했다는 것만 안다 */}
+        {termination?.requesterType && termination.consentConfirmedAt && (
+          <KvRow
+            label={`${ACTOR_LABEL[termination.requesterType === "SELLER" ? "CREATOR" : "SELLER"]} 동의`}
+          >
+            운영팀 채널에서 확인
+          </KvRow>
+        )}
         <KvRow label="처리">
           {joinDot(
             monthDayTime(detail.groupBuy.endedAt),

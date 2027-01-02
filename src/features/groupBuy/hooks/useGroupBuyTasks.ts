@@ -59,7 +59,7 @@ const BEFORE_TABS: Array<AdminGroupBuyTab> = ["PREPARING", "READY"];
 const CLOSED_TABS: Array<AdminGroupBuyTab> = ["ENDED", "SETTLED", "SUSPENDED"];
 
 /** 처리할 일 — 메뉴 숫자와 같은 목록. 서버가 기한이 이른 순으로 준다 */
-export function useGroupBuyTasks(keyword: string) {
+export function useGroupBuyTasks(keyword: string, enabled = true) {
   const query = useQuery({
     queryKey: [GROUP_BUY_QUERY_KEYS.LIST, "todos", keyword],
     queryFn: () =>
@@ -70,6 +70,7 @@ export function useGroupBuyTasks(keyword: string) {
           size: GROUP_BUY_SERVER_MAX_SIZE,
         })
       ),
+    enabled,
   });
   return {
     rows: query.data ?? [],

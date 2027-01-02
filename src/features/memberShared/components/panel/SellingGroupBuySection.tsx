@@ -6,14 +6,16 @@ import {
   isPostExposureSuspended,
   POST_SUSPENDED_LABEL,
 } from "@/features/groupBuy/utils/view";
+import { useStopRequests } from "@/features/memberShared/hooks/useStopRequests";
 import type { MemberSide } from "@/features/memberShared/services/memberRelatedService";
 import { groupBuyPath } from "@/features/memberShared/utils/related";
 import { Link } from "react-router-dom";
 
-/** 판매 중이라도 눈여겨봐야 할 상태 — 「노출 중지」 · 「중단 예정」 */
-function attention(row: AdminGroupBuyListItem) {
+/** 판매 중이라도 눈여겨봐야 할 상태 — 「노출 중지」 · 「중단 예정」 · 「중단 요청」 */
+function attention(row: AdminGroupBuyListItem, request: string | undefined) {
   if (isPostExposureSuspended(row.postStatus)) return POST_SUSPENDED_LABEL;
-  return row.status === "IN_PROGRESS" ? null : row.statusLabel;
+  if (row.status !== "IN_PROGRESS") return row.statusLabel;
+  return request ?? null;
 }
 
 /** 시안 요약의 「판매 중인 공구 N」 — 끝나는 날이 가까운 순. 0건이면 제목도 없다 */
@@ -25,6 +27,7 @@ export function SellingGroupBuySection(props: {
 }) {
   const { side, total, items, isError } = props;
   const formatDue = useFormatDue();
+  const requests = useStopRequests(total > 0);
   if (total === 0) return null;
 
   return (
@@ -32,7 +35,7 @@ export function SellingGroupBuySection(props: {
       {items ? (
         <ul className="text-[13px]">
           {items.map((row) => {
-            const note = attention(row);
+            const note = attention(row, requests.get(row.groupBuyId));
             return (
               <li
                 key={row.groupBuyId}

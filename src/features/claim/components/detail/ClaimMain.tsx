@@ -10,13 +10,20 @@ import {
   PhotoDialog,
   type PhotoSide,
 } from "@/features/claim/components/dialogs/PhotoDialog";
-import { claimDetailPath } from "@/features/claim/constants/params";
+import {
+  claimDetailPath,
+  LEGAL_BASIS_TEXT,
+  RESHIP_REASON_LABEL,
+} from "@/features/claim/constants/params";
 import type { ClaimDetail, ClaimFreightRow } from "@/features/claim/types";
 import {
   eventAt,
+  exchangeFeePayment,
   feeBearerText,
+  isAcceptedRefund,
   isFreightDispute,
   refundRows,
+  splitPartner,
   type ClaimTaskKind,
 } from "@/features/claim/utils/view";
 import {
@@ -94,7 +101,6 @@ function freightRows(detail: ClaimDetail): Array<VerdictRow> {
         <SubLine>{formatWon(back)}을 더 환불</SubLine>
       </>,
     ],
-    bearer,
   ];
 }
 
@@ -113,13 +119,34 @@ function rejectRows(detail: ClaimDetail): Array<VerdictRow> {
   const isPaid = reshipFee?.status === "PAID";
   // 교환은 미리 낸 배송비로 원래 상품을 돌려보낸다
   const isCovered = reshipFee?.status === "COVERED";
+  const isExchange = type === "EXCHANGE";
+  const refund = detail.disputeRefundAmount ?? 0;
+  const goods = detail.claim.summary.orderItems.reduce(
+    (sum, item) => sum + item.price * item.claimedQuantity,
+    0
+  );
+  const option = detail.claim.summary.optionName;
   return [
-    ["소비자에게 환불", "0원", formatWon(detail.disputeRefundAmount ?? 0)],
+    [
+      "소비자에게 환불",
+      "0원",
+      isExchange && refund > goods ? (
+        <>
+          {formatWon(refund)}
+          <SubLine>
+            상품 {goods.toLocaleString()} + 교환 배송비{" "}
+            {(refund - goods).toLocaleString()}
+          </SubLine>
+        </>
+      ) : (
+        formatWon(refund)
+      ),
+    ],
     ...(back > 0
       ? [["돌려주는 배송비", "0원", formatWon(back)] as VerdictRow]
       : []),
     [
-      "소비자가 낼 재발송비",
+      isExchange ? "소비자가 낼 돈" : "소비자가 낼 재발송비",
       isCovered ? (
         <>
           없음
@@ -138,10 +165,12 @@ function rejectRows(detail: ClaimDetail): Array<VerdictRow> {
       "브랜드",
     ],
     [
-      type === "EXCHANGE" ? "원래 상품" : "상품",
-      reshipFee && !isPaid && !isCovered
-        ? "결제하면 소비자에게 다시 보냄"
-        : "소비자에게 다시 보냄",
+      "상품",
+      isExchange
+        ? `원래 상품${option ? `(${option})` : ""}을 다시 보냄`
+        : reshipFee && !isPaid && !isCovered
+          ? "결제하면 소비자에게 다시 보냄"
+          : "소비자에게 다시 보냄",
       "브랜드가 보관",
     ],
   ];
@@ -278,8 +307,27 @@ export function ClaimMain(props: {
   const isReturn = row.type === "RETURN";
   const isSettled = row.outcome !== null;
   const amounts = refundRows(detail);
+  const isAccepted = isAcceptedRefund(detail);
   const isAllRejected =
-    !!rejection && (claim.refund?.requestExpectedAmount ?? 0) === 0;
+    !isAccepted &&
+    !!rejection &&
+    (claim.refund?.requestExpectedAmount ?? 0) === 0;
+  const isFreight = kind === "DISPUTE" && isFreightDispute(detail);
+  const partner = splitPartner(detail);
+  const payment = exchangeFeePayment(detail, order);
+  const legalBasis =
+    rejection?.legalBasis && LEGAL_BASIS_TEXT[rejection.legalBasis];
+  /** 받은 송장이 없을 때 소비자가 쓸 택배사 — 처음 받은 택배사로 착불이다 */
+  const receivedCarrier = collection?.trackingNumber
+    ? null
+    : (group?.shipping?.carrierLabel ?? null);
+  /** 운영자가 대신 접수한 신청의 바탕이 된 문의 — 접수 전에 들어온 문의가 하나일 때만 안다 */
+  const earlier = row.openedByOperator
+    ? (order?.inquiries ?? []).filter(
+        (item) => item.createdAt <= row.requestedAt
+      )
+    : [];
+  const inquiry = earlier.length === 1 ? earlier[0] : null;
   const isOverturned = claim.inspection?.result === "REASON_OVERTURNED";
   const judged = row.dispute?.decidedAt ? row.dispute : null;
   const receivedAt = row.receivedAt;
@@ -288,6 +336,11 @@ export function ClaimMain(props: {
     eventAt(detail, "INSPECTION_AUTO_APPROVED");
   const isBeforeReceipt = row.stage === "INSPECTION" && !receivedAt;
   const fee = row.reshipFee;
+  // 나뉜 상대가 반려된 쪽이면 「지금」에 따로 적는다
+  const otherBoxClaims =
+    partner && !rejection
+      ? claim.sameBoxClaims.filter((item) => item !== partner)
+      : claim.sameBoxClaims;
   /** 교환을 운영자가 환불할 때 — 낸 교환 배송비까지 돌려주면 금액이 맞는다 */
   const unansweredFee =
     (detail.unansweredRefundAmount ?? 0) -
@@ -309,7 +362,16 @@ export function ClaimMain(props: {
       <div className="mt-2.5">
         <KvList labelWidth={92}>
           <KvRow label="반려 사유">{row.rejectReasonLabel ?? "—"}</KvRow>
-          <KvRow label="법적 근거">{rejection.legalBasisLabel ?? "—"}</KvRow>
+          <KvRow label="법적 근거">
+            {legalBasis ? (
+              <>
+                {legalBasis[0]}
+                <SubLine>{legalBasis[1]}</SubLine>
+              </>
+            ) : (
+              (rejection.legalBasisLabel ?? "—")
+            )}
+          </KvRow>
           {rejection.splitFromClaimNumber && (
             <KvRow label="반려한 수량">
               {row.quantity}개
@@ -370,19 +432,37 @@ export function ClaimMain(props: {
           title={isReturn ? "반품할 상품" : "교환할 상품"}
           rows={row.orderItems
             .filter((item) => item.claimedQuantity > 0)
-            .map((item, index) => ({
-              key: index,
-              name: item.productName,
-              optionName: row.exchangeOptionName
-                ? `${item.optionName ?? "—"} → ${row.exchangeOptionName}`
-                : item.optionName,
-              quantity: `${item.claimedQuantity}개`,
-              amount: item.price * item.claimedQuantity,
-              note:
-                item.orderedQuantity !== item.claimedQuantity
-                  ? `주문한 ${item.orderedQuantity}개 가운데`
-                  : undefined,
-            }))}
+            .flatMap((item, index) => {
+              const product = {
+                key: `${index}`,
+                name: item.productName,
+                optionName: row.exchangeOptionName
+                  ? `${item.optionName ?? "—"} → ${row.exchangeOptionName}`
+                  : item.optionName,
+                quantity: `${item.claimedQuantity}개`,
+                amount: item.price * item.claimedQuantity,
+                note:
+                  item.orderedQuantity !== item.claimedQuantity
+                    ? `주문한 ${item.orderedQuantity}개 가운데`
+                    : undefined,
+              };
+              // 일부만 반려했으면 나뉜 쪽까지 두 줄 — 통과를 먼저 적는다
+              if (!partner) return [product];
+              const mine = {
+                ...product,
+                quantity: `${row.quantity}개`,
+                amount: item.price * row.quantity,
+                note: rejection ? "반려" : "통과",
+              };
+              const other = {
+                ...product,
+                key: `${index}-partner`,
+                quantity: `${partner.quantity}개`,
+                amount: item.price * partner.quantity,
+                note: rejection ? "통과" : "반려",
+              };
+              return rejection ? [other, mine] : [mine, other];
+            })}
         />
       </section>
 
@@ -402,7 +482,9 @@ export function ClaimMain(props: {
               />
               <div className="mt-2.5">
                 <KvList labelWidth={92}>
-                  <KvRow label="처음 낸 사유">{row.reasonLabel}</KvRow>
+                  {!isOverturned && (
+                    <KvRow label="처음 낸 사유">{row.reasonLabel}</KvRow>
+                  )}
                   <KvRow label="1:1 문의">
                     <PanelLink to={inquiryPath(dispute.inquiryId)}>
                       {dispute.inquiryNumber ?? "문의 보기"}
@@ -473,7 +555,17 @@ export function ClaimMain(props: {
               ) : fee?.status === "PAID" ? (
                 <>
                   {formatWon(fee.amount)}
-                  <Note>소비자가 결제</Note>
+                  <Note>
+                    소비자가 결제
+                    {payment?.pgTxId && ` · ${payment.pgTxId}`}
+                  </Note>
+                </>
+              ) : payment ? (
+                <>
+                  {formatWon(payment.amount)}
+                  <Note>
+                    소비자가 결제{payment.pgTxId && ` · ${payment.pgTxId}`}
+                  </Note>
                 </>
               ) : (
                 "소비자가 결제"
@@ -493,6 +585,13 @@ export function ClaimMain(props: {
               </PanelLink>
             )}
           </KvRow>
+          {inquiry && (
+            <KvRow label="1:1 문의">
+              <PanelLink to={inquiryPath(inquiry.inquiryId)}>
+                {inquiry.inquiryNumber ?? "문의 보기"}
+              </PanelLink>
+            </KvRow>
+          )}
         </KvList>
       </DetailSection>
 
@@ -512,6 +611,11 @@ export function ClaimMain(props: {
                 "소비자가 아직 입력하지 않음"
               )}
             </KvRow>
+            {row.stage === "COLLECT_WAIT" && !isSettled && receivedCarrier && (
+              <KvRow label="회수 방법">
+                받았던 택배사로 착불<Note>{receivedCarrier}</Note>
+              </KvRow>
+            )}
             {collection?.lastTrackingAt && (
               <KvRow label="마지막 기록">
                 {[
@@ -525,18 +629,31 @@ export function ClaimMain(props: {
             {collection?.arrivedAt && (
               <KvRow label="돌려받음">
                 {formatEventTime(collection.arrivedAt)}
-                <Note>배송 추적으로 확인</Note>
+                <Note>
+                  {kind === "INSPECTION"
+                    ? "브랜드가 남긴 반품 주소"
+                    : "배송 추적으로 확인"}
+                </Note>
               </KvRow>
             )}
-            {(receivedAt || isBeforeReceipt) && (
+            {(receivedAt || isBeforeReceipt) && kind !== "INSPECTION" && (
               <KvRow label="브랜드 입고 확인">
                 {receivedAt ? formatEventTime(receivedAt) : "아직 안 함"}
               </KvRow>
             )}
             {passedAt && (
-              <KvRow label="검수">{formatEventTime(passedAt)} 통과</KvRow>
+              <KvRow label="검수">
+                {formatEventTime(passedAt)}
+                {partner ? (
+                  <Note>
+                    {row.quantity}개 통과 · {partner.quantity}개 반려
+                  </Note>
+                ) : (
+                  <> 통과{isOverturned && <Note>사유를 바꿈</Note>}</>
+                )}
+              </KvRow>
             )}
-            {claim.sameBoxClaims.map((item) => (
+            {otherBoxClaims.map((item) => (
               <KvRow key={item.claimId} label="같은 상자">
                 <PanelLink to={claimDetailPath(item.claimId)}>
                   {item.claimNumber}
@@ -549,18 +666,25 @@ export function ClaimMain(props: {
             ))}
           </KvList>
         </DetailSection>
-        {isReturn && amounts.length > 0 && !isAllRejected ? (
+        {/* 뺀 배송비를 다투는 중에는 위의 「판정에 따라 달라지는 것」이 금액을 대신한다 */}
+        {isFreight && isReturn ? null : isReturn &&
+          amounts.length > 0 &&
+          !isAllRejected ? (
           <DetailSection title="환불 금액">
             <AmountTable
               rows={amounts}
               totalLabel={
-                isSettled
+                isSettled && !(isAccepted && !detail.refundExecutedAt)
                   ? "환불"
                   : kind === "INSPECTION"
                     ? "통과하면 환불"
                     : "환불 예정"
               }
-              total={claim.refund?.requestExpectedAmount ?? 0}
+              total={
+                isAccepted
+                  ? amounts.reduce((sum, item) => sum + item.amount, 0)
+                  : (claim.refund?.requestExpectedAmount ?? 0)
+              }
             />
           </DetailSection>
         ) : detail.canRefundUnanswered && unansweredFee >= 0 ? (
@@ -585,7 +709,9 @@ export function ClaimMain(props: {
               total={detail.unansweredRefundAmount ?? 0}
             />
           </DetailSection>
-        ) : isReturn || row.stage === "INSPECTION" ? null : (
+        ) : isReturn ||
+          row.stage === "INSPECTION" ||
+          kind === "DISPUTE" ? null : (
           <DetailSection title="재발송">
             <KvList labelWidth={92}>
               <KvRow label="보낼 상품">
@@ -620,9 +746,10 @@ export function ClaimMain(props: {
       {isReturn && row.reshipReason && (
         <DetailSection title="재발송">
           <KvList labelWidth={128}>
-            <KvRow label={row.reshipReasonLabel ?? "보낼 상품"}>
-              {row.shipLabel ?? row.productLabel}
+            <KvRow label="보내는 사유">
+              {RESHIP_REASON_LABEL[row.reshipReason]}
             </KvRow>
+            <KvRow label="보낼 상품">{row.shipLabel ?? row.productLabel}</KvRow>
             <KvRow label="송장">
               {row.reshipTrackingNumber ? (
                 <InvoiceText

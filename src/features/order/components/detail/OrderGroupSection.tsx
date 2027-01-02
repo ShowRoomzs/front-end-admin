@@ -20,6 +20,7 @@ import {
   formatWon,
   toEventTime,
 } from "@/features/order/utils/format";
+import { findParcelEvent } from "@/features/order/utils/history";
 import {
   getShipItems,
   isSplitShipping,
@@ -113,7 +114,7 @@ function LastTracking(props: {
   );
 }
 
-/** 송장 한 장의 배송 — 추적 시각 · 등록한 쪽 · 배송완료 확인 방법은 서버가 대표 송장에만 준다 */
+/** 송장 한 장의 배송 — 추적 시각은 서버가 대표 송장에만 준다. 등록한 쪽과 배송완료 확인 방법은 처리 이력에서 찾는다 */
 function ParcelInfo(props: {
   group: AdminOrderGroupDetail;
   parcel: AdminOrderShipment;
@@ -123,6 +124,19 @@ function ParcelInfo(props: {
     group.shipping.trackingNumber === parcel.trackingNumber
       ? group.shipping
       : null;
+  const registered = findParcelEvent(
+    group,
+    "INVOICE_REGISTERED",
+    parcel.trackingNumber
+  );
+  const isAutoDelivered = !!findParcelEvent(
+    group,
+    "DELIVERED",
+    parcel.trackingNumber
+  )?.detail?.startsWith("자동 확인");
+  const source = main?.invoiceSource ?? registered?.actorType;
+  const deliveredNote =
+    main?.deliveredSourceLabel ?? (isAutoDelivered ? "자동 확인" : null);
   return (
     <ParcelBlock
       name={parcel.items.map((item) => item.productName).join(", ")}
@@ -134,9 +148,7 @@ function ParcelInfo(props: {
       {parcel.deliveredAt ? (
         <KvRow label="배송완료">
           {formatEventTime(parcel.deliveredAt)}
-          {main?.deliveredSourceLabel && (
-            <Note>{main.deliveredSourceLabel}</Note>
-          )}
+          {deliveredNote && <Note>{deliveredNote}</Note>}
         </KvRow>
       ) : (
         <KvRow label="마지막 기록">
@@ -156,7 +168,7 @@ function ParcelInfo(props: {
         <KvRow label="송장 등록">
           {[
             formatEventTime(parcel.shippedAt),
-            main && (main.invoiceSource === "ADMIN" ? "운영자" : "브랜드"),
+            source && (source === "ADMIN" ? "운영자" : "브랜드"),
           ]
             .filter(Boolean)
             .join(" · ")}

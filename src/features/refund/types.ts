@@ -64,20 +64,33 @@ export type RefundTaskOrigin = "PG_AUTO" | "OPERATOR";
 
 /** 큐 상태 — `RefundTaskStatus`. EXECUTING은 집행 대기 탭의 「처리 중」, VOID는 어느 탭에도 없다 */
 export type RefundTaskStatus =
-  "PENDING" | "EXECUTING" | "DONE" | "FAILED" | "VOID";
+  | "PENDING"
+  | "EXECUTING"
+  | "DONE"
+  | "FAILED"
+  | "VOID";
 
 /** 운영자 사유 — `OperatorRefundReason` */
 export type OperatorRefundReason =
+  | "NOT_RECEIVED"
   | "DISPUTE_ACCEPTED"
   | "POST_CONFIRM_DEFECT"
   | "RECALL"
   | "INSPECTION_UNANSWERED";
 
 export type ClaimChargeType =
-  "EXCHANGE_RESHIP" | "REJECT_RESHIP" | "OVERTURN_RESHIP";
+  | "EXCHANGE_RESHIP"
+  | "REJECT_RESHIP"
+  | "OVERTURN_RESHIP";
 
 export type ClaimChargeStatus =
-  "PENDING" | "PAID" | "DEDUCTED" | "COVERED" | "VOID" | "REFUNDED" | "WAIVED";
+  | "PENDING"
+  | "PAID"
+  | "DEDUCTED"
+  | "COVERED"
+  | "VOID"
+  | "REFUNDED"
+  | "WAIVED";
 
 /** 서버는 String으로 내린다 — ORIGINAL 원래 결제 · ADDITIONAL 추가 결제(교환 · 반려 재발송비) */
 export type RefundPaymentKind = "ORIGINAL" | "ADDITIONAL";

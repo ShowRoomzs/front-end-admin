@@ -9,6 +9,7 @@ import {
 import { PanelMain, SplitPanel } from "@/common/components/Panel/SplitPanel";
 import { useListUrlState } from "@/common/hooks/useListUrlState";
 import { useConsumerDetail } from "@/features/consumer/hooks/useConsumerDetail";
+import type { ConsumerIdentity } from "@/features/consumer/types/consumerDetail";
 import { orderColumns } from "@/features/order/components/list/orderColumns";
 import {
   OrderFilterBar,
@@ -46,6 +47,10 @@ import { groupTasks } from "@/features/order/utils/tasks";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 const NO_ROWS: Array<AdminOrderListItem> = [];
+/** 「김민지 5521」 — 같은 이름을 가르게 연락처 뒤 4자리를 붙인다 */
+const consumerLabel = ({ name, phone }: ConsumerIdentity) =>
+  [name, /\d{4}$/.exec(phone ?? "")?.[0]].filter(Boolean).join(" ") ||
+  undefined;
 const rowKey = (order: AdminOrderListItem) => order.orderId;
 
 /** 주문 관리(시안 06a rev.15) — 처리할 일부터 보이고, 줄을 누르면 상세로 간다 */
@@ -204,7 +209,9 @@ export default function OrderList() {
                   <OrderFilterChips
                     state={state}
                     total={total}
-                    consumerName={consumer.data?.identity.name ?? undefined}
+                    consumerName={
+                      consumer.data && consumerLabel(consumer.data.identity)
+                    }
                     onChange={setParams}
                   />
                 </>

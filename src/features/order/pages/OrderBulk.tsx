@@ -49,7 +49,11 @@ import {
   useCancelGroup,
   useRegisterShipment,
 } from "@/features/order/hooks/useOrderMutations";
-import { useLoadOrderDetail } from "@/features/order/hooks/useOrderQueries";
+import {
+  useGetGroupBuyShipping,
+  useGetLateQuantities,
+  useLoadOrderDetail,
+} from "@/features/order/hooks/useOrderQueries";
 import { useOrderTasks } from "@/features/order/hooks/useOrderTasks";
 import type {
   CancelCommand,
@@ -60,7 +64,11 @@ import {
   getOrderErrorCode,
   getOrderErrorMessage,
 } from "@/features/order/utils/apiError";
-import { formatInvoice, formatWon } from "@/features/order/utils/format";
+import {
+  formatInvoice,
+  formatNumber,
+  formatWon,
+} from "@/features/order/utils/format";
 import type { PastedInvoice } from "@/features/order/utils/pasteInvoices";
 import {
   getShipItems,
@@ -157,6 +165,20 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
   const cancelGroup = useCancelGroup();
   const openNext = useNextOrderTask();
   const loadDetail = useLoadOrderDetail();
+  const { data: quantities } = useGetLateQuantities(
+    tasks[0]?.groupBuyId ?? null
+  );
+  const { data: shipping } = useGetGroupBuyShipping();
+  const progress = shipping?.find(
+    (row) => row.groupBuyId === tasks[0]?.groupBuyId
+  );
+  /** 상품이 하나면 개수까지 — 여럿이면 나눠 적을 때 상품마다 나온다 */
+  const summaryOf = (task: OrderTodo) => {
+    const quantity = quantities?.get(task.deliveryGroupId);
+    return quantity && !hasManyItems(task.itemSummary)
+      ? `${task.itemSummary} · ${quantity}개`
+      : task.itemSummary;
+  };
 
   const invoiceOf = (id: number) => onlyDigits(numbers[id] ?? "");
   const filled = tasks.map((task) => invoiceOf(task.deliveryGroupId));
@@ -498,7 +520,7 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
                     const isSplit = items.length > 1;
                     const cell = isSplit ? cn(CELL, "border-b-0") : CELL;
                     const itemText =
-                      items.length > 0 ? itemLabel(items[0]) : task.itemSummary;
+                      items.length > 0 ? itemLabel(items[0]) : summaryOf(task);
                     let above = numbers[id] ?? "";
                     return (
                       <Fragment key={id}>
@@ -638,6 +660,15 @@ function BulkPanel(props: { title: string; tasks: Array<OrderTodo> }) {
                   <KvRow label="발송 기한">
                     <DueText dueAt={first.dueAt} unit="business" isFull />
                   </KvRow>
+                  {progress && (
+                    <KvRow label="보낸 주문">
+                      {formatNumber(progress.shippedCount)} /{" "}
+                      {formatNumber(
+                        progress.shippedCount + progress.remainingCount
+                      )}
+                      건
+                    </KvRow>
+                  )}
                   <BrandContactRow marketId={first.marketId} />
                 </KvList>
               </PanelSection>

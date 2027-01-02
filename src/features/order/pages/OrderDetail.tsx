@@ -42,6 +42,7 @@ import { ShipmentForm } from "@/features/order/components/detail/ShipmentForm";
 import {
   DetailPlaceholder,
   DialogLead,
+  Note,
   NumberMeta,
 } from "@/features/order/components/shared/detailParts";
 import {
@@ -68,7 +69,11 @@ import type {
   CancelCommand,
 } from "@/features/order/types";
 import { getOrderErrorMessage } from "@/features/order/utils/apiError";
-import { formatMonthDay, formatWon } from "@/features/order/utils/format";
+import {
+  formatMonthDay,
+  formatWon,
+  toEventTime,
+} from "@/features/order/utils/format";
 import { orderHistory } from "@/features/order/utils/history";
 import {
   toRefundRequest,
@@ -130,6 +135,10 @@ function operatorActions(group: AdminOrderGroupDetail) {
   ].filter((action) => !!action);
 }
 
+/** 소비자가 재발송 · 환불을 아직 고르지 않았는지 */
+const isChoiceLeft = (choice: AdminOrderGroupDetail["stallChoice"]) =>
+  choice !== null && choice.state !== "CHOSEN";
+
 /** 「정산」의 구매확정 줄 */
 function confirmText(group: AdminOrderGroupDetail) {
   const { purchaseConfirm, status, stallChoice, history } = group;
@@ -142,11 +151,29 @@ function confirmText(group: AdminOrderGroupDetail) {
   }
   if (purchaseConfirm?.dueAt) {
     const date = formatMonthDay(purchaseConfirm.dueAt);
-    return stallChoice?.state === "OPEN"
+    return isChoiceLeft(stallChoice)
       ? `고르지 않으면 ${date}`
       : `${date} 예정`;
   }
   return status === "RETURNING" ? "아직 정해지지 않음" : "배송완료 뒤 7일";
+}
+
+/** 배송완료를 확인하지 못한 주문의 기준 — 「송장 등록 09.09 + 28일」. 소비자가 고를 수 있는 주문에만 적는다 */
+function confirmBasis(group: AdminOrderGroupDetail) {
+  const { purchaseConfirm, shipping, stallChoice } = group;
+  if (
+    !isChoiceLeft(stallChoice) ||
+    !purchaseConfirm?.dueAt ||
+    purchaseConfirm.basis !== "SHIPPED" ||
+    !shipping.shippedAt
+  ) {
+    return null;
+  }
+  const days = toEventTime(purchaseConfirm.dueAt).diff(
+    toEventTime(shipping.shippedAt),
+    "day"
+  );
+  return `송장 등록 ${formatMonthDay(shipping.shippedAt)} + ${days}일`;
 }
 
 /** 브랜드마다 적을 것이 같으면 한 번만 적는다 */
@@ -168,6 +195,7 @@ function SettlementRows(props: {
 }) {
   const { settlement, status, actions } = props.group;
   const isCancelled = status === "CANCELLED";
+  const basis = confirmBasis(props.group);
   if (props.isRefundDue && !settlement) {
     return (
       <KvList labelWidth={116}>
@@ -178,7 +206,10 @@ function SettlementRows(props: {
   return (
     <KvList labelWidth={116}>
       {!isCancelled && (
-        <KvRow label="구매확정">{confirmText(props.group)}</KvRow>
+        <KvRow label="구매확정">
+          {confirmText(props.group)}
+          {basis && <Note>{basis}</Note>}
+        </KvRow>
       )}
       <KvRow label="정산">
         {settlement ? (

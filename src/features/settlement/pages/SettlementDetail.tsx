@@ -1,6 +1,6 @@
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import { DueText } from "@/common/components/Panel/DueText";
-import { HistorySection } from "@/common/components/Panel/HistorySection";
+import { SettlementHistorySection } from "@/features/settlement/components/detail/SettlementHistorySection";
 import { DetailTitleBar } from "@/common/components/Panel/PageTitleBar";
 import {
   PanelActions,
@@ -450,15 +450,7 @@ function DetailContent(props: {
                   : refunds
               }
             />
-            <HistorySection
-              key={settlementId}
-              items={detail.history.map((row, index) => ({
-                key: index,
-                label: [row.label, row.detail].filter(Boolean).join(" · "),
-                at: row.occurredAt,
-                actor: row.actorLabel,
-              }))}
-            />
+            <SettlementHistorySection key={settlementId} detail={detail} />
           </PanelSideBody>
           {task && (
             <TaskActions

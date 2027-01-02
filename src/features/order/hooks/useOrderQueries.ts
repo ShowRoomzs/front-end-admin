@@ -1,6 +1,8 @@
 import { ORDER_QUERY_KEYS } from "@/features/order/constants/queryKeys";
 import { orderService } from "@/features/order/services/orderService";
+import { inquiryService } from "@/features/inquiry/services/inquiryService";
 import type {
+  AdminOrderDetail,
   AdminOrderListQuery,
   AdminOrderSummaryQuery,
 } from "@/features/order/types";
@@ -41,6 +43,71 @@ export function useGetGroupBuyShipping() {
   return useQuery({
     queryKey: [ORDER_QUERY_KEYS.SHIPPING_PROGRESS],
     queryFn: orderService.getGroupBuyShipping,
+    retry: false,
+  });
+}
+
+/** 공구가 끝나는(끝난) 시각 — 발송 현황 응답에는 없어 종료일이 늦은 순 공구 목록에서 찾는다 */
+export function useGetGroupBuyEnds() {
+  return useQuery({
+    queryKey: [ORDER_QUERY_KEYS.GROUP_BUY_END],
+    queryFn: async () => {
+      const content = await orderService.getGroupBuyOptions(
+        undefined,
+        "END_AT_DESC"
+      );
+      return new Map(
+        content.map((row) => [row.groupBuyId, row.endedAt ?? row.endAt])
+      );
+    },
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** 발송 기한이 지난 주문의 상품 수량(하위주문 ID → 개수) — 처리할 일 응답에는 수량이 없다 */
+export function useGetLateQuantities(groupBuyId: number | null) {
+  return useQuery({
+    queryKey: [ORDER_QUERY_KEYS.LATE_QUANTITIES, groupBuyId],
+    queryFn: async () => {
+      const data = await orderService.getList({
+        tab: "ALL",
+        groupBuyId: groupBuyId ?? undefined,
+        shipOverdue: true,
+        page: 1,
+        size: OPTION_PAGE_SIZE,
+      });
+      return new Map(
+        data.content.flatMap((order) =>
+          order.groups.map((group) => [
+            group.deliveryGroupId,
+            group.itemQuantity,
+          ])
+        )
+      );
+    },
+    enabled: groupBuyId !== null,
+    retry: false,
+  });
+}
+
+/** 답변을 기다리는 문의의 답변 기한(문의 ID → 시각) — 주문 상세 응답에는 없어 그 소비자의 문의 목록에서 찾는다 */
+export function useGetInquiryDues(detail: AdminOrderDetail) {
+  const userId = detail.consumer.userId;
+  return useQuery({
+    queryKey: [ORDER_QUERY_KEYS.INQUIRY_DUES, userId],
+    queryFn: async () => {
+      const data = await inquiryService.getInquiryList({
+        status: "WAITING",
+        type: null,
+        keyword: "",
+        userId: String(userId),
+        page: 1,
+        size: OPTION_PAGE_SIZE,
+      });
+      return new Map(data.content.map((row) => [row.inquiryId, row.dueAt]));
+    },
+    enabled: detail.inquiries.some((row) => !row.answered),
     retry: false,
   });
 }
