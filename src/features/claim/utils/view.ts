@@ -333,6 +333,12 @@ export function refundRows(detail: ClaimDetail): Array<AmountRow> {
   const isPartial = rejection?.splitFromClaimNumber != null;
   const passed = isPartial ? detail.passedGoodsAmount : null;
   const counts = isPartial ? splitCounts(detail) : null;
+  const isAllReturned =
+    !partner &&
+    !isPartial &&
+    summary.orderItems.every(
+      (item) => item.claimedQuantity === item.orderedQuantity
+    );
   const rows: Array<AmountRow | false> = [
     {
       label: "상품 금액",
@@ -350,9 +356,11 @@ export function refundRows(detail: ClaimDetail): Array<AmountRow> {
     },
     refund.initialDeliveryFee > 0 && {
       label: "최초 배송비",
-      note: detail.deductionReason?.includes("미만")
-        ? "무료배송 기준보다 적게 남음"
-        : "무료배송으로 보낸 주문",
+      note: isAllReturned
+        ? "무료배송 주문 · 남은 상품 없음"
+        : detail.deductionReason?.includes("미만")
+          ? "무료배송 기준보다 적게 남음"
+          : "무료배송으로 보낸 주문",
       amount: -refund.initialDeliveryFee,
     },
     refund.requestDeduction === 0 && {
