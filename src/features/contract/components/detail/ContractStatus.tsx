@@ -3,6 +3,8 @@ import {
   KvRow,
   PanelSection,
 } from "@/common/components/Panel/PanelSide";
+import { useGetAdminGroupBuyDetail } from "@/features/groupBuy/hooks/useAdminGroupBuy";
+import type { GroupBuyPostStatus } from "@/features/groupBuy/types";
 import { DueLabel } from "@/common/components/Panel/DueText";
 import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
@@ -334,6 +336,25 @@ export function TerminationRequestStatus(props: {
   );
 }
 
+/** 준비 중인 공구가 무엇을 기다리는지 */
+const PREPARING_POST_LABEL: Partial<Record<GroupBuyPostStatus, string>> = {
+  NOT_WRITTEN: "게시물 등록 전",
+  WRITING: "게시물 등록 전",
+  PENDING_APPROVAL: "게시물 승인 대기",
+  REJECTED: "게시물 반려",
+};
+
+/** 계약 상세에는 게시물 상태가 없어 공구 상세에서 읽는다 */
+function PreparingPostState(props: { groupBuyId: number }) {
+  const { data } = useGetAdminGroupBuyDetail(props.groupBuyId);
+  const label = data && PREPARING_POST_LABEL[data.post.status];
+  return label ? ` · ${label}` : null;
+}
+
+/** 요청한 쪽의 상대 — 동의를 확인해야만 처리할 수 있어 처리한 건은 늘 동의한 것이다 */
+const consentLabel = (requesterType: string) =>
+  requesterType === "CREATOR" ? "브랜드 동의" : "인플루언서 동의";
+
 /** 만들어진 공구 + 계약 문서 */
 export function GroupBuyAndDocuments(props: {
   detail: AdminContractDetail;
@@ -364,6 +385,9 @@ export function GroupBuyAndDocuments(props: {
                 groupBuy.status === "READY" &&
                   contract.startAt &&
                   `${monthDayTime(contract.startAt)}에 열림`
+              )}
+              {groupBuy.status === "PREPARING" && (
+                <PreparingPostState groupBuyId={groupBuy.groupBuyId} />
               )}
             </KvRow>
             <KvRow label="계약 성립">
@@ -493,6 +517,12 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
                 "–"}
             </KvRow>
             <KvRow label="전달한 설명">{closure.memo ?? "–"}</KvRow>
+            {(cancelRequest?.requesterType === "SELLER" ||
+              cancelRequest?.requesterType === "CREATOR") && (
+              <KvRow label={consentLabel(cancelRequest.requesterType)}>
+                운영팀 채널에서 확인
+              </KvRow>
+            )}
             <KvRow label="처리">
               {joinDot(
                 monthDayTime(cancelRequest?.processedAt ?? closure.closedAt),
@@ -527,6 +557,12 @@ export function ClosedStatus(props: { detail: AdminContractDetail }) {
             <KvRow label="전달한 설명">
               {termination?.explanation ?? closure.memo ?? "–"}
             </KvRow>
+            {(termination?.requesterType === "SELLER" ||
+              termination?.requesterType === "CREATOR") && (
+              <KvRow label={consentLabel(termination.requesterType)}>
+                운영팀 채널에서 확인
+              </KvRow>
+            )}
             {termination?.groupBuyClosed &&
               detail.groupBuy.groupBuyId !== null && (
                 <KvRow label="함께 해지된 공구">

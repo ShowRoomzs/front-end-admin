@@ -1,3 +1,4 @@
+import { useGetInfluencerMemberDetail } from "@/features/influencerMember/hooks/useInfluencerMember";
 import { CopyButton } from "@/common/components/Panel/CopyButton";
 import {
   KvList,
@@ -83,7 +84,12 @@ export function ContractInfo(props: JumpProps) {
   const { detail, onJump } = props;
   const { contract, items, fixedFee, content } = detail;
   const first = items[0];
-  const taxText = rewardTaxText(detail);
+  // 사업자의 과세유형은 계약 상세에 없어 인플루언서 상세에서 읽는다
+  const isBusiness = detail.settlement.withholdingType === "TAX_INVOICE";
+  const { data: creator } = useGetInfluencerMemberDetail(
+    isBusiness ? (contract.creator?.creatorId ?? null) : null
+  );
+  const taxText = rewardTaxText(detail, creator?.business?.taxType);
   // 기준을 넘은 원고료는 바로 위 「확인할 것」에 있어 되풀이하지 않는다
   const isFeeShownAbove =
     contract.status === "REVIEW_PENDING" && isFixedFeeOver(fixedFee);
