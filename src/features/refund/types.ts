@@ -36,8 +36,8 @@ export type RefundRoute =
   | "OPERATOR"
   /** 귀책 변경 운임 환급(1021 기-93) */
   | "FREIGHT";
-/** 빈 문자열 = 경로 전체(쿼리에서 빠진다) */
-export type RefundRouteFilter = "" | RefundRoute;
+/** 빈 문자열 = 경로 전체(쿼리에서 빠진다) · DELAY = 지연배상금이 붙은 환불만(`delayedOnly`) */
+export type RefundRouteFilter = "" | RefundRoute | "DELAY";
 
 export type RefundSort = "LATEST" | "AMOUNT_DESC";
 
@@ -91,6 +91,9 @@ export type RefundExecuteOutcome = "DONE" | "FAILED" | "UNKNOWN" | "SKIPPED";
 export interface RefundFilterQuery {
   route?: RefundRoute;
   marketId?: number;
+  userId?: number;
+  /** 지연배상금이 붙은 환불만 */
+  delayedOnly?: boolean;
   /** 처리한 날(yyyy-MM-dd · 한국 날짜) — 끝난 환불에만 걸린다 */
   from?: string;
   to?: string;
@@ -102,13 +105,6 @@ export interface RefundFilterQuery {
 export interface RefundListQuery extends RefundFilterQuery, PageParams {
   view: RefundView;
   sort?: RefundSort;
-}
-
-/** 소비자 한 사람의 환불 — 묶음 조회에는 소비자 조건이 없어 상태별로 받는다 */
-export interface RefundUserQuery extends PageParams {
-  tab: RefundTab;
-  userId: number;
-  days?: number;
 }
 
 /** 처리한 날 */

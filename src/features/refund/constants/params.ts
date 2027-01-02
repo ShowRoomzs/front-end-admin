@@ -32,6 +32,7 @@ export const REFUND_ROUTE_OPTIONS: Array<{
   { value: "EXCHANGE", label: "교환" },
   { value: "OPERATOR", label: "운영자가 보낸 환불" },
   { value: "FREIGHT", label: "배송비 돌려줌" },
+  { value: "DELAY", label: "지연배상금" },
 ];
 
 /** 처리한 날 */
@@ -44,8 +45,8 @@ export const REFUND_PERIODS: Array<{
   { value: "WEEK", label: "최근 7일", days: 7 },
   { value: "MONTH", label: "최근 1개월", days: 30 },
 ];
-/** 소비자 한 사람의 환불은 기간을 따지지 않는다 */
-export const REFUND_ALL_DAYS = 3650;
+/** 소비자 한 사람의 환불은 기간을 따지지 않는다 — 비우면 서버가 최근 1개월만 준다 */
+export const REFUND_ALL_FROM = "2026-01-01";
 
 export const ACCOUNT_REASON_OPTIONS: Array<{
   value: RefundAccountReason;

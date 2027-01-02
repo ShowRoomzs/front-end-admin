@@ -33,7 +33,6 @@ import {
   refundDetailPath,
 } from "@/features/refund/constants/params";
 import {
-  useGetConsumerRefunds,
   useGetRefundList,
   useGetRefundSummary,
 } from "@/features/refund/hooks/useAdminRefund";
@@ -67,13 +66,14 @@ export default function RefundList() {
   const navigate = useNavigate();
   const { search } = useLocation();
 
-  const list = useGetRefundList(toListQuery(state), !isConsumer);
-  const consumerList = useGetConsumerRefunds(isConsumer ? userId : "");
-  const { data: summary } = useGetRefundSummary(toFilterQuery(state));
+  const list = useGetRefundList(toListQuery(state));
+  // 칸을 누르면 소비자 조건이 풀리므로 칸의 숫자는 그 소비자로 좁히지 않는다
+  const { data: summary } = useGetRefundSummary(
+    toFilterQuery({ ...state, userId: "" })
+  );
   const { data: brands = [] } = useGetOrderBrandOptions(true);
 
-  const query = isConsumer ? consumerList : list;
-  const rows = (isConsumer ? consumerList.data : list.data?.content) ?? NO_ROWS;
+  const rows = list.data?.content ?? NO_ROWS;
   const total = list.data?.pageInfo.totalResults;
 
   // 환불번호를 끝까지 적었으면 바로 상세를 연다
@@ -88,7 +88,7 @@ export default function RefundList() {
     if (exact !== null) navigate(refundDetailPath(exact), { replace: true });
   }, [exact, navigate]);
 
-  const isBlank = query.isError || (query.isSuccess && rows.length === 0);
+  const isBlank = list.isError || (list.isSuccess && rows.length === 0);
   const hasCondition = !!route || !!marketId;
   // 빈 목록이라도 조건을 골라 비었으면 조건을 바꿀 수 있어야 한다
   const hasControls =
@@ -203,7 +203,7 @@ export default function RefundList() {
 
           <PanelTable
             columns={REFUND_COLUMNS[isSearching ? "ALL" : tab]}
-            rows={query.isError ? NO_ROWS : rows}
+            rows={list.isError ? NO_ROWS : rows}
             rowKey={(item) => item.refundTaskId}
             selectedKey={null}
             opensDetail
@@ -222,16 +222,16 @@ export default function RefundList() {
                 />
               ) : (
                 <ListPlaceholder
-                  isError={query.isError}
-                  isPending={query.isPending}
-                  onRetry={query.refetch}
+                  isError={list.isError}
+                  isPending={list.isPending}
+                  onRetry={list.refetch}
                   emptyTitle={EMPTY_TITLE[tab]}
                 />
               )
             }
             scrollKey={[search, tab].join("|")}
           />
-          {!isBlank && !isConsumer && (
+          {!isBlank && (
             <PanelPager
               page={page}
               totalPages={list.data?.pageInfo.totalPages ?? 1}
