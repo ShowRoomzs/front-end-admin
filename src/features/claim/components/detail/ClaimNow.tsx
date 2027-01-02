@@ -9,12 +9,19 @@ import { NowTitle, PanelLink } from "@/common/components/Panel/StatusBlocks";
 import { formatEventTime, toKstDate } from "@/common/utils/dueText";
 import { parseServerDateTime } from "@/common/utils/formatDate";
 import { useGetBrandMemberDetail } from "@/features/brandMember/hooks/useBrandMember";
-import { INSPECT_NEXT_LABEL } from "@/features/claim/constants/params";
+import {
+  CLAIM_OUTCOME_LABEL,
+  claimDetailPath,
+  INSPECT_NEXT_LABEL,
+} from "@/features/claim/constants/params";
+import { useGetClaimRow } from "@/features/claim/hooks/useAdminClaimQueries";
 import type { ClaimDetail } from "@/features/claim/types";
 import { remainingDays } from "@/features/claim/utils/due";
 import {
   claimNowTitle,
+  isAcceptedRefund,
   isFreightDispute,
+  splitPartner,
   type ClaimTaskKind,
 } from "@/features/claim/utils/view";
 import {
@@ -71,6 +78,20 @@ export function ClaimNow(props: {
   const group = order?.groups.find(
     (item) => item.deliveryGroupId === detail.deliveryGroupId
   );
+
+  const isReshipWait =
+    outcome === null && stage === "RESHIP" && !row.reshipTrackingNumber;
+  const { data: waitingRow } = useGetClaimRow(
+    isReshipWait && !isPaused ? row.claimNumber : null
+  );
+  const partner = claim.rejection ? undefined : splitPartner(detail);
+  const { data: partnerRow } = useGetClaimRow(partner?.claimNumber ?? null);
+  const partnerOutcome = partnerRow?.claim.outcome;
+  const isAccepted = isAcceptedRefund(detail);
+  /** 이의를 받아들여 환불 대기에 넣은 환불 */
+  const refundTask = isAccepted
+    ? group?.refunds.find((item) => item.source === "OPERATOR_REASON")
+    : undefined;
 
   /** 멈췄으면 「멈춤 · 남은 N일」, 아니면 기한 */
   const dueRow = (dueAt: string, note?: string): ReactNode =>
@@ -184,6 +205,11 @@ export function ClaimNow(props: {
             )}
           </>
         )}
+        {waitingRow?.stageDueAt && (
+          <KvRow label="재발송 기한">
+            <DueText dueAt={waitingRow.stageDueAt} unit="business" isFull />
+          </KvRow>
+        )}
         {outcome === null && stage === "RESHIP" && kind === null && (
           <KvRow label="보낼 상품">{row.shipLabel ?? row.productLabel}</KvRow>
         )}
@@ -216,7 +242,26 @@ export function ClaimNow(props: {
             </Note>
           </KvRow>
         )}
-        {isRefund && kind !== "DISPUTE" && (
+        {isAccepted && kind !== "DISPUTE" && (
+          <>
+            <KvRow label="환불 관리">
+              <PanelLink
+                to={`/order/refund?keyword=${encodeURIComponent(refundTask?.refundNo ?? claim.orderNumber)}`}
+              >
+                {refundTask?.refundNo ?? "환불 보기"}
+              </PanelLink>
+            </KvRow>
+            <KvRow label="환불 금액">{refundText}</KvRow>
+            {(reshipFee?.status === "VOID" ||
+              reshipFee?.status === "REFUNDED") && (
+              <KvRow label="재발송비">
+                {formatWon(reshipFee.amount)}{" "}
+                {reshipFee.status === "VOID" ? "청구 취소" : "돌려줌"}
+              </KvRow>
+            )}
+          </>
+        )}
+        {isRefund && !isAccepted && kind !== "DISPUTE" && (
           <>
             <KvRow label="환불">{refundText}</KvRow>
             <KvRow label="환불 방법">
@@ -234,6 +279,18 @@ export function ClaimNow(props: {
         )}
         {outcome && !isRefund && row.completedAt && (
           <KvRow label="끝난 때">{formatEventTime(row.completedAt)}</KvRow>
+        )}
+        {partner && (
+          <KvRow label="반려한 상품">
+            <PanelLink to={claimDetailPath(partner.claimId)}>
+              {partner.claimNumber}
+            </PanelLink>{" "}
+            ·{" "}
+            {partnerOutcome
+              ? (CLAIM_OUTCOME_LABEL[partnerOutcome.code] ??
+                partnerOutcome.label)
+              : partner.statusLabel}
+          </KvRow>
         )}
         {claim.result?.confirmDueAt && !claim.purchaseConfirm && (
           <KvRow label="자동 구매확정">

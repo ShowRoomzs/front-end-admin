@@ -1,9 +1,12 @@
 import type {
   ClaimListParams,
   ClaimListTab,
+  ClaimOutcomeCode,
   ClaimPeriod,
   ClaimReason,
+  ClaimRejectLegalBasis,
   ClaimRejectReason,
+  ClaimReshipReason,
   ClaimSort,
   ClaimType,
   InspectDraft,
@@ -12,6 +15,25 @@ import type {
 export const CLAIM_LIST_PATH = "/order/claim";
 export const claimDetailPath = (claimId: number) =>
   `${CLAIM_LIST_PATH}/${claimId}`;
+
+/** 끝난 결과 · 보내는 사유 — 시안의 이름. 없는 것은 서버가 준 이름을 그대로 쓴다 */
+export const CLAIM_OUTCOME_LABEL: Partial<Record<ClaimOutcomeCode, string>> = {
+  REJECTED: "반려 확정",
+};
+export const RESHIP_REASON_LABEL: Record<ClaimReshipReason, string> = {
+  EXCHANGE: "검수 통과 · 새 상품",
+  REJECT_RETURN: "검수 반려 · 원래 상품",
+};
+/** 반려의 법적 근거 — [조항, 풀어 쓴 뜻] */
+export const LEGAL_BASIS_TEXT: Partial<
+  Record<ClaimRejectLegalBasis, [string, string]>
+> = {
+  ART17_1: ["전자상거래법 제17조 1항", "반품할 수 있는 기간이 지났을 때"],
+  ART17_2_2: [
+    "전자상거래법 제17조 2항 2호",
+    "사용해서 가치가 뚜렷이 줄었을 때",
+  ],
+};
 
 /** 단계 6가지는 파트너센터 탭과 같다 */
 export const CLAIM_TAB_LABEL: Record<ClaimListTab, string> = {

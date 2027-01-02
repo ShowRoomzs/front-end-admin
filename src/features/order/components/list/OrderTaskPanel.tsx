@@ -10,14 +10,16 @@ import {
   ORDER_LIST_PATH,
 } from "@/features/order/constants/params";
 import {
+  useGetGroupBuyEnds,
   useGetGroupBuyShipping,
   useGetOrderBrandOptions,
 } from "@/features/order/hooks/useOrderQueries";
 import type { GroupBuyShipping, OrderTodo } from "@/features/order/types";
-import { formatNumber } from "@/features/order/utils/format";
+import { formatMonthDay, formatNumber } from "@/features/order/utils/format";
 import { taskRowPath, type OrderTaskRow } from "@/features/order/utils/tasks";
 import { LastMemo } from "@/features/recordMemo/components/LastMemo";
 import { mergeMemos } from "@/features/recordMemo/utils/mergeMemos";
+import dayjs from "dayjs";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -78,7 +80,18 @@ const TASK_COLUMNS: Array<PanelColumn<OrderTaskRow>> = [
   },
 ];
 
-const PROGRESS_COLUMNS: Array<PanelColumn<GroupBuyShipping>> = [
+interface ProgressRow extends GroupBuyShipping {
+  /** 공구가 끝나는(끝난) 시각 */
+  endAt: string | undefined;
+}
+
+const endText = (endAt: string | undefined) => {
+  if (!endAt) return "—";
+  const date = formatMonthDay(endAt);
+  return date === dayjs().format("MM.DD") ? "오늘" : date;
+};
+
+const PROGRESS_COLUMNS: Array<PanelColumn<ProgressRow>> = [
   {
     key: "title",
     header: "공구",
@@ -89,6 +102,12 @@ const PROGRESS_COLUMNS: Array<PanelColumn<GroupBuyShipping>> = [
     header: "브랜드",
     width: 150,
     render: (row) => row.brandName,
+  },
+  {
+    key: "end",
+    header: "공구 종료",
+    width: 138,
+    render: (row) => endText(row.endAt),
   },
   {
     key: "due",
@@ -117,7 +136,12 @@ const PROGRESS_COLUMNS: Array<PanelColumn<GroupBuyShipping>> = [
 function ShippingProgressSection() {
   const navigate = useNavigate();
   const { data, isError, isPending, refetch } = useGetGroupBuyShipping();
+  const { data: ends } = useGetGroupBuyEnds();
   const { data: brands } = useGetOrderBrandOptions(true);
+  const rows = (data ?? []).map((row) => ({
+    ...row,
+    endAt: ends?.get(row.groupBuyId),
+  }));
 
   const openOrders = (row: GroupBuyShipping) => {
     // 주문 목록의 공구 조건은 브랜드에 딸려 있는데 이 응답에는 브랜드 이름만 있다
@@ -141,7 +165,7 @@ function ShippingProgressSection() {
       </h2>
       <PanelTable
         columns={PROGRESS_COLUMNS}
-        rows={data ?? []}
+        rows={rows}
         rowKey={(row) => row.groupBuyId}
         selectedKey={null}
         opensDetail

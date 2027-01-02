@@ -31,6 +31,27 @@ export function useGetClaimSearch(keyword: string, page: number, size: number) {
   });
 }
 
+/**
+ * 접수번호로 찾은 목록 한 줄 — 상세에 없는 값(재발송 기한 · 같은 상자 신청의 결과)을 읽는다.
+ * 상세와 달리 목록은 조회 기록을 남기지 않는다.
+ */
+export function useGetClaimRow(claimNumber: string | null) {
+  return useQuery({
+    queryKey: [ADMIN_CLAIM_QUERY_KEYS.LIST, "row", claimNumber],
+    queryFn: () =>
+      adminClaimService.getList({
+        tab: "ALL",
+        q: claimNumber as string,
+        sort: "REQUESTED_DESC",
+        page: 1,
+        size: 20,
+      }),
+    enabled: claimNumber !== null,
+    select: ({ content }) =>
+      content.find(({ claim }) => claim.claimNumber === claimNumber),
+  });
+}
+
 const SERVER_TABS: Array<ClaimTab> = [
   "COLLECT_WAIT",
   "COLLECTING",

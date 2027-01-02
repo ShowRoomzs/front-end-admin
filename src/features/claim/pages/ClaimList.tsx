@@ -274,7 +274,7 @@ export default function ClaimList() {
                     </FilterRow>
                   )}
               <PanelTable
-                columns={claimColumns(state, disputeDues)}
+                columns={claimColumns(state, disputeDues, rows)}
                 rows={shown.isError ? NO_ROWS : rows}
                 rowKey={(item) => item.claim.claimId}
                 selectedKey={null}

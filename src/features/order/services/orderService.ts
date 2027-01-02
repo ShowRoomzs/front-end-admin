@@ -90,13 +90,16 @@ export const orderService = {
    * 목록이다. 서버(`AdminGroupBuyController` · `PagingRequest`)에는 페이지 크기 상한이 없어
    * 최근 100건으로 끊는다 — 더 오래된 공구는 브랜드를 먼저 고르면 나온다.
    */
-  getGroupBuyOptions: async (marketId?: number) => {
+  getGroupBuyOptions: async (
+    marketId?: number,
+    sort: "CREATED_DESC" | "END_AT_DESC" = "CREATED_DESC"
+  ) => {
     const { data } = await apiInstance.get<PageResponse<AdminGroupBuyListItem>>(
       "/admin/group-buys",
       {
         params: paramsToSearchParams({
           marketId,
-          sort: "CREATED_DESC",
+          sort,
           page: 1,
           size: 100,
         }),

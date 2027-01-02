@@ -1,4 +1,5 @@
 import { CopyButton } from "@/common/components/Panel/CopyButton";
+import { DueLabel } from "@/common/components/Panel/DueText";
 import { KvList, KvRow } from "@/common/components/Panel/PanelSide";
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
 import {
@@ -6,15 +7,18 @@ import {
   PanelLink,
   QuoteBox,
 } from "@/common/components/Panel/StatusBlocks";
+import { useBusinessHolidays } from "@/common/hooks/useDue";
 import { formatEventTime } from "@/common/utils/dueText";
 import { UnmaskModal } from "@/features/consumer/components/UnmaskModal";
 import { formatCountdown } from "@/features/consumer/utils/view";
+import { getAnswerDue } from "@/features/inquiry/utils/answerDue";
 import {
   Note,
   TwoColumns,
 } from "@/features/order/components/shared/detailParts";
 import { PAYMENT_STATUS_LABEL } from "@/features/order/constants/labels";
 import { consumerPath, inquiryPath } from "@/features/order/constants/params";
+import { useGetInquiryDues } from "@/features/order/hooks/useOrderQueries";
 import { useRecipientUnmask } from "@/features/order/hooks/useRecipientUnmask";
 import type { AdminOrderDetail } from "@/features/order/types";
 import { formatFullDateTime, formatWon } from "@/features/order/utils/format";
@@ -170,9 +174,29 @@ export function RecipientAndPayment(props: { detail: AdminOrderDetail }) {
   );
 }
 
-/** 이 주문의 문의 — 답변을 기다리는 문의는 글까지 보인다. 번호와 사진은 1:1 문의를 열어야 보인다(열면 기록이 남는다) */
+/** 「답변 완료」 · 「답변 기한 2시간 지남」 · 「답변 대기 · 09.21 12:20까지」 */
+function AnswerState(props: {
+  isAnswered: boolean;
+  dueAt: string | undefined;
+}) {
+  const { isAnswered, dueAt } = props;
+  const holidays = useBusinessHolidays();
+  if (isAnswered) return <span>답변 완료</span>;
+  if (!dueAt) return <span>답변 대기</span>;
+  const due = getAnswerDue({ dueAt }, holidays);
+  return due.tone === "over" ? (
+    <DueLabel
+      due={{ text: `답변 기한 ${due.text}`, tone: due.tone, date: "" }}
+    />
+  ) : (
+    <span>답변 대기 · {due.dateText}</span>
+  );
+}
+
+/** 이 주문의 문의 — 답변을 기다리는 문의는 기한과 글까지 보인다. 사진은 1:1 문의를 열어야 보인다(열면 기록이 남는다) */
 export function OrderInquiries(props: { detail: AdminOrderDetail }) {
   const { inquiries } = props.detail;
+  const { data: dues } = useGetInquiryDues(props.detail);
   if (inquiries.length === 0) return null;
   return (
     <DetailSection title={`이 주문의 문의 ${inquiries.length}건`}>
@@ -183,7 +207,10 @@ export function OrderInquiries(props: { detail: AdminOrderDetail }) {
               {row.inquiryNumber ?? "1:1 문의"}
             </PanelLink>
             <span>{row.typeLabel}</span>
-            <span>{row.answered ? "답변 완료" : "답변 대기"}</span>
+            <AnswerState
+              isAnswered={row.answered}
+              dueAt={dues?.get(row.inquiryId)}
+            />
             <span className="ml-auto text-[12px] tabular-nums">
               {formatEventTime(row.createdAt)}
             </span>

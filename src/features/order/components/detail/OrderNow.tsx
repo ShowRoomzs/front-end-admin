@@ -67,6 +67,16 @@ function NowRows(props: {
   const stalled = isSplit
     ? group.shipments.filter((row) => row.stall).flatMap((row) => row.items)
     : [];
+  // 운영자가 취소했을 때만 이름이 온다
+  const cancelledBy = group.history.find(
+    (event) =>
+      event.actorName &&
+      [
+        "CANCELLED_BY_SELLER",
+        "CANCEL_REQUEST_APPROVED",
+        "LOST_RESOLVED",
+      ].includes(event.eventType)
+  )?.actorName;
   const doneRefund = group.refunds.reduce(
     (sum, refund) => sum + (refund.status === "VOID" ? 0 : refund.amount),
     0
@@ -87,7 +97,22 @@ function NowRows(props: {
             {requested
               .map((item) => `${item.productName} ${item.quantity}개`)
               .join(", ") || "주문 전체"}
-            <Note>{cancelRequest.reasonLabel}</Note>
+            <Note>
+              {[
+                cancelRequest.reasonLabel,
+                // 환불 예정을 알 수 없는 일부 취소는 상품 금액이라도 적는다
+                requestAmount === null &&
+                  requested.length > 0 &&
+                  formatWon(
+                    requested.reduce(
+                      (sum, item) => sum + item.price * item.quantity,
+                      0
+                    )
+                  ),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Note>
             {cancelRequest.reasonDetail && (
               <span className="block text-sz-n-700">
                 {cancelRequest.reasonDetail}
@@ -198,7 +223,11 @@ function NowRows(props: {
               .filter(Boolean)
               .join(" · ") || "적지 않음"}
           </KvRow>
-          <KvRow label="처리">{formatEventTime(cancel.cancelledAt)}</KvRow>
+          <KvRow label="처리">
+            {[formatEventTime(cancel.cancelledAt), cancelledBy]
+              .filter(Boolean)
+              .join(" · ")}
+          </KvRow>
         </>
       )}
       {(groupTaskKind(group) !== null ||

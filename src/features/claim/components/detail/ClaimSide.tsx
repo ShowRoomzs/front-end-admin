@@ -22,7 +22,9 @@ import type { ClaimDetail, InspectDraft } from "@/features/claim/types";
 import type { Verdict } from "@/features/claim/components/detail/ClaimMain";
 import {
   claimHistory,
+  confirmedText,
   isFreightDispute,
+  splitPartner,
   type ClaimTaskKind,
 } from "@/features/claim/utils/view";
 import { Note } from "@/features/order/components/shared/detailParts";
@@ -65,6 +67,7 @@ export function ClaimSide(props: {
   const isFreight = isFreightDispute(detail);
   const isAccepted = verdict === "ACCEPT";
   const confirm = claim.purchaseConfirm;
+  const confirmed = confirmedText(detail, order);
   const settlementId = order?.groups.find(
     (group) => group.deliveryGroupId === detail.deliveryGroupId
   )?.settlement?.settlementId;
@@ -184,7 +187,8 @@ export function ClaimSide(props: {
 
         <PanelSection title="정산">
           <KvList labelWidth={116}>
-            {confirm && (
+            {confirmed && <KvRow label="구매확정">{confirmed}</KvRow>}
+            {confirm && !confirmed && (
               <KvRow label="구매확정">
                 {confirm.paused && row.reshipReason === "EXCHANGE" ? (
                   <>
@@ -216,18 +220,29 @@ export function ClaimSide(props: {
                 </>
               ) : (
                 <>
-                  {isReturnRefund
-                    ? "환불하면 들어가지 않음"
-                    : "아직 들어가지 않음"}
+                  {isReturnRefund && splitPartner(detail)
+                    ? `통과한 ${row.quantity}개는 들어가지 않음`
+                    : isReturnRefund
+                      ? "환불하면 들어가지 않음"
+                      : "아직 들어가지 않음"}
                 </>
               )}
             </KvRow>
             {settlement?.deductOnPass && (
-              <KvRow label="환불하면">브랜드의 다음 정산에서 차감</KvRow>
+              <KvRow label="환불하면">
+                {/* 탈퇴한 브랜드는 다음 정산이 없어 차감할 수 없다 — 서버도 「회수할 수 없음」으로 남긴다 */}
+                {kind === "INSPECTION" ? (
+                  <>
+                    {detail.brandName}에 청구<Note>다음 정산이 없음</Note>
+                  </>
+                ) : (
+                  "브랜드의 다음 정산에서 차감"
+                )}
+              </KvRow>
             )}
           </KvList>
         </PanelSection>
-        <HistorySection items={claimHistory(detail)} />
+        <HistorySection items={claimHistory(detail, order)} />
       </PanelSideBody>
 
       {kind && (
