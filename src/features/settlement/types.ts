@@ -85,7 +85,8 @@ export type SettlementEventType =
   | "CLAWBACK_REGISTERED"
   | "CLAWBACK_APPLIED"
   | "CLAWBACK_UNRECOVERABLE"
-  | "RECALCULATED";
+  | "RECALCULATED"
+  | "CASH_RECEIPT_SUBMITTED";
 
 export type SettlementActorType =
   | "SYSTEM"

@@ -79,18 +79,30 @@ export function RefundMain(props: {
       }));
   const totalQuantity =
     products?.reduce((sum, { quantity }) => sum + parseInt(quantity), 0) ?? 0;
+  const productAmount = products?.reduce((sum, row) => sum + row.amount, 0);
+  // 전부 취소하면 배송비도 함께 돌려준다
+  const deliveryFee =
+    !claimItems && group && productAmount !== undefined && amount !== null
+      ? amount - productAmount
+      : 0;
   // 반품은 왜 이만큼인지 풀어 적는다 — 이 환불의 금액과 맞을 때만
   const amountRows =
     claim && claim.claim.refund?.requestExpectedAmount === amount && !isTransfer
       ? refundRows(claim)
       : !isTransfer &&
-          products?.reduce((sum, row) => sum + row.amount, 0) === amount
+          productAmount !== undefined &&
+          (deliveryFee === 0
+            ? productAmount === amount
+            : deliveryFee === group?.deliveryFee)
         ? [
             {
               label: "상품 금액",
               note: totalQuantity > 1 ? `${totalQuantity}개` : undefined,
-              amount,
+              amount: productAmount,
             },
+            ...(deliveryFee > 0
+              ? [{ label: "배송비", amount: deliveryFee }]
+              : []),
           ]
         : [];
 

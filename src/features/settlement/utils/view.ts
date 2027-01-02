@@ -1,3 +1,4 @@
+import { joinEventText } from "@/common/utils/eventText";
 import type {
   SettlementDetail,
   SettlementHistory,
@@ -7,6 +8,7 @@ import type {
   TaxDocumentType,
 } from "@/features/settlement/types";
 import { md, won } from "@/features/settlement/utils/format";
+import { withSubjectParticle } from "@/features/thread/utils/format";
 
 /** 확정 전(정산 확인 중 · 조정 협의) — 지급 · 증빙이 비어 있다 */
 export function isBeforeConfirm(status: SettlementStatus): boolean {
@@ -89,6 +91,22 @@ export function historyText(
       return first?.startsWith("수정세금계산서")
         ? "수정세금계산서 등록"
         : "수수료 세금계산서 등록";
+    case "ADJUSTMENT_REQUESTED":
+      return `${withSubjectParticle(row.actorLabel)} 조정 요청`;
+    case "ADJUSTMENT_COUNTERED": {
+      const offered = row.detail?.match(/[\d,]+원/)?.[0];
+      return offered
+        ? `${withSubjectParticle(row.actorLabel)} ${offered} 제안`
+        : joinEventText(row.label, row.detail);
+    }
+    case "CONFIRMED_BY_EXPIRY":
+      return "조정 기한 만료 · 원래 금액으로 확정";
+    case "TAX_INVOICE_SUBMITTED":
+      return "세금계산서 제출";
+    case "CASH_RECEIPT_SUBMITTED":
+      return "현금영수증 제출";
+    case "WITHHOLDING_RECEIPT_SKIPPED":
+      return [row.label, first].filter(Boolean).join(" · ");
     case "TAX_INVOICE_REJECTED":
       return "세금계산서 반려";
     case "PAYOUT_PAID":
@@ -104,7 +122,7 @@ export function historyText(
         .filter(Boolean)
         .join(" · ");
     default:
-      return [row.label, row.detail].filter(Boolean).join(" · ");
+      return joinEventText(row.label, row.detail);
   }
 }
 

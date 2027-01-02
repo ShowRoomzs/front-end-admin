@@ -1,4 +1,5 @@
 import type { HistoryEntry } from "@/common/components/Panel/HistorySection";
+import { joinEventText } from "@/common/utils/eventText";
 import { CLAIM_OUTCOME_LABEL } from "@/features/claim/constants/params";
 import type {
   ClaimDetail,
@@ -126,7 +127,7 @@ function historyLabel(
 ): string {
   const { summary, rejection, refund, reshipFeeCharged } = detail.claim;
   const { reshipFee, type, dispute, outcome } = summary;
-  const asServer = [item.eventLabel, item.detail].filter(Boolean).join(" · ");
+  const asServer = joinEventText(item.eventLabel, item.detail);
   /** 반려하면서 소비자에게 결제를 청한 재발송비 */
   const requested =
     rejection &&
