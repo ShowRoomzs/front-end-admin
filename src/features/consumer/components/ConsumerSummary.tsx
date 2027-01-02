@@ -33,6 +33,7 @@ import {
   orderBrand,
   orderPath,
   orderProduct,
+  isRefundFailed,
   orderStatus,
   recentInquiryPath,
 } from "@/features/consumer/utils/view";
@@ -46,11 +47,18 @@ import {
 import { MemberTaskSection } from "@/features/memberShared/components/panel/MemberTasks";
 import { eventDate, won } from "@/features/memberShared/utils/format";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Link, useLocation } from "react-router-dom";
 
 /** 시안 `.gl` — 왼쪽 링크 · 오른쪽 12px 상태 */
 function LinkList(props: {
-  items: Array<{ key: string | number; to: string; text: string; end: string }>;
+  items: Array<{
+    key: string | number;
+    to: string;
+    text: string;
+    end: string;
+    isWarning?: boolean;
+  }>;
 }) {
   return (
     <ul className="text-[13px] leading-5">
@@ -62,7 +70,16 @@ function LinkList(props: {
           <Link to={item.to} className={`${LINK_CLASS} min-w-0 truncate`}>
             {item.text}
           </Link>
-          <span className="shrink-0 text-[12px] text-sz-n-600">{item.end}</span>
+          <span
+            className={cn(
+              "shrink-0 text-[12px]",
+              item.isWarning
+                ? "font-semibold text-sz-warning-text"
+                : "text-sz-n-600"
+            )}
+          >
+            {item.end}
+          </span>
         </li>
       ))}
     </ul>
@@ -91,6 +108,7 @@ function RecentOrders({ detail }: { detail: ConsumerDetail }) {
           to: orderPath(order.orderId),
           text: `${orderProduct(order)} · ${orderBrand(order)}`,
           end: orderStatus(order),
+          isWarning: isRefundFailed(order),
         }))}
       />
     </PanelSection>

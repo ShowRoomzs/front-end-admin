@@ -101,8 +101,21 @@ export function needsHometax(detail: ChangeRequestDetailInfo) {
   );
 }
 
+function accountHolderRule(businessType: string | null | undefined) {
+  if (businessType?.includes("법인")) {
+    return "법인사업자는 법인 명의 계좌만 쓸 수 있습니다.";
+  }
+  return businessType
+    ? "개인사업자는 대표자 이름도 쓸 수 있습니다."
+    : "개인사업자는 대표자 이름도 쓸 수 있고, 법인사업자는 법인 명의 계좌만 쓸 수 있습니다.";
+}
+
 /** 「확인할 것」 — 서류 · 홈택스와 비교할 것만 */
-export function getChecks(detail: ChangeRequestDetailInfo): Array<ReactNode> {
+export function getChecks(
+  detail: ChangeRequestDetailInfo,
+  /** 브랜드 회원 상세의 「사업자 구분」 — 모르면 두 경우를 함께 적는다 */
+  businessType?: string | null
+): Array<ReactNode> {
   switch (detail.type) {
     case "BUSINESS_INFO":
       return getBusinessInfoChecks(detail);
@@ -113,8 +126,7 @@ export function getChecks(detail: ChangeRequestDetailInfo): Array<ReactNode> {
         </>,
         <>
           예금주가 <b>{detail.holderCheck?.companyName ?? "등록된 상호"}</b>
-          인지. 개인사업자는 대표자 이름도 쓸 수 있고, 법인사업자는 법인 명의
-          계좌만 쓸 수 있습니다.
+          인지. {accountHolderRule(businessType)}
         </>,
       ];
     case "CREATOR_ACCOUNT":

@@ -1,4 +1,5 @@
 import type { AdminGroupBuyListItem } from "@/features/groupBuy/types";
+import { GroupBuyStatusText } from "@/features/memberShared/components/panel/GroupBuyStatusText";
 import { SettlementStatusText } from "@/features/memberShared/components/panel/SettlementStatusText";
 import type { StatColumn } from "@/features/memberShared/components/panel/StatTable";
 import type { MemberSide } from "@/features/memberShared/services/memberRelatedService";
@@ -37,8 +38,7 @@ export function groupBuyColumns(
       key: "status",
       header: "상태",
       width: 132,
-      render: (row) =>
-        row.status === "IN_PROGRESS" ? "판매 중" : row.statusLabel,
+      render: (row) => <GroupBuyStatusText row={row} />,
     },
   ];
 }

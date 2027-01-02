@@ -131,9 +131,23 @@ export function getChangedValues(
   }));
 }
 
-/** 이 요청으로 바뀌지 않는 값 — 접어 둔다 */
+/** 시안 05의 「안 바뀌는 정보」 순서 — 없는 이름은 뒤로 */
+const KEPT_ORDER = [
+  "이름",
+  "사업자 구분",
+  "사업자 여부",
+  "상호",
+  "대표자명",
+  "사업자등록번호",
+  "정산 계좌",
+  "예금주",
+  "본인인증 이름",
+];
+
+/** 이 요청으로 바뀌지 않는 값 — 접어 둔다. `member`는 회원 상세에서 읽은 지금 값 */
 export function getKeptValues(
-  detail: ChangeRequestDetailInfo
+  detail: ChangeRequestDetailInfo,
+  member: Array<KeptValue> = []
 ): Array<KeptValue> {
   const kept = detail.diff
     .filter(
@@ -149,12 +163,14 @@ export function getKeptValues(
         row.source !== "DERIVED" ||
         row.fieldKey === "CREATOR_BUSINESS_REG_NUMBER"
     )
-    .map((row): KeptValue => ({
-      label: toLabel(row.label, row.fieldKey),
-      value: formatValue(row.fieldKey, row.currentValue),
-      note:
-        row.fieldKey === "ACCOUNT_HOLDER" ? getHolderNote(detail) : undefined,
-    }));
+    .map(
+      (row): KeptValue => ({
+        label: toLabel(row.label, row.fieldKey),
+        value: formatValue(row.fieldKey, row.currentValue),
+        note:
+          row.fieldKey === "ACCOUNT_HOLDER" ? getHolderNote(detail) : undefined,
+      })
+    );
 
   const known = new Set(detail.diff.map((row) => row.label));
   const references = detail.referenceItems
@@ -165,7 +181,20 @@ export function getKeptValues(
         ? hideResidentNumber(item.value)
         : item.value,
     }));
-  return [...kept, ...references];
+  const shown = new Set(
+    [...kept, ...references, ...getChangedValues(detail)].map(
+      (item) => item.label
+    )
+  );
+  const order = (item: KeptValue) => {
+    const index = KEPT_ORDER.indexOf(item.label);
+    return index < 0 ? KEPT_ORDER.length : index;
+  };
+  return [
+    ...kept,
+    ...references,
+    ...member.filter((item) => !shown.has(item.label)),
+  ].sort((a, b) => order(a) - order(b));
 }
 
 function getHolderNote(detail: ChangeRequestDetailInfo) {

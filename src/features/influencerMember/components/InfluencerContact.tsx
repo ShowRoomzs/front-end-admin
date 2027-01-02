@@ -1,4 +1,5 @@
 import { LINK_CLASS } from "@/common/components/Panel/panelStyle";
+import { useOperatorChannel } from "@/features/influencerMember/hooks/useOperatorChannel";
 import type { AdminCreatorDetail } from "@/features/influencerMember/types";
 import { instagramHandle } from "@/features/influencerMember/utils/view";
 import {
@@ -17,6 +18,10 @@ export function InfluencerContact(props: {
 }) {
   const { detail, isFull = false, keyword } = props;
   const { basic, identity, rail } = detail;
+  const channel = useOperatorChannel(
+    isFull ? rail.operatorChannelThreadId : null,
+    basic.showroomName
+  );
   const links = [
     basic.instagramUrl && {
       label: `인스타그램 ${instagramHandle(basic.instagramUrl)}`,
@@ -51,7 +56,11 @@ export function InfluencerContact(props: {
         </span>
       )}
       {isFull && rail.operatorChannelThreadId !== null && (
-        <ChannelRow to={threadPath(rail.operatorChannelThreadId)} />
+        <ChannelRow
+          to={threadPath(rail.operatorChannelThreadId)}
+          lastMessageAt={channel?.lastMessageAt}
+          unread={channel?.unreadCount}
+        />
       )}
     </ContactSection>
   );
