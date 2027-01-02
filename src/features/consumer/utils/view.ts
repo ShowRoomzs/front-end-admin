@@ -69,11 +69,11 @@ export function orderBrand(order: ConsumerRecentOrder): string {
     : first.brandName;
 }
 
-/** 반품·교환이 있으면 그 상태(「반품완료」), 없으면 배송 상태 */
 /** 환불이 실패한 주문 — 다른 상태보다 먼저 알린다 */
 export const isRefundFailed = (order: ConsumerRecentOrder) =>
   order.groups.some((group) => group.refund?.status === "FAILED");
 
+/** 반품·교환이 있으면 그 상태(「반품완료」), 없으면 배송 상태 */
 export function orderStatus(order: ConsumerRecentOrder): string {
   if (isRefundFailed(order)) return "환불 실패";
   const group = order.groups[0];

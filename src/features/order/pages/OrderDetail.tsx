@@ -135,6 +135,10 @@ function operatorActions(group: AdminOrderGroupDetail) {
   ].filter((action) => !!action);
 }
 
+/** 소비자가 재발송 · 환불을 아직 고르지 않았는지 */
+const isChoiceLeft = (choice: AdminOrderGroupDetail["stallChoice"]) =>
+  choice !== null && choice.state !== "CHOSEN";
+
 /** 「정산」의 구매확정 줄 */
 function confirmText(group: AdminOrderGroupDetail) {
   const { purchaseConfirm, status, stallChoice, history } = group;
@@ -147,7 +151,9 @@ function confirmText(group: AdminOrderGroupDetail) {
   }
   if (purchaseConfirm?.dueAt) {
     const date = formatMonthDay(purchaseConfirm.dueAt);
-    return stallChoice ? `고르지 않으면 ${date}` : `${date} 예정`;
+    return isChoiceLeft(stallChoice)
+      ? `고르지 않으면 ${date}`
+      : `${date} 예정`;
   }
   return status === "RETURNING" ? "아직 정해지지 않음" : "배송완료 뒤 7일";
 }
@@ -156,7 +162,7 @@ function confirmText(group: AdminOrderGroupDetail) {
 function confirmBasis(group: AdminOrderGroupDetail) {
   const { purchaseConfirm, shipping, stallChoice } = group;
   if (
-    !stallChoice ||
+    !isChoiceLeft(stallChoice) ||
     !purchaseConfirm?.dueAt ||
     purchaseConfirm.basis !== "SHIPPED" ||
     !shipping.shippedAt
